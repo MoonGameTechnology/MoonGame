@@ -73,7 +73,7 @@ interface ArrivalOptions {
 }
 
 export function startMatchBotArrivals(args: ArrivalOptions & {
-  room: Pick<MatchRoom, 'state' | 'clockScale' | 'liveContext' | 'isStarted'>;
+  room: Pick<MatchRoom, 'state' | 'clockScale' | 'liveContext' | 'isStarted' | 'isClockRunning'>;
   botSeats: ReadonlySet<string>;
   entryWindowMs: number;
 }) {
@@ -86,7 +86,8 @@ export function startMatchBotArrivals(args: ArrivalOptions & {
     canJoin: () => botSeats.size < limit && args.canJoin(),
     join: async () => {
       // The persisted world clock also advances between ticks in an unwatched room.
-      if (room.isStarted && botArrivalDue(room.state.players, botSeats, limit, windowMs, room.liveContext().now))
+      // A referee pause keeps isStarted true. Skip this attempt but keep the timer for resume.
+      if (room.isStarted && room.isClockRunning && botArrivalDue(room.state.players, botSeats, limit, windowMs, room.liveContext().now))
         await args.join();
     },
   });

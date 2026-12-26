@@ -196,12 +196,7 @@ import { PRODUCTION_UNITS } from './productionRoster';
 import { tileLock, type TileLock } from './catalogTile';
 import { mountPrivacyLinks } from './accountDeletion';
 import { orbitSeats, type OrbitSeats } from '../../decisions/orbitSeats';
-import {
-  buildSetupConfig,
-  initSetupScreen,
-  openSetup,
-  setupEl,
-} from './setupScreen';
+import { buildSetupConfig, closeSetup, initSetupScreen, openSetup, setupEl } from './setupScreen';
 import { getPlatform, type PlatformHost } from './platform/host';
 import { initMobileHud, type MobileChoice } from './mobileHud';
 import { initPhoneNav } from './phoneNav';
@@ -642,7 +637,7 @@ initNetSession({
     showConnect(false);
     showHub(false); // hide the hub so inMatch() is true → Back works (BF-31)
     // В свежем документе /game/<id> этот экран ещё открыт, и Back должен выйти из матча.
-    setupEl.style.display = 'none';
+    closeSetup();
   },
   takeSnapshot: (snap, plan) => {
     // Дипломатию, пропущенную в обрыве, досказывает только переподключение
@@ -696,6 +691,7 @@ initNetSession({
   fps: () => fpsEma,
   showConnect,
   connectShown,
+  closeSetup,
   openHub,
   cameFromLink: () => cameFromLink,
 });
@@ -2406,6 +2402,7 @@ initAccountSession({
   // прошлой партии без карточки и без строки «введите пароль» (нашла живая проверка
   // REFM-215; та же ошибка, что ADDR-5 вычистил из ветки по ссылке).
   showSignIn: (srv) => {
+    closeSetup();
     showConnect(true);
     showHub(false);
     showStage('welcome');
@@ -2547,6 +2544,7 @@ initSetupScreen({
     speed = 0;
   },
   stopNetPoll: () => stopNetSetupPoll(),
+  cancelNetJoin: leaveNetwork,
   showConnect,
   openHub: () => openHub(),
   startMatch: (setup) => startMatch(setup),

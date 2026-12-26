@@ -69,6 +69,7 @@ interface Env {
   connect: boolean[];
   connectShown: boolean;
   hubs: Array<string | undefined>;
+  setupClosed: boolean;
   link: boolean;
 }
 
@@ -170,6 +171,7 @@ async function boot(over: Partial<Env> = {}) {
     connect: [],
     connectShown: true,
     hubs: [],
+    setupClosed: false,
     link: false,
     ...over,
   };
@@ -202,6 +204,7 @@ async function boot(over: Partial<Env> = {}) {
     closePingPop: () => void env.pops++,
     fps: () => env.fps,
     showConnect: (show) => void env.connect.push(show),
+    closeSetup: () => { env.setupClosed = true; },
     connectShown: () => env.connectShown,
     openHub: (note) => void env.hubs.push(note),
     cameFromLink: () => env.link,
@@ -700,6 +703,15 @@ describe('REFM-216 — выход из сети', () => {
 });
 
 describe('REFM-216 — отказы', () => {
+  it('обрыв до первого снимка закрывает выбор места и показывает причину в хабе', async () => {
+    const { net, acc, env } = await boot({ connectShown: false });
+    await accounts(acc, 'S1');
+    net.connect();
+    lastWs().onclose?.();
+    expect(env.setupClosed).toBe(true);
+    expect(env.hubs).toEqual([t('acc.server-down')]);
+  });
+
   it('отказ до впуска — словами в строке статуса, неизвестный — кодом', async () => {
     const { net, env } = await boot();
     net.connect();
@@ -823,7 +835,7 @@ describe('REFM-216 — стык с main.ts', () => {
       'forgetChainRoutes();',
       'showConnect(false);',
       'showHub(false);',
-      "setupEl.style.display = 'none';",
+      'closeSetup();',
     ]) {
       expect(enter, step).toContain(step);
     }

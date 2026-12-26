@@ -310,10 +310,12 @@ export async function fetchJoinToken(
   slot?: string,
   faction?: string,
   scientists?: readonly string[],
+  picker?: { current(): boolean; status(message: string): void },
 ): Promise<{ token: string; playerId: string } | null> {
   const startingToken = sessionToken(base);
   if (startingToken !== null && startingToken !== session) return null;
-  const current = (): boolean => sessionToken(base) === startingToken;
+  const current = (): boolean => sessionToken(base) === startingToken && (!picker || picker.current());
+  const status = (message: string) => (picker ?? game).status(message);
   try {
     // REL-7: pass ?slot= to request a specific seat; ?faction= to override the
     // seat's default faction (BF-30: faction decoupled from start point).
@@ -328,6 +330,7 @@ export async function fetchJoinToken(
     );
     if (!current()) return null;
     let body = await res.json().catch(() => null) as { error?: unknown } | null;
+    if (!current()) return null;
     if (res.status === 403 && body?.error === 'E_ROOM_PASSWORD') {
       const password = await askRoomPassword();
       if (!current() || !password) return null;
@@ -338,19 +341,19 @@ export async function fetchJoinToken(
       body = await res.json().catch(() => null);
     }
     if (!current()) return null;
-    if (res.status === 403 && body?.error === 'E_ROOM_PASSWORD') { game.status(t('err.room-password')); return null; }
+    if (res.status === 403 && body?.error === 'E_ROOM_PASSWORD') { status(t('err.room-password')); return null; }
     const outcome = joinOutcome(res.status, body?.error);
     if (outcome !== 'ok') {
       if (dropsSession(outcome)) {
         clearSession(localStorage, base);
         notifySessionChanged();
       }
-      game.status(t(JOIN_REASON[outcome]));
+      status(t(JOIN_REASON[outcome]));
       return null;
     }
     return current() ? parseJoinPass(body) : null;
   } catch {
-    if (current()) game.status(t('acc.server-down'));
+    if (current()) status(t('acc.server-down'));
     return null;
   }
 }
