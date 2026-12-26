@@ -1011,7 +1011,7 @@ async function createHostedMatch(
     try {
       // Eligibility belongs to aiPolicy. With no eligible seats, step() returns
       // worked:false and this pass stops without polling or planning any orders.
-      while (!aiStopped && !aiClockStalled && room.isStarted && room.state.match.status !== 'ended') {
+      while (!aiStopped && !aiClockStalled && room.isStarted && room.isClockRunning) {
         if (driversBusy) {
           await new Promise<void>((resolve) => setTimeout(resolve, 16));
           continue;
@@ -1077,7 +1077,7 @@ async function createHostedMatch(
   // Дежурного вылета (CC-4) больше нет: «Держать патруль» (SHU-6.6) поднимает эскадру
   // событием ядра, без драйвера.
   async function runServerStanding(): Promise<void> {
-    if (!room.isStarted || room.state.match.status === 'ended') return;
+    if (!room.isStarted || !room.isClockRunning) return;
     for (const group of drivers.standing(() => room.state)) {
       for (const action of group.actions) {
         const result = await room.submitServerAction(action.playerId, action);
@@ -1155,7 +1155,7 @@ async function createHostedMatch(
 
   let admitting: Promise<void> | undefined;
   const admitBot = (closedRotation = false): Promise<void> => {
-    if (!rosterBotArrivalsAllowed || aiStopped || !room.isStarted || (closedRotation && registry.entryOpen(id))) return Promise.resolve();
+    if (!rosterBotArrivalsAllowed || aiStopped || !room.isStarted || !room.isClockRunning || (closedRotation && registry.entryOpen(id))) return Promise.resolve();
     return admitting ??= prepareBotPopulation({ matchId: id, room, bots: botStore, accounts: accountStore,
       data, config: BOT_POPULATION, restored: false, closedRotation, now: Date.now() }).then(rememberBots)
       .then(() => { driver?.reschedule(); scheduleSave(); }).finally(() => { admitting = undefined; });

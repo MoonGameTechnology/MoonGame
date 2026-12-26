@@ -6,6 +6,7 @@ import {
   botFillSeats,
   botMatchLimit,
   startBotArrivals,
+  startMatchBotArrivals,
   botPopulationConfig,
   prepareBotPopulation,
   recoverBotPopulation,
@@ -647,6 +648,32 @@ describe('gradual bot arrival timing', () => {
     expect(due(1000)).toBe(false);
     players.p1!.claimedAt = 0;
     expect(due(200)).toBe(false);
+  });
+
+  it('keeps new bot arrivals on hold through a referee pause and the resume countdown', async () => {
+    vi.useFakeTimers();
+    const room = createDevMatch(data, {
+      mapId: 'ffa-20', players: ['p1', 'p2', 'p3', 'p4'], initiallyStarted: true, timeScale: 12,
+      now: () => Date.now(),
+    });
+    const pause = { action: 'pause', actor: 'Judge', reason: 'Reconnect' } as const;
+    const save = async () => {};
+    const join = vi.fn(async () => {});
+    const loop = startMatchBotArrivals({
+      config: { ...CONFIG, joinMinMs: 1000, joinMaxMs: 1000 },
+      room, entryWindowMs: 60_000, botSeats: new Set(), canJoin: () => true,
+      join, onError: (error) => { throw error; },
+    });
+    try {
+      expect(await room.referee(pause, 0, save)).toBe(true);
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(join).not.toHaveBeenCalled();
+      expect(await room.referee({ ...pause, action: 'resume' }, 1, save)).toBe(true);
+      await vi.advanceTimersByTimeAsync(4999);
+      expect(join).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(join).toHaveBeenCalledOnce();
+    } finally { loop?.stop(); }
   });
 
   it.each([false, true])('drains an admission already in flight after stop (failure=%s)', async (failed) => {

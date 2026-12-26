@@ -53,7 +53,7 @@ let server: (url: string) => Reply | Promise<Reply>;
 let fetched: Array<{ url: string; auth?: string }>;
 /** Что ушло сетевому циклу, экрану настройки и карточке входа (их модули подменены). */
 let calls: unknown[][];
-let netSetup: { matchId: string } | null;
+let netSetup: { matchId: string; joining?: boolean } | null;
 let srv: { base: string; nick: string } | null;
 let href: string;
 /** Что ушло в консоль как сбой отложенной цепочки (`detach`). */
@@ -134,6 +134,7 @@ async function boot() {
     get netSetup() {
       return netSetup;
     },
+    retryNetJoin: (message?: string) => void calls.push(['retryNetJoin', message]),
     openSetup: (from: string) => void calls.push(['openSetup', from]),
     enterNetSetup: (matchId: string, mapId: string | undefined, offer: unknown) => {
       calls.push(['enterNetSetup', matchId, mapId, offer]);
@@ -276,6 +277,31 @@ describe('REFM-217 — вернуться или выбрать место', () 
 });
 
 describe('REFM-217 — выбор места', () => {
+  it('ответ после нажатия «Назад» не возвращает игрока к выбору места', async () => {
+    const { join } = await boot();
+    server = () => reply(200, { seats });
+    const opening = join.openSeatPicker('m1');
+    page.get('seatpick-cancel')!.click();
+    await opening;
+    expect(of('openSetup')).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('медленный ответ первой партии не подменяет вторую', async () => {
+    const { join } = await boot();
+    let finish!: (value: Reply) => void;
+    server = () => new Promise<Reply>(resolve => { finish = resolve; });
+    const first = join.openSeatPicker('m1');
+    server = () => reply(200, { seats });
+    await join.openSeatPicker('m2');
+    finish(reply(200, { seats }));
+    await first;
+    expect(of('enterNetSetup').map(call => call[1])).toEqual(['m2']);
+    vi.advanceTimersByTime(5000);
+    await settle();
+    expect(of('updateNetOffer').map(call => call[1])).toEqual(['m2']);
+  });
+
   it('пока места едут, оверлей стоит с приглушённой заглушкой', async () => {
     const { join } = await boot();
     server = () => new Promise<Reply>(() => undefined);
@@ -387,6 +413,50 @@ describe('REFM-217 — опрос мест', () => {
     return b;
   }
   const taken = seats.map((s) => (s.playerId === 'p2' ? { ...s, taken: true } : s));
+
+  it('не накладывает запросы и игнорирует ответ после остановки опроса', async () => {
+    const { join } = await opened();
+    let finish!: (value: Reply) => void;
+    server = () => new Promise<Reply>(resolve => { finish = resolve; });
+    vi.advanceTimersByTime(10_000);
+    join.stopNetSetupPoll();
+    finish(reply(200, { seats: taken }));
+    await settle();
+    expect(fetched).toHaveLength(1);
+    expect(of('updateNetOffer')).toEqual([]);
+  });
+
+  it.each([null, 'wrong'])('после отмены или неверного пароля можно выбрать место повторно (%s)', async (answer) => {
+    const { join, acc } = await opened();
+    await accounts(acc, 'S1');
+    const prompt = vi.spyOn(await import('./roomPassword'), 'askRoomPassword').mockResolvedValue(answer);
+    join.stopNetSetupPoll();
+    netSetup!.joining = true;
+    server = () => reply(403, { error: 'E_ROOM_PASSWORD' });
+    join.connectToMatch('m1', 'p2');
+    await settle();
+    expect(prompt).toHaveBeenCalledOnce();
+    expect(of('retryNetJoin')).toEqual([['retryNetJoin', answer ? t('err.room-password') : undefined]]);
+    expect(of('connect')).toEqual([]);
+    server = () => reply(200, { seats: taken });
+    vi.advanceTimersByTime(5000);
+    await settle();
+    expect(of('updateNetOffer')).toEqual([['updateNetOffer', 'm1', entryOffer(taken)]]);
+  });
+
+  it('выход со страницы во время запроса отменяет запоздалое подключение', async () => {
+    const { join, acc } = await opened();
+    await accounts(acc, 'S1');
+    join.stopNetSetupPoll();
+    netSetup!.joining = true;
+    server = () => reply(200, { token: 'J1', playerId: 'p2' });
+    join.connectToMatch('m1', 'p2');
+    netSetup = null;
+    await settle();
+    expect(of('connect')).toEqual([]);
+    expect(of('retryNetJoin')).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
 
   it('раз в пять секунд переспрашивает места и отдаёт их экрану', async () => {
     await opened();

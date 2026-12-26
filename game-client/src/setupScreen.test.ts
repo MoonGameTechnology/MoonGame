@@ -148,6 +148,7 @@ async function boot(net = false) {
     nick: 'Орион',
     halts: 0,
     polls: 0,
+    aborted: 0,
     hubs: 0,
     connect: [] as boolean[],
     started: [] as SetupConfig[],
@@ -159,6 +160,7 @@ async function boot(net = false) {
     net: () => env.net,
     halt: () => void env.halts++,
     stopNetPoll: () => void env.polls++,
+    cancelNetJoin: () => void env.aborted++,
     showConnect: (show) => void env.connect.push(show),
     openHub: () => void env.hubs++,
     startMatch: (setup) => void env.started.push(setup),
@@ -400,6 +402,25 @@ describe('REFM-212 — двери гида и сети', () => {
     expect(env.joined).toEqual([['m1', 'p1', 'azure', ['overseer']]]);
     expect(location.href).toBe('');
     expect([env.polls, el('setupgo').disabled]).toEqual([polls + 1, true]);
+  });
+
+  it('повтор после отказа сохраняет выбранную планету и не отправляет два входа сразу', async () => {
+    const { screen, env } = await boot();
+    screen.openSetup('hub');
+    const offer = entryOffer([seat('p1', NEXUS[0]!, false)]);
+    screen.enterNetSetup('m1', 'nexus', offer);
+    tap('setupmap', { 'data-cand': NEXUS[0]! });
+    el('setupgo').click();
+    screen.updateNetOffer('m1', offer);
+    expect(el('setupgo').disabled).toBe(true);
+    screen.retryNetJoin(t('err.room-password'));
+    expect(el('setuphint').textContent).toBe(t('err.room-password'));
+    expect(el('setupgo').disabled).toBe(false);
+    el('setupgo').click();
+    expect(env.joined).toEqual(Array(2).fill(['m1', 'p1', 'azure', ['overseer']]));
+    el('setupcancel').click();
+    expect(screen.netSetup).toBeNull();
+    expect(env.aborted).toBe(1);
   });
 
   it('случайный старт сохраняет выбор фракции и учёного и не требует выбора мира', async () => {

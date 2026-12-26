@@ -77,6 +77,7 @@ export interface SetupScreenHost {
   halt(): void;
   /** Погасить опрос мест сетевой партии. */
   stopNetPoll(): void;
+  cancelNetJoin(): void;
   showConnect(show: boolean): void;
   openHub(): void;
   /** Старт схватки по собранной настройке. */
@@ -202,7 +203,12 @@ const setupShips: ShipLoadout[] = DEFAULT_SHIP_LOADOUTS.map((l) => ({
  *  правке. Меняется не разметка, а источник данных: кандидаты приходят от сервера, а не
  *  из `START_CANDIDATES`, занятые миры видны и не выбираются, а выбор карты, боты и
  *  скорость времени скрыты (класс экрана `net`): в сетевом матче это не твои решения. */
-export let netSetup: { matchId: string; randomSpawn?: boolean; offer: EntryOffer } | null = null;
+export let netSetup: {
+  matchId: string;
+  randomSpawn?: boolean;
+  offer: EntryOffer;
+  joining?: boolean;
+} | null = null;
 
 /** Network choices come from this session, intersected with playable houses. */
 function setupHouseIds(): string[] {
@@ -476,7 +482,7 @@ function renderSetup(): void {
       `<b>${esc(game.mapLabel(setupMapId))}</b><span class="mid">${esc(netSetup.matchId)}</span>` +
       `<span>${esc(t('setup.net.free', { n: free, m: worlds.length }))}</span>`;
     const ready = netSetup.randomSpawn ? free > 0 : netStartEnabled(slotForWorld(setupStart), worlds);
-    setupGoEl.disabled = !ready;
+    setupGoEl.disabled = !!netSetup.joining || !ready;
     setupGoEl.textContent = t('seatpick.go');
     setupHintEl.textContent =
       free === 0
@@ -638,11 +644,23 @@ export function enterNetSetup(matchId: string, mapId: MapId | undefined, offer: 
   renderSetup();
 }
 
+export function closeSetup(): void {
+  netSetup = null;
+  setupEl.style.display = 'none';
+}
+
+export function retryNetJoin(message?: string): void {
+  if (!netSetup?.joining) return;
+  netSetup.joining = false;
+  renderSetup();
+  if (message) setupHintEl.textContent = message;
+}
+
 /** Свежий список мест от опроса. Занятый выбранный мир СБРАСЫВАЕТ выбор, а не переезжает
  *  на соседний (`reconcileSelection`). Если экран уже не сетевой, ответ опоздал — его
  *  отбрасывают. */
 export function updateNetOffer(matchId: string, offer: EntryOffer): void {
-  if (!netSetup || netSetup.matchId !== matchId) return;
+  if (!netSetup || netSetup.joining || netSetup.matchId !== matchId) return;
   netSetup = { ...netSetup, offer };
   const houseLost = !!setupFaction && !setupHouseIds().includes(setupFaction);
   if (houseLost) setupFaction = '';
@@ -855,10 +873,12 @@ export function initSetupScreen(host: SetupScreenHost): void {
     // меню (плейтест 2026-10-17). Экран прячет вход в партию (`enter` в `main.ts`); до
     // впуска кнопка заперта, чтобы второе нажатие не звонило второй раз.
     if (netSetup) {
+      if (netSetup.joining) return;
       const slot = slotForWorld(setupStart);
       if (netSetup.randomSpawn ? !netSetup.offer.free : !slot) return; // кнопка и так заперта, но выбор мог протухнуть между рендерами
       game.stopNetPoll();
-      (setupGoEl as HTMLButtonElement).disabled = true;
+      netSetup.joining = true;
+      setupGoEl.disabled = true;
       game.joinMatch(netSetup.matchId, slot ?? undefined, setupFaction || undefined, setupScientists);
       return;
     }
@@ -867,7 +887,9 @@ export function initSetupScreen(host: SetupScreenHost): void {
     game.startMatch(buildSetupConfig());
   });
   $('setupcancel').addEventListener('click', () => {
-    setupEl.style.display = 'none';
+    // Между выдачей билета и первым снимком «Назад» отменяет и сам дозвон.
+    if (netSetup?.joining) game.cancelNetJoin();
+    closeSetup();
     // Опрос мест живёт, пока открыт сетевой экран (ENTRY-2, правило 5). До REFM-217 «Назад»
     // его не гасил, и хаб переспрашивал места брошенной партии каждые пять секунд.
     game.stopNetPoll();
