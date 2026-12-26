@@ -1268,7 +1268,8 @@ const browserMeta = (host: HostedMatch): MatchMeta => ({
 // sessions retain their IDs/snapshots and never fall through to newGame.
 // Corporation battles use their own seat rules through hostAvaMatch below.
 const storedMatchIds = await matchStore.ongoingMatchIds();
-const roster = bootRoster({ stored: storedMatchIds.filter((id) => !isAvaMatchId(id)), seedCount: MATCHES });
+const startFfaSeries = AUTH && !!pool && process.env.FFA_ROTATION === '1';
+const roster = bootRoster({ stored: storedMatchIds.filter((id) => !isAvaMatchId(id)), seedCount: startFfaSeries ? 0 : MATCHES });
 const localSeededMatches = new Set(pool ? [] : roster.seeded);
 for (const id of roster.raise) {
   const h = await skipIncompatibleMatch(() => createHostedMatch(id));
@@ -1294,8 +1295,10 @@ const archiveSweep = setInterval(() => {
 archiveSweep.unref();
 const stopFfaRotation = await startFfaRotation(
   AUTH ? pool : null, registry, hosted,
-  async (id, map) => { await hostNewMatch(map, undefined, 12, undefined, id); },
-  MATCHES > 0,
+  async (id, map, { scale, explore }) => {
+    await hostNewMatch(map, undefined, scale, undefined, id, true, { darkFog: explore });
+  },
+  MATCHES > 0, startFfaSeries,
 );
 const stopChatPruning = startChatPruning(chatStore, matchStore);
 const matchIds = hosted.map((h) => h.id);

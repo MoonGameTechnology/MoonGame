@@ -91,6 +91,11 @@ export async function bundleNetserver({ plugins = [], serverOutfile = outfile } 
     outfile: 'packages/server/dist/commerce-migrate.mjs',
     bundle: true, format: 'esm', platform: 'node', target: 'node22', external: ['pg'],
   });
+  await build({
+    entryPoints: ['packages/server/src/ffaInviteMain.ts'],
+    outfile: 'packages/server/dist/ffa-invite.mjs',
+    bundle: true, format: 'esm', platform: 'node', target: 'node22', external: ['pg'],
+  });
   return serverOutfile;
 }
 

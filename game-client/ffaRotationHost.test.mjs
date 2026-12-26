@@ -9,11 +9,11 @@ it.each([false, true])('restores stored FFA deadlines with automatic rotation = 
   const registry = new MatchRegistry({}, undefined, () => 100_000);
   const hosted = ['managed', 'manual'].map(id => {
     const room = {
-      id, clockScale: 12, peerCount: 0,
-      state: { mapId: 'ffa-20', players: {}, time: 0, match: { status: 'ongoing' } },
+      id, clockScale: 4, peerCount: 0,
+      state: { mapId: 'ffa-14', players: {}, time: 0, match: { status: 'ongoing' } },
     };
     registry.register(room, {
-      mapId: 'ffa-20', rules: { timeScale: 12 }, createdAt: 0, entryWindowMs: 60_000,
+      mapId: 'ffa-14', rules: { timeScale: 4 }, createdAt: 0, entryWindowMs: 60_000,
     });
     return { id, room };
   });

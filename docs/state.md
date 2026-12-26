@@ -489,9 +489,9 @@ wrangler.jsonc         сайт на Cloudflare: статические стра
   раз в 15 с и при уходе со страницы; сеть, PvE и песочница слот не пишут.
 
 **Сеть (netserver).**
-- Партия хоста — `createHostedMatch`, до 64 комнат на процесс; сокет и переподключение
-  клиента — `netSession.ts`. Номер партии — 8 цифр (`decisions/matchNumber.ts`), адрес
-  `/game/<id>` (`decisions/matchAddress.ts`), вход — `matchJoin.ts`.
+- Хост `createHostedMatch` держит до 64 комнат. За переподключение отвечает `netSession.ts`, за вход — `matchJoin.ts`.
+  Адрес `/game/<id>` содержит восемь цифр (`decisions/matchAddress.ts`, `decisions/matchNumber.ts`).
+- [Публичные FFA](matchmaking-roadmap.md) на 14 и 20 мест чередуют скорость и исследование. Для X хост выдаёт приглашение один раз на открытую партию.
 - Остановка ждёт начатые действия и пишет снимки (`snapshotWriter.ts`); завершённая комната не
   тикает. Завершённые сессии 7 реальных суток лежат в архиве участников (`matchArchive.ts`,
   просмотр без ИИ и часов — `ArchiveRoomCache`).

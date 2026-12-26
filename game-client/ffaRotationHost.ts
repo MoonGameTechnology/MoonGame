@@ -3,7 +3,6 @@ import { playablePlayerIds } from '../packages/shared-core/src/state/playableSea
 import {
   sweepFfaRotation,
   type RotationHost,
-  type RotationMap,
 } from '../packages/server/src/ffaRotation';
 import type { MatchRegistry } from '../packages/server/src/matchRegistry';
 import type { MatchRoom } from '../packages/server/src/matchRoom';
@@ -20,8 +19,9 @@ export async function startFfaRotation(
   pool: Pool | null,
   registry: MatchRegistry,
   hosted: Host[],
-  create: (id: string, map: RotationMap) => Promise<void>,
+  create: RotationHost['create'],
   automatic: boolean,
+  startSeries = false,
 ) {
   let active: Promise<void> | undefined;
   let stopped = false;
@@ -32,9 +32,9 @@ export async function startFfaRotation(
       const room = byId(id)?.room;
       if (!room) return undefined;
       if (
-        room.clockScale === 12 &&
+        [4, 8, 12].includes(room.clockScale) &&
         !room.state.modeId &&
-        (room.state.mapId === 'ffa-20' || room.state.mapId === 'ffa-50')
+        (room.state.mapId === 'ffa-14' || room.state.mapId === 'ffa-20' || room.state.mapId === 'ffa-50')
       )
         registry.useRotationWindow(id);
       const seats = playablePlayerIds(room.state);
@@ -42,6 +42,7 @@ export async function startFfaRotation(
         mapId: room.state.mapId,
         modeId: room.state.modeId,
         scale: room.clockScale,
+        explore: room.state.match.darkFog === true,
         capacity: seats.length,
         entryOpen: registry.entryOpen(id),
         ended: room.state.match.status === 'ended',
@@ -75,7 +76,7 @@ export async function startFfaRotation(
   };
   const tick = () => {
     if (!pool || stopped || active) return;
-    active = sweepFfaRotation(pool, api)
+    active = sweepFfaRotation(pool, api, startSeries)
       .catch(() => console.error('FFA rotation unavailable'))
       .finally(() => {
         active = undefined;

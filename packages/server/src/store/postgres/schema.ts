@@ -59,14 +59,23 @@ const SCHEMA_SQL = `
     CREATE TABLE IF NOT EXISTS profile_career_credits (match_id text NOT NULL, account_id text NOT NULL, PRIMARY KEY(match_id,account_id));
     CREATE INDEX IF NOT EXISTS matches_status_idx ON matches (status);
 
-    -- Explicit enrollment scopes rotation to the operator-selected public series.
+    -- The rotation owns its reservations. Legacy FFA-50 rows retain their history.
     CREATE TABLE IF NOT EXISTS ffa_rotation (
-      map_id text NOT NULL CHECK (map_id IN ('ffa-20','ffa-50')),
+      map_id text NOT NULL,
       generation integer NOT NULL CHECK (generation > 0),
       match_id text NOT NULL UNIQUE CHECK (match_id ~ '^[0-9]{8}$'),
       phase text NOT NULL CHECK (phase IN ('pending','live','closing','purged','ended')),
       PRIMARY KEY (map_id, generation)
     );
+
+    ALTER TABLE ffa_rotation DROP CONSTRAINT IF EXISTS ffa_rotation_map_id_check;
+    ALTER TABLE ffa_rotation ADD CONSTRAINT ffa_rotation_map_id_check
+      CHECK (map_id IN ('ffa-14','ffa-20','ffa-50'));
+    ALTER TABLE ffa_rotation ADD COLUMN IF NOT EXISTS speed integer NOT NULL DEFAULT 12 CHECK (speed IN (4,8,12));
+    ALTER TABLE ffa_rotation ADD COLUMN IF NOT EXISTS explore boolean NOT NULL DEFAULT false;
+    ALTER TABLE ffa_rotation ADD COLUMN IF NOT EXISTS opened_at timestamptz;
+    ALTER TABLE ffa_rotation ADD COLUMN IF NOT EXISTS x_claimed_at timestamptz;
+    ALTER TABLE ffa_rotation ADD COLUMN IF NOT EXISTS x_post_id text UNIQUE;
 
     CREATE TABLE IF NOT EXISTS seats (
       room       text NOT NULL,
