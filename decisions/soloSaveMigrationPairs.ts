@@ -744,6 +744,9 @@ export const FLEET_TRANSFER_SOLO_MIGRATION = after(RETIRE_RINGWORLD_SOLO_MIGRATI
 // New retreat orders expire on the game clock. Saved fleets keep their existing deadlines.
 export const FIRE_TIMERS_SOLO_MIGRATION = after(FLEET_TRANSFER_SOLO_MIGRATION, { toRules: '10e8dc7ce39a63' });
 
+// Air interception and final guidance reuse stored positions and refuelling deadlines.
+export const AIR_COVER_SOLO_MIGRATION = after(FIRE_TIMERS_SOLO_MIGRATION, { toRules: '02e4c532f0be6b' });
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -849,4 +852,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   RETIRE_RINGWORLD_SOLO_MIGRATION,
   FLEET_TRANSFER_SOLO_MIGRATION,
   FIRE_TIMERS_SOLO_MIGRATION,
+  AIR_COVER_SOLO_MIGRATION,
 ];
