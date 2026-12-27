@@ -6,7 +6,6 @@ import {
   type BaseView,
   absorbIntoStrike,
   fleetBase,
-  interceptReach,
   nearestHostileStrike,
   planetBase,
   refuelUntil,
@@ -15,10 +14,11 @@ import {
 import type { Fleet, ShuttleStrike } from '../../state/gameState';
 import type { HandlerContext } from '../../kernel/module';
 import { fleetPDRange, fleetPointDefense } from '../../util/pointDefense';
-import { hangarMachines, hullShare, squadronRefueling } from '../../state/shuttle';
+import { closedSky, type ClosedSky } from '../../state/closedSky';
+import { hullShare, squadronReach, squadronRefueling } from '../../state/shuttle';
 import { applyDamageToSide, hookedDamage, isHostile } from '../../util/combat';
 import { cappedUnitStat } from '../../util/stacks';
-import { clearMine } from './flight';
+import { baseBlock, clearMine } from './flight';
 import { distance } from '../../state/route';
 import { effectiveStats } from '../../util/loadout';
 import { fleetNodeAt, fleetPositionAt } from '../../state/fleetPosition';
@@ -39,6 +39,36 @@ function inAirRange(
     const radius = st.leg === 'patrol' ? (st.patrol?.radius ?? 0) : 0;
     return !!target && distance(pos, target) <= range + radius;
   };
+}
+
+function interceptBases(h: HandlerContext, strikes: readonly ShuttleStrike[]) {
+  const { data, now } = h.ctx;
+  const bases: BaseView[] = [
+    ...recordValues(h.state.planets).filter(withHangar).map(planet => planetBase(planet, data)),
+    ...recordValues(h.state.fleets).filter(f => !f.battleId && withHangar(f))
+      .map(f => fleetBase(f, h.state, data, now)),
+  ];
+  // Геометрию строим только при контакте и один раз на все базы.
+  let sky: ClosedSky | undefined;
+  const getSky = () => sky ??= closedSky(h.state, data);
+  return bases.flatMap(base => {
+    if (!base.owner || baseBlock(base)) return [];
+    const wings = base.hangar.filter(squad => squad.units.some(st =>
+      st.count > 0 && (data.units[st.unit]?.stats.shuttleDamage ?? 0) > 0,
+    )).map(squad => ({ squad, reach: squadronReach(squad, data) }));
+    if (!wings.length) return [];
+    const contact = (at: number) => {
+      let reach = 0;
+      for (const wing of wings) {
+        if (!squadronRefueling(wing.squad, at)) reach = Math.max(reach, wing.reach);
+      }
+      const hit = nearestHostileStrike(h, base, reach, at, getSky, strikes);
+      if (!hit) return null;
+      const hunters = wings.filter(w => w.reach >= hit.range && !squadronRefueling(w.squad, at));
+      return { target: hit.target, hunters: hunters.map(w => w.squad) };
+    };
+    return [{ base, contact }];
+  });
 }
 
 /** Зональное ПВО и перехват. */
@@ -70,6 +100,14 @@ export function registerAirDefense(api: ModuleSetupApi): void {
         }
         if (at >= lastMove) break;
         at = (Math.floor(at / step) + 1) * step;
+      }
+    }
+    // Дежурное звено должно успеть взлететь даже при одном длинном
+    // шаге хоста. Пустая минута не создаёт события для остальных модулей.
+    if (first < Math.min(to, stop)) {
+      const bases = interceptBases(h, strikes);
+      for (let at = first; bases.length && at < Math.min(to, stop) && at <= lastFlight; at += step) {
+        if (bases.some(b => b.contact(at))) return at;
       }
     }
     return stop;
@@ -213,27 +251,15 @@ export function registerAirDefense(api: ModuleSetupApi): void {
     const strikes = h.state.strikes ?? [];
     if (strikes.length === 0) return;
     const data = h.ctx.data;
-    // Без машин в ангаре перехватывать нечем (сила 0 ниже), поэтому вид базы — только там.
-    const bases: BaseView[] = [
-      ...recordValues(h.state.planets)
-        .filter(withHangar)
-        .map((planet) => planetBase(planet, data)),
-      ...recordValues(h.state.fleets)
-        .filter(withHangar)
-        .map((fleet) => fleetBase(fleet, h.state, data, h.ctx.now)),
-    ];
-    for (const base of bases) {
-      if (base.owner === null || base.position === null) continue;
-      // Охотники — эскадры, что не заправляются; машины без `shuttleDamage` в них не идут.
-      const hunters = base.hangar.filter(
-        (squad) =>
-          !squadronRefueling(squad, h.ctx.now) &&
-          squad.units.some(
-            (st) => st.count > 0 && (data.units[st.unit]?.stats.shuttleDamage ?? 0) > 0,
-          ),
-      );
-      if (hunters.length === 0) continue;
-      const machines = hangarMachines({ hangar: hunters });
+    const now = h.ctx.now;
+    const scan = now % airScanStep(h) === 0;
+    const candidates = scan ? strikes : strikes.filter(st => st.arrivesAt === now);
+    if (!candidates.length) return;
+    for (const { base, contact } of interceptBases(h, candidates)) {
+      const hit = contact(now);
+      if (!hit) continue;
+      const { target, hunters } = hit;
+      const carrier = base.ref.kind === 'fleet' ? h.state.fleets[base.ref.id] : undefined;
       const healthyMachines = hunters.flatMap((squad) => {
         const health = hullShare(squad.units, squad.damage, data);
         return squad.units.map(stack => ({ ...stack,
@@ -242,21 +268,9 @@ export function registerAirDefense(api: ModuleSetupApi): void {
       });
       const power = cappedUnitStat(healthyMachines, data, 'shuttleDamage');
       if (power <= 0) continue; // в ангаре нет охотников
-      const reach = interceptReach(machines, data);
-      if (reach <= 0) continue;
-
-      const target = nearestHostileStrike(strikes, base, reach, h);
-      if (!target) continue;
-
       const dealt = hookedDamage(h, power, {
         phase: 'intercept',
-        // CORE-DMG-3: у базы-НОСИТЕЛЯ узел тоже есть — он был потерян пустой строкой,
-        // и вместе с ним для этого канала пропадали все позиционные хуки (сектор,
-        // ауры героя), хотя перехват идёт над вполне конкретной клеткой.
-        location:
-          base.ref.kind === 'planet'
-            ? base.ref.id
-            : (h.state.fleets[base.ref.id]?.location ?? ''),
+        location: carrier ? (fleetNodeAt(h.state, carrier, now) ?? '') : base.ref.id,
         attacker: base.owner,
         defender: target.owner,
         // Перехватчики с МИРА — не флот; с носителя — он самый.
