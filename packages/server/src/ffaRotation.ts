@@ -1,3 +1,4 @@
+import { setScope } from './rowScope';
 import { allowsRosterBots } from '@void/protocol';
 import type { Pool, PoolClient } from 'pg';
 import { freeMatchId } from './matchId';
@@ -140,6 +141,7 @@ async function purgeClosed(
       [id, map, gen.scale, gen.explore],
     );
     if (!removed.rowCount) throw Error('E_ROTATION_REMOVE');
+    await setScope(client, { match: id });
     await client.query('DELETE FROM receipts WHERE match_id=$1', [id]);
     await client.query('DELETE FROM seats WHERE room=$1', [id]);
     await client.query(

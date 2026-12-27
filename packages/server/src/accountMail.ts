@@ -77,6 +77,9 @@ export function registerMailbox(
         const at = Date.now();
         if (letter.warrants)
           await tx.creditWarrants(who.accountId, letter.warrants, 'mail', letter.id, at);
+        const claim = 'mail-claim:' + metaEconomyFingerprint([who.accountId,letter.id]);
+        if (await tx.receipt(claim)) throw Error('E_MAIL_RECEIPT');
+        await tx.saveReceipt(claim, metaEconomyFingerprint([letter.sovereigns,letter.warrants]), {ok:true});
         account.sovereigns = balance;
         letter.claimedAt = at;
       }

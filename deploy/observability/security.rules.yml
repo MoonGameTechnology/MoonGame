@@ -82,3 +82,14 @@ groups:
         annotations:
           summary: 'Недоступен безопасный журнал Caddy'
           description: 'Проверьте logger Game site и каталог security access. Эта проверка подтверждает чтение файла, а не полноту всех HTTP-пакетов.'
+      - alert: MoonGameHistoryIntegrity
+        expr: |
+          (moongame_history_verified == 0)
+          or (time() - moongame_history_checked_seconds > 360)
+          or (moongame_history_checked_seconds unless on (instance, environment) moongame_history_verified)
+          or (moongame_history_verified unless on (instance, environment) moongame_history_checked_seconds)
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Не подтверждена история экономики и административных действий'
+          description: 'Проверьте moongame integrity и журнал averion-seal.service. Сохраните прежнюю подпись до проверки причин.'

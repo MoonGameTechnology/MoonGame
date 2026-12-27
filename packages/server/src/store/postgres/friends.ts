@@ -1,3 +1,4 @@
+import { scoped } from '../../rowScope';
 /** Postgres: друзья (SLIM-5). */
 import type { Pool } from 'pg';
 import type { FriendEdge, FriendParty, FriendStore } from '../types';
@@ -92,18 +93,18 @@ export class PostgresFriendStore implements FriendStore {
   }
 
   async hidesMatches(accountId: string): Promise<boolean> {
-    const r = await this.pool.query<{ hide_matches: boolean }>(
+    const r = await scoped(this.pool, { account: accountId }, db => db.query<{ hide_matches: boolean }>(
       `SELECT hide_matches FROM friend_privacy WHERE account_id = $1`,
       [accountId],
-    );
+    ));
     return r.rows[0]?.hide_matches ?? false;
   }
 
   async setHidesMatches(accountId: string, hide: boolean): Promise<void> {
-    await this.pool.query(
+    await scoped(this.pool, { account: accountId }, db => db.query(
       `INSERT INTO friend_privacy (account_id, hide_matches) VALUES ($1, $2)
        ON CONFLICT (account_id) DO UPDATE SET hide_matches = EXCLUDED.hide_matches`,
       [accountId, hide],
-    );
+    ));
   }
 }

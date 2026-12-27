@@ -1,3 +1,4 @@
+import { scoped, setScope } from '../../rowScope';
 /** Postgres: партии и квитанции действий (SLIM-5). */
 import {
   archiveMetadataOf,
@@ -7,7 +8,7 @@ import {
 import { PLAYER_MATCH_LIMIT } from '../../matchSettings';
 import { readArchiveMetadata } from '../../matchArchiveCatalog';
 import { MAX_META_ACTIVITY_FACTS_PER_ROLE } from '../../metaEconomyActivity';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import type { MatchSnapshot, MatchStore, ReceiptStore, StoredReceipt } from '../types';
 
 export interface MatchRow {
@@ -294,10 +295,10 @@ export class PostgresReceiptStore implements ReceiptStore {
   }
 
   async loadAll(matchId: string): Promise<StoredReceipt[]> {
-    const r = await this.pool.query<ReceiptRow>(
+    const r = await scoped(this.pool, { match: matchId }, db => db.query<ReceiptRow>(
       `SELECT action_id, player_id, seq, ok, code FROM receipts WHERE match_id = $1`,
       [matchId],
-    );
+    ));
     return r.rows.map((row) => ({
       actionId: row.action_id,
       playerId: row.player_id,
@@ -308,15 +309,20 @@ export class PostgresReceiptStore implements ReceiptStore {
   }
 
   async save(matchId: string, receipt: StoredReceipt): Promise<void> {
-    await this.saveUsing(this.pool, matchId, receipt);
+    await scoped(this.pool, { match: matchId }, db => this.insert(db, matchId, receipt));
   }
 
   /** Used by the paired match adapter with its transaction client. */
   async saveUsing(
-    query: Pick<Pool, 'query'>,
+    query: PoolClient,
     matchId: string,
     receipt: StoredReceipt,
   ): Promise<void> {
+    await setScope(query, { match: matchId });
+    await this.insert(query, matchId, receipt);
+  }
+
+  private async insert(query: PoolClient, matchId: string, receipt: StoredReceipt) {
     // Receipts are immutable — first write wins; a re-save of the same action is a no-op.
     await query.query(
       `INSERT INTO receipts (match_id, action_id, player_id, seq, ok, code)

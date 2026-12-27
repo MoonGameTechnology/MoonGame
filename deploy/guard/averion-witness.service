@@ -1,0 +1,33 @@
+[Unit]
+Description=Averion integrity check and signed history
+After=moongame.service
+
+[Service]
+Type=oneshot
+User=root
+ExecStartPre=/usr/bin/bash /usr/local/lib/averion-witness/collect.sh
+ExecStart=/usr/bin/systemctl start averion-seal.service
+ExecStopPost=/usr/bin/bash /usr/local/lib/averion-witness/status.sh
+StateDirectory=averion-witness-publish
+StateDirectoryMode=0700
+RuntimeDirectory=averion-witness
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+ProtectSystem=strict
+ReadWritePaths=/run/averion-witness /var/lib/moongame-metrics /etc/averion-witness
+InaccessiblePaths=/etc/averion-witness/signing.pem -/var/lib/private/averion-witness -/var/lib/moongame/server.env
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+PrivateTmp=yes
+ProtectHome=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+UMask=0077
+LimitCORE=0
+MemoryMax=128M
+CPUQuota=30%
+TasksMax=64
+TimeoutStartSec=50

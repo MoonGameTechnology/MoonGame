@@ -568,16 +568,17 @@ export class PostgresMetaMarket implements MetaMarket {
    *  ограничения вылетало исключением и доезжало до клиента как 500 (инвариант #4).
    *  Читатели вне транзакции (`balance`, `ensureWallet`) блокировку не берут. */
   private async wallet(c: Pool | PoolClient, accountId: string, lock = false): Promise<number> {
-    const inserted = await c.query(
-      'INSERT INTO meta_wallets(account_id, warrants) VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING account_id',
-      [accountId, this.faucet],
+    // balance() may run on a pool without an outer transaction. The first
+    // balance and its seed must still commit or roll back as one statement.
+    await c.query(
+      `WITH seeded AS (
+         INSERT INTO meta_wallets(account_id, warrants) VALUES ($1,$2)
+         ON CONFLICT DO NOTHING RETURNING account_id,warrants
+       )
+       INSERT INTO meta_market_ledger(id,account_id,delta,reason,at)
+       SELECT $3, account_id, warrants, 'seed', $4 FROM seeded`,
+      [accountId, this.faucet, randomUUID(), this.now()],
     );
-    if (inserted.rowCount === 1) {
-      await c.query(
-        "INSERT INTO meta_market_ledger(id,account_id,delta,reason,at) VALUES($1,$2,$3,'seed',$4)",
-        [randomUUID(), accountId, this.faucet, this.now()],
-      );
-    }
     // Две ГОТОВЫЕ строки вместо интерполяции в шаблон. Значение здесь было бы
     // фиксированным литералом, но правило `no-sql-string-interpolation` (SD-1.3)
     // запрещает сам приём: как только в шаблон однажды пустили `${}`, следующая правка

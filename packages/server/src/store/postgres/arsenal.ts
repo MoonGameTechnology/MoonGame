@@ -1,3 +1,4 @@
+import { scoped } from '../../rowScope';
 /** Postgres: арсенал игрока и выпавшая добыча (SLIM-5). */
 import type { Pool } from 'pg';
 import type { DropStore, ArsenalStore, OwnedArsenalItem } from '../types';
@@ -150,11 +151,11 @@ export class PostgresDropStore implements DropStore {
   async claim(matchId: string, accountId: string): Promise<boolean> {
     // ON CONFLICT DO NOTHING + rowCount IS the exactly-once gate: only the first
     // inserter of the (match, account) pair proceeds to roll.
-    const r = await this.pool.query(
+    const r = await scoped(this.pool, { account: accountId, match: matchId }, db => db.query(
       `INSERT INTO drop_claims (match_id, account_id) VALUES ($1, $2)
        ON CONFLICT DO NOTHING`,
       [matchId, accountId],
-    );
+    ));
     return (r.rowCount ?? 0) > 0;
   }
 
