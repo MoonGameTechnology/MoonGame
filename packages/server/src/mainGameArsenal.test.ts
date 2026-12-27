@@ -2,7 +2,7 @@ import { admitSeat } from './joinSeat';
 import { officialRewardPolicy } from './matchRewardPolicy';
 import { loadMetaEconomyCatalog } from './metaEconomyCatalog';
 import type { MetaEconomyAccount } from '@void/protocol';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   fullCatalogArsenal,
   initializeOrdinaryArsenal,
@@ -259,6 +259,29 @@ describe('ordinary match arsenal integration', () => {
     await grantModule(first.deps.arsenal);
     await expect(syncAccountArsenal({ ...first.deps, registry })).rejects.toThrow('E_UNAVAILABLE');
     expect(other.state.players.green!.arsenal!.modules).toEqual(['targeting_array']);
+  });
+
+  it('refreshes a pending grant once without requiring a reconnect', async () => {
+    const { room, deps } = await fixture();
+    const list = deps.arsenal.listOf.bind(deps.arsenal);
+    let reads = 0;
+    deps.arsenal.listOf = async (id, purpose?: 'match', notify?: () => void) => {
+      expect(purpose).toBe('match');
+      if (++reads <= 2) notify?.();
+      return list(id);
+    };
+    vi.useFakeTimers();
+    try {
+      await syncAccountArsenal(deps);
+      await syncAccountArsenal(deps);
+      await grantModule(deps.arsenal);
+      expect(room.state.players.green!.arsenal!.modules).toEqual([]);
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(reads).toBe(3);
+      expect(room.state.players.green!.arsenal!.modules).toEqual(['targeting_array']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('serializes inventory reads so a delayed old sync cannot erase a newer grant', async () => {

@@ -40,7 +40,7 @@ export function registerMetaAuctionRoutes(
     running ??= (async () => {
       try {
         const settled = await auctions.settleDue();
-        if (settled.length && onSettled) await onSettled(settled);
+        await onSettled?.(settled);
       } catch {
         app.log.error({ code: 'E_AUCTION_SETTLE' }, 'auction settlement failed');
       } finally {

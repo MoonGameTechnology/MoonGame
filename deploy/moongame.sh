@@ -63,6 +63,15 @@ case "${1:-}" in
           $1=="moongame_history_checked_seconds" && $2~/^[0-9]+$/ && now>=$2 && now-$2<=360 { recent++ }
           END { exit !(NR==2 && ok==1 && recent==1) }
        ' /run/averion-witness/history.prom; then
+      if [[ -f /etc/systemd/system/averion-witness.service.d/admission.conf ]]; then
+        if ! systemctl is-active --quiet averion-asset-refresh.timer ||
+           ! systemctl show averion-asset-refresh.service -p Result --value | grep -qx success ||
+           ! systemctl show averion-asset-verifier.service -p Result --value | grep -qx success; then
+          echo 'Проверьте журнал averion-asset-verifier и averion-asset-refresh.' >&2
+          exit 1
+        fi
+        echo 'Службы проверки происхождения предметов работают.'
+      fi
       echo 'Проверка истории и подписей пройдена.'
     else
       echo 'Нет актуального подтверждения. Проверьте журнал averion-witness и averion-seal.' >&2

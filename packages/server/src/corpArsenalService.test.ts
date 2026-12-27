@@ -197,6 +197,15 @@ describe('CorpArsenalService — ARS-3 snapshot merge', () => {
     expect(await f.service.rentedArsenalOf(FIGHTER.accountId, f.matchupId)).toEqual({ hulls: [], modules: [] });
   });
 
+  it('does not freeze a pending rental into the war lineup', async () => {
+    const f = await fixture();
+    await f.service.rentOut(asActor(HEAD), f.corpA, f.itemId, f.matchupId, FIGHTER.accountId);
+    const inventory = f.arsenal.listOf.bind(f.arsenal);
+    f.arsenal.listOf = async (id, purpose?: 'match') => purpose === 'match' ? [] : inventory(id);
+    expect(await f.arsenal.get(f.itemId)).not.toBeNull();
+    expect(await f.service.rentedArsenalOf(FIGHTER.accountId, f.matchupId)).toEqual({ hulls: [], modules: [] });
+  });
+
   it('rentedArsenalOf projects only THIS account’s THIS-matchup rentals', async () => {
     const f = await fixture();
     await f.service.rentOut(asActor(HEAD), f.corpA, f.itemId, f.matchupId, FIGHTER.accountId);

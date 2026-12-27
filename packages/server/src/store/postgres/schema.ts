@@ -413,6 +413,17 @@ const SCHEMA_SQL = `
     );
     CREATE INDEX IF NOT EXISTS arsenal_account_idx ON arsenal (account_id);
 
+    -- Compatibility for installations without a witness. Never replace the
+    -- provisioner's verifier or silently return to legacy mode after cutover.
+    DO $asset_boot$
+    BEGIN
+      IF to_regprocedure('vd_item_allowed(arsenal)') IS NULL THEN
+        IF to_regnamespace('vd_assets') IS NOT NULL THEN RAISE EXCEPTION 'E_ASSET_GATE'; END IF;
+        CREATE FUNCTION vd_item_allowed(asset arsenal) RETURNS boolean
+          LANGUAGE sql STABLE SET search_path=pg_catalog AS 'SELECT to_regnamespace(''vd_assets'') IS NULL';
+      END IF;
+    END $asset_boot$;
+
     DO $$ BEGIN
       IF NOT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='arsenal'::regclass AND attname='progression' AND NOT attisdropped) THEN
         ALTER TABLE arsenal ADD COLUMN progression jsonb NOT NULL DEFAULT '{}'::jsonb;

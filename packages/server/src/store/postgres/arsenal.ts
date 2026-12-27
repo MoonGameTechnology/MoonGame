@@ -88,13 +88,16 @@ export class PostgresArsenalStore implements ArsenalStore {
     return r.rows[0] ? ownedItemOf(r.rows[0]) : null;
   }
 
-  async listOf(accountId: string): Promise<ArsenalItem[]> {
-    const r = await this.pool.query<ArsenalRow>( // nosemgrep: no-sql-string-interpolation -- ARSENAL_COLS is a fixed column-list constant, not user input
-      `SELECT ${ARSENAL_COLS} FROM arsenal WHERE account_id = $1
+  async listOf(accountId: string, purpose?: 'match', onPending?: () => void): Promise<ArsenalItem[]> {
+    const r = await this.pool.query<ArsenalRow & { approved: boolean }>( // nosemgrep: no-sql-string-interpolation -- ARSENAL_COLS is a fixed column-list constant, not user input
+      `SELECT ${ARSENAL_COLS}, (NOT $2::boolean OR vd_item_allowed(a)) AS approved
+       FROM arsenal a WHERE account_id = $1
        ORDER BY kind, def_id, item_id`,
-      [accountId],
+      [accountId, purpose === 'match'],
     );
-    return r.rows.map((row) => {
+    const admitted = purpose === 'match' ? r.rows.filter(row => row.approved === true) : r.rows;
+    if (admitted.length < r.rows.length) onPending?.();
+    return admitted.map((row) => {
       const { accountId: _owner, ...item } = ownedItemOf(row);
       return item;
     });

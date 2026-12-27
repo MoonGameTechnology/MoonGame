@@ -90,6 +90,25 @@ const TRANSIENT = new Set(['E_RATE_LIMIT', 'E_UNAVAILABLE', 'E_INTERNAL']);
 const RETRY_DELAYS_MS = [250, 1000, 3000];
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
+// A grant is committed before the isolated host verifier can see it. Never
+// hold a join or the account queue open while waiting. Coalesce UI refreshes,
+// with a bounded fallback for the regular two-minute witness cycle.
+const scheduled = new WeakMap<ArsenalStore, Set<string>>();
+function scheduleRefresh(deps: SyncAccountArsenalDeps, attempt: number): void {
+  const delay = [15_000, 125_000][attempt];
+  if (!delay) return;
+  const queued = scheduled.get(deps.arsenal) ?? new Set<string>();
+  if (queued.has(deps.accountId)) return;
+  scheduled.set(deps.arsenal, queued);
+  queued.add(deps.accountId);
+  setTimeout(() => {
+    queued.delete(deps.accountId);
+    void syncAccountArsenal(deps, attempt + 1).catch(() => {
+      process.stderr.write('E_ASSET_REFRESH\n');
+    });
+  }, delay).unref();
+}
+
 const pending = new WeakMap<ArsenalStore, Map<string, Promise<unknown>>>();
 
 /** Refresh build ownership through the room mailbox after a committed economic
@@ -100,7 +119,7 @@ const pending = new WeakMap<ArsenalStore, Map<string, Promise<unknown>>>();
  * their own order budget, so the sync bypasses the per-player rate limit and retries
  * transient refusals. One room failing does not stop the others; the call still
  * rejects afterwards so the caller logs it and a join issues no token. */
-export function syncAccountArsenal(deps: SyncAccountArsenalDeps): Promise<number> {
+export function syncAccountArsenal(deps: SyncAccountArsenalDeps, attempt = 0): Promise<number> {
   let accounts = pending.get(deps.arsenal);
   if (!accounts) {
     accounts = new Map();
@@ -109,7 +128,9 @@ export function syncAccountArsenal(deps: SyncAccountArsenalDeps): Promise<number
   const delays = deps.retryDelaysMs ?? RETRY_DELAYS_MS;
   const sleep = deps.sleep ?? wait;
   const run = async (): Promise<number> => {
-    const fresh = arsenalSnapshotOf(await deps.arsenal.listOf(deps.accountId));
+    const fresh = arsenalSnapshotOf(
+      await deps.arsenal.listOf(deps.accountId, 'match', () => scheduleRefresh(deps, attempt)),
+    );
     const fingerprint = createHash('sha256').update(JSON.stringify(fresh)).digest('hex');
     let synced = 0;
     const failures: string[] = [];
