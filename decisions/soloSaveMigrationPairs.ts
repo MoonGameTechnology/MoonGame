@@ -741,6 +741,9 @@ export const RETIRE_RINGWORLD_SOLO_MIGRATION = after(EXPLORATION_SOLO_MIGRATION,
 // Transfers and combat keep the same save format, cargo groups and scheduled deadlines.
 export const FLEET_TRANSFER_SOLO_MIGRATION = after(RETIRE_RINGWORLD_SOLO_MIGRATION, { toRules: '1951dcb9cdb85c' });
 
+// New retreat orders expire on the game clock. Saved fleets keep their existing deadlines.
+export const FIRE_TIMERS_SOLO_MIGRATION = after(FLEET_TRANSFER_SOLO_MIGRATION, { toRules: '10e8dc7ce39a63' });
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -845,4 +848,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   EXPLORATION_SOLO_MIGRATION,
   RETIRE_RINGWORLD_SOLO_MIGRATION,
   FLEET_TRANSFER_SOLO_MIGRATION,
+  FIRE_TIMERS_SOLO_MIGRATION,
 ];
