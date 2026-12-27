@@ -21,6 +21,7 @@ import {
   createKernel,
   economyModule,
   isActivelyBombarding,
+  orbitalModule,
   type Action,
   type Battle,
   type Context,
@@ -70,6 +71,16 @@ const act = (type: string, payload: Record<string, unknown>): Action => ({
 });
 
 describe('решение 16 — крепость не обстреливают', () => {
+  it('отказывает уже на приказе при наличии орбиты, но запрете обстрела', () => {
+    const bomber: Fleet = {
+      id: 'B', owner: 'p1', location: 'A', movement: null, orbit: 'near',
+      units: [{ unit: 'cruiser', count: 1 }], traits: [],
+    };
+    const state = world(node('void_station', { owner: 'p2' }), { fleets: { B: bomber } });
+    const result = createKernel([orbitalModule]).applyAction(state, act('fleet.bombard', { fleetId: 'B', on: true }), ctx());
+    expect(result).toMatchObject({ ok: false, code: 'E_WRONG_SECTOR' });
+  });
+
   const shelling = (kind: string): boolean => {
     const planet = node(kind);
     const bomber: Fleet = {

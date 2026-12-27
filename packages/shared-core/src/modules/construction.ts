@@ -43,7 +43,8 @@ export const constructionModule: GameModule = {
   // 1.14.0: a running unit build is parked when its world leaves control; resume re-asks (BAL-19).
   // 1.15.2: приостановленная постройка держит своё место в крепости (ponytail-аудит).
   // 1.16.0: возможность `construction.hasten` — ускорение идущего заказа (TEC-3).
-  version: '1.23.0',
+  // 1.23.1: потеря цели улучшения и захват освобождают очередь, гарнизон получает только прирост форта.
+  version: '1.23.1',
   setup(api) {
     registerHasten(api);
     registerBuildingOrders(api);

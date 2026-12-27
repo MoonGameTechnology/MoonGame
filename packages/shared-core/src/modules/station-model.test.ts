@@ -31,6 +31,7 @@ const data = parseGameData({
     interceptor: { faction: 'x', traits: ['shuttle'], stats: { hp: 10, attack: 2, defense: 2, speed: 100 } },
     marine: { faction: 'x', domain: 'ground', stats: { hp: 100, attack: 1, defense: 1, speed: 1 } } },
   buildings: {
+    fort: { name: 'Fort', hp: 40, issuesGarrison: 1 },
     starfort: { name: 'Core', hp: 100, defenseBonus: 0, buildTimeHours: 6, onlyOn: [], buildSlots: 4,
       upgrades: [{ cost: { metal: 120 }, hp: 200, buildTimeHours: 6, defenseBonus: 0, buildSlots: 5 }] },
     station_radar: { name: 'Station Radar', hp: 100, cost: { metal: 100 }, buildTimeHours: 10, defenseBonus: 0 },
@@ -103,6 +104,17 @@ function deployed(): GameState {
 function built(): GameState { return ok(kernel.advanceTo(deployed(), ctx(6 * H))).state; }
 
 describe('separate fortress model', () => {
+  it('a destroyed internal fort takes its issued defenders with it while the hull survives', () => {
+    const state = structuredClone(built());
+    const site = state.planets[siteId]!;
+    site.buildings.push({ type: 'fort', hp: 1, level: 1 });
+    site.garrison = [{ unit: 'garrison', count: 1 }, { unit: 'marine', count: 1 }];
+    const result = ok(kernel.applyAction(state, action('test.hit', { fleetId: bodyId, amount: 40 }), ctx(6 * H)));
+    expect(result.state.fleets[bodyId]).toBeDefined();
+    expect(result.state.planets[siteId]!.buildings.some(b => b.type === 'fort')).toBe(false);
+    expect(result.state.planets[siteId]!.garrison).toEqual([{ unit: 'marine', count: 1 }]);
+  });
+
   it('keeps the province and its buildings unchanged and assembles a targetable body gradually', () => {
     const before = world();
     const state = ok(kernel.applyAction(before, action('station.deploy', { planetId: 'A', modules: ['cannon'] }), ctx())).state;

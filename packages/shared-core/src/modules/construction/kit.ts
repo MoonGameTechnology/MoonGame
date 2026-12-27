@@ -1,6 +1,6 @@
 import { waitingSlots } from '../../state/construction';
 /** Стройка: общие правила — цены, требования, урон постройкам, очереди полос. Вынесено из `../construction.ts` (SLIM). */
-import { missileProductionBlocker } from '../../state/buildFacilities';
+import { unitBuildSiteBlocker, unitYardLevelBlocker } from '../../state/buildFacilities';
 import { type Action, hoursToMs } from '../../action/types';
 import { type BuildLane, UNIT_LANES, orderLane } from '../../state/buildLane';
 import type {
@@ -30,6 +30,7 @@ import { forkSiteInBattle } from '../../state/forkSite';
 import { isBombarded } from '../../state/orbit';
 import { isInfected } from '../../util/infestation';
 import { loadoutCost } from '../../util/loadout';
+import { addUnits, splitStackAt } from '../../util/stacks';
 import { matchBuildingHours, matchCost, matchUnitCost, matchUnitHours } from '../../util/pricing';
 import { mobilizationBusy, mobilizationHead } from '../../state/mobilization';
 import { scheduleCompletion } from './schedule';
@@ -159,19 +160,7 @@ const GARRISON_UNIT = 'garrison';
  *  его через хук `fort.garrisonCap`. */
 const FORT_GARRISON_CAP = 3;
 
-/**
- * Привести гарнизон, ВЫДАННЫЙ зданиями, в соответствие с ними — один дом на три повода
- * (постройка, прокачка, разрушение). Тот же приём, которым крепость держит свои орудия
- * (`syncStationGuns`), и по той же причине: три копии этого правила разошлись бы молча.
- *
- * Правило: сколько суммарно объявили живые здания, столько юнитов и стоит. Ноль — стека
- * нет вовсе. Прокачка ДОБАВЛЯЕТ защитников, но потерь боя не лечит: иначе апгрейд
- * работал бы мгновенным подкреплением посреди штурма.
- *
- * Игроковы войска в том же `garrison` не трогаются: выданные отличимы по id юнита,
- * заказать который нельзя (`issued`), — поэтому «чей это стек» не надо угадывать.
- */
-export function syncIssuedGarrison(h: HandlerContext, planet: Planet, issue = true): void {
+export function issuedCapacity(h: HandlerContext, planet: Planet): number {
   let target = 0;
   for (const b of planet.buildings) {
     if (b.hp <= 0) continue;
@@ -183,19 +172,27 @@ export function syncIssuedGarrison(h: HandlerContext, planet: Planet, issue = tr
   // Значение идёт хуком: база живёт здесь, фракция двигает её своей пассивкой, а без
   // модуля фракций работает база — инвариант «расширение деградирует до дефолта».
   const cap = h.hook<number>('fort.garrisonCap', FORT_GARRISON_CAP, { planetId: planet.id });
-  target = Math.min(target, Math.max(0, cap));
-  const idx = planet.garrison.findIndex((s) => s.unit === GARRISON_UNIT);
-  if (target <= 0) {
-    if (idx >= 0) planet.garrison.splice(idx, 1);
-    return;
+  return Math.min(target, Math.max(0, cap));
+}
+
+/** Только прирост вместимости даёт новых бойцов. Обстрел и снос могут лишь
+ * сократить гарнизон. Раненые и ветераны могут стоять отдельными отрядами. */
+export function syncIssuedGarrison(h: HandlerContext, planet: Planet, before?: number): void {
+  const capacity = issuedCapacity(h, planet);
+  let free = capacity;
+  for (let i = 0; i < planet.garrison.length; i++) {
+    const stack = planet.garrison[i]!;
+    if (stack.unit !== GARRISON_UNIT) continue;
+    if (free <= 0) {
+      planet.garrison.splice(i--, 1);
+      continue;
+    }
+    if (stack.count > free) planet.garrison[i] = splitStackAt(stack, free)[0]!;
+    free -= planet.garrison[i]!.count;
   }
-  if (!issue) return; // Damage removes defenders whose source fell; it never recruits replacements.
-  if (idx < 0) {
-    planet.garrison.push({ unit: GARRISON_UNIT, count: target });
-    return;
+  if (before !== undefined && capacity > before && free > 0) {
+    addUnits(planet.garrison, GARRISON_UNIT, Math.min(free, capacity - before));
   }
-  const stack = planet.garrison[idx]!;
-  if (stack.count < target) stack.count = target;
 }
 
 /**
@@ -334,6 +331,18 @@ export function enqueueOrder(
   return null;
 }
 
+/** Здания могли погибнуть уже после приказа, в том числе казармы бойца в десантном челноке. */
+export function productionBlocker(planet: Planet, data: GameData, order: Pick<CompletePayload, 'unit' | 'troop'>) {
+  for (const id of [order.unit, order.troop]) {
+    if (id === undefined) continue;
+    const def = data.units[id];
+    if (!def) return 'E_UNKNOWN_UNIT';
+    const blocked = unitBuildSiteBlocker(planet, def, data) ?? unitYardLevelBlocker(planet, def, data);
+    if (blocked) return blocked;
+  }
+  return null;
+}
+
 /** Может ли ждущий заказ вообще ещё приземлиться. Проверяется ПЕРЕД оплатой: платить
  *  за апгрейд снесённого здания и терять деньги на пороге — худший из возможных
  *  ответов игроку. Возвращает false → заказ выбрасывается из очереди. */
@@ -348,8 +357,7 @@ function queuedStillValid(h: HandlerContext, planet: Planet, q: QueuedConstructi
     return !!instance && instance.level === q.level - 1;
   }
   if (q.kind !== 'unit' || typeof q.unit !== 'string' || typeof q.count !== 'number') return false;
-  const def = h.ctx.data.units[q.unit];
-  if (def && missileProductionBlocker(planet, def)) return false;
+  if (productionBlocker(planet, h.ctx.data, q)) return false;
   // The planet may have fallen beyond the control limit while the order waited (BAL-19).
   return h.hook<ConstructionRequirement>(
     'construction.requirement',
@@ -601,7 +609,7 @@ export function damageBuildings(
   planet.buildings = survivors;
   // Разрушенное здание уносит выданный им гарнизон: иначе защитники пережили бы то, что
   // их породило, и мир остался бы «занят» призраками снесённого форта.
-  syncIssuedGarrison(h, planet, false);
+  syncIssuedGarrison(h, planet);
 }
 
 /** Снять `amount` прочности с заражённых построек мира — по очереди, в порядке массива,
@@ -757,6 +765,7 @@ export function parkActive(h: HandlerContext, planet: Planet, event: ScheduledEv
     kind,
     playerId,
     building: p.building,
+    uid: p.uid,
     level: p.level,
     unit: p.unit,
     count: p.count,

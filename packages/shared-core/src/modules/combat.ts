@@ -542,18 +542,18 @@ function landAssault(h: HandlerContext, fleet: Fleet): void {
     (b) => b.phase === 'ground' && b.location === planet.id,
   );
   h.emit('assault.ashore', { fleetId: fleet.id, planetId: planet.id, owner: fleet.owner });
+  const own = (planet.beachheads ?? []).find((b) => b.owner === fleet.owner);
+  if (own) own.units.push(...troops);
   if (!defended && !fighting) {
-    // Гарнизон пал, пока шла высадка, — мир берут те, кто на земле.
-    capturePlanetByBeachhead(h, planet, { owner: fleet.owner, units: troops }, planet.owner);
+    // Уцелевшие на своём плацдарме после перемирия тоже остаются в новом гарнизоне.
+    capturePlanetByBeachhead(h, planet, own ?? { owner: fleet.owner, units: troops }, planet.owner);
     // Чужие берега, оставшиеся на этой земле без боя (перемирие, ничья), решаются так же,
     // как после захвата в бою: враг нового хозяина продолжает штурм, остальные уходят.
     for (const next of settleBeachheads(h, planet, fleet.owner)) {
       h.emit('beachhead.landed', { planetId: planet.id, owner: next });
     }
   } else {
-    const own = (planet.beachheads ?? []).find((b) => b.owner === fleet.owner);
-    if (own) own.units.push(...troops);
-    else (planet.beachheads ??= []).push({ owner: fleet.owner, units: troops });
+    if (!own) (planet.beachheads ??= []).push({ owner: fleet.owner, units: troops });
     h.emit('beachhead.landed', { planetId: planet.id, owner: fleet.owner });
   }
   // Флот без кораблей держался только десантом в трюме; десант сошёл — флота больше нет.

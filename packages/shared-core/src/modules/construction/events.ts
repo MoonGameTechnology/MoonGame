@@ -11,7 +11,9 @@ import {
   atInstanceCap,
   damageBuildings,
   fortificationCovers,
+  issuedCapacity,
   parkActive,
+  productionBlocker,
   startNextAfter,
   startNextQueued,
   suppressed,
@@ -115,9 +117,8 @@ export function registerCompletion(api: ModuleSetupApi): void {
 
   registerControlRecheck(api, parkActive);
 
-  // Захват стирает очередь прежнего хозяина (правило 6). Терять нечего — ждущие
-  // заказы не оплачены; а оставить их значило бы показать новому владельцу планы
-  // старого и однажды списать деньги с игрока за чужой мир.
+  // При захвате прежний хозяин теряет незавершённые работы. Чужой таймер
+  // иначе занимает линию, а после быстрого перезахвата даже сдаёт старый заказ.
   api.on('planet.captured', (event, h) => {
     const p = (event.payload ?? {}) as { planetId?: unknown };
     if (typeof p.planetId !== 'string') return;
@@ -125,11 +126,11 @@ export function registerCompletion(api: ModuleSetupApi): void {
     if (!planet) return;
     const isCapitol = (type: string | undefined) => !!type && h.ctx.data.buildings[type]?.traits.includes(CAPITAL_SEAT);
     planet.buildings = planet.buildings.filter(b => !isCapitol(b.type));
-    if (planet.pausedConstruction) planet.pausedConstruction = planet.pausedConstruction.filter(b => !isCapitol(b.building));
+    delete planet.pausedConstruction;
     h.state.scheduled = h.state.scheduled.filter(e => {
-      if (e.type !== 'construction.complete') return true;
+      if (e.type !== 'construction.complete' && e.type !== 'construction.queue.pump') return true;
       const order = e.payload as CompletePayload;
-      return order.planetId !== planet.id || !isCapitol(order.building);
+      return order.planetId !== planet.id;
     });
     if (planet.buildQueue) delete planet.buildQueue;
   });
@@ -148,8 +149,9 @@ export function registerCompletion(api: ModuleSetupApi): void {
       if (def?.traits.includes(CAPITAL_SEAT) && (!p.playerId || capitalSiteBlocker(h.ctx, h.state, p.playerId, planet))) return;
       const hp = def ? buildingLevel(def, 1).hp : 0;
       const uid = `b:${planet.id}:${p.building}:${h.ctx.now}:${p.seq ?? 0}`;
+      const before = issuedCapacity(h, planet);
       planet.buildings.push({ uid, type: p.building, level: 1, hp });
-      syncIssuedGarrison(h, planet);
+      syncIssuedGarrison(h, planet, before);
       h.emit('building.constructed', {
         planetId: planet.id,
         building: p.building,
@@ -168,9 +170,10 @@ export function registerCompletion(api: ModuleSetupApi): void {
         return; // building gone or already changed → drop
       }
       const wounds = Math.max(0, buildingLevel(def, instance.level).hp - instance.hp);
+      const before = issuedCapacity(h, planet);
       instance.level = p.level;
       instance.hp = Math.max(0, buildingLevel(def, p.level).hp - wounds);
-      syncIssuedGarrison(h, planet);
+      syncIssuedGarrison(h, planet, before);
       h.emit('building.upgraded', {
         planetId: planet.id,
         building: p.building,
@@ -245,6 +248,47 @@ export function registerCompletion(api: ModuleSetupApi): void {
 
 /** Прикрытие постройками в бою, износ построек при штурме и обстреле. */
 export function registerWarDamage(api: ModuleSetupApi): void {
+  api.on('building.destroyed', (event, h) => {
+    const { planetId, building } = event.payload as { planetId?: string; building?: string };
+    const planet = planetId && h.state.planets[planetId];
+    if (!planet || !building) return;
+    // Урон внутри корпуса крепости проходит мимо обычного урона по планете.
+    if (planet.fortress) syncIssuedGarrison(h, planet);
+    // Проверяем конкретную цель. У второго здания того же типа может идти своё улучшение.
+    const lost = (p: Pick<CompletePayload, 'kind' | 'building' | 'uid'>) =>
+      p.kind === 'upgrade' && p.building === building &&
+      !planet.buildings.some(b => b.type === building && (!p.uid || b.uid === p.uid));
+    if (planet.pausedConstruction) {
+      planet.pausedConstruction = planet.pausedConstruction.filter(site => !lost(site));
+      if (!planet.pausedConstruction.length) delete planet.pausedConstruction;
+    }
+    const waiting = planet.buildQueue?.filter(lost) ?? [];
+    for (const q of waiting) {
+      h.emit('construction.queue.dropped', { planetId, id: q.id, kind: q.kind, playerId: q.playerId });
+    }
+    if (waiting.length) {
+      planet.buildQueue = planet.buildQueue!.filter(q => !lost(q));
+      if (!planet.buildQueue.length) delete planet.buildQueue;
+    }
+    const active = h.state.scheduled.filter(e => {
+      if (e.type !== 'construction.complete') return false;
+      const p = e.payload as CompletePayload;
+      return p?.planetId === planet.id && p.playerId === planet.owner &&
+        (lost(p) || (p.kind === 'unit' && productionBlocker(planet, h.ctx.data, p)));
+    });
+    let freed = false;
+    for (const e of active) {
+      if ((e.payload as CompletePayload).kind === 'unit') {
+        // Потеря производственной линии сохраняет оплаченную часть работы до восстановления.
+        parkActive(h, planet, e);
+      } else {
+        h.state.scheduled = h.state.scheduled.filter(other => other.seq !== e.seq);
+        freed = true;
+      }
+    }
+    if (freed || waiting.length) startNextQueued(h, planet, 'buildings');
+  });
+
   // Standing buildings cover the owner and allies against all three ground channels.
   // Space-fleet cover belongs to station, even when hit by aircraft.
   api.hook<number>('combat.mitigation', (pool, args, h) => {

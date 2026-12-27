@@ -17,8 +17,7 @@ export function canShellFromOrbit(stack: UnitStack, data: GameData): boolean {
  * construction freeze (via {@link bombardedPlanets}), so the rule can't fork.
  *
  * A fleet shells only when ALL hold:
- *  - the province HAS an orbital layer (`sectorKinds[kind].orbit`) — only a planet
- *    and a space fortress can be shelled from above; an asteroid field, a nebula,
+ *  - the province HAS an orbital layer and permits bombardment. An asteroid field, a nebula,
  *    a dead world or a debris junction cannot. The check lives HERE, in the shared
  *    predicate, and not only in the `fleet.bombard` gate: damage and freeze read
  *    this one function, so a rule enforced at the action alone would fork the
@@ -43,7 +42,17 @@ export function isActivelyBombarding(
   hostile: (a: PlayerId, b: PlayerId) => boolean,
   data: GameData,
 ): boolean {
-  if (!fleet.bombarding || fleet.battleId || fleet.orbit !== 'near' || fleet.location === null) {
+  return !!fleet.bombarding && !fleet.battleId && validBombardOrder(state, fleet, hostile, data);
+}
+
+/** A battle can temporarily suppress a valid order. Losing the target cancels it. */
+export function validBombardOrder(
+  state: GameState,
+  fleet: Fleet,
+  hostile: (a: PlayerId, b: PlayerId) => boolean,
+  data: GameData,
+): boolean {
+  if (fleet.orbit !== 'near' || fleet.location === null) {
     return false;
   }
   // Мина не обстреливает (ревью #1411): безоружный отряд морозил бы производство мира.

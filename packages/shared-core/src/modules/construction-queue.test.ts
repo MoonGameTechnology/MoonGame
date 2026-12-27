@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createKernel } from '../kernel/kernel';
 import { constructionModule } from './construction';
+import { orbitalModule } from './orbital';
 import { economyModule } from './economy';
 import {
   createInitialState,
@@ -325,6 +326,39 @@ describe('BLD-1 — деньги проверяются там же, где ст
 });
 
 describe('BLD-1 — отмена, потолок, захват, туман', () => {
+  it('потеря верфи останавливает постройку кораблей до восстановления, не списывая цену следующего заказа', () => {
+    const kernel = createKernel([orbitalModule, constructionModule]);
+    const st = stateWith({
+      players: [player('p1', { metal: 300 }), player('p2', {})],
+      planets: [planet('A', 'p1', [{ type: 'shipyard', level: 1, hp: 1 }])],
+    });
+    st.fleets.F = { id: 'F', owner: 'p2', location: 'A', movement: null, orbit: 'near',
+      units: [{ unit: 'cruiser', count: 2 }], traits: [] };
+    const order = okApply(kernel.applyAction(st, build('cruiser', 1), ctx(0))).state;
+    const id = activeSeq(order);
+    const queued = okApply(kernel.applyAction(order, build('cruiser', 2), ctx(0))).state;
+    const bombard = (on: boolean): Action => ({
+      id: on ? 'start' : 'stop', type: 'fleet.bombard', playerId: 'p2', payload: { fleetId: 'F', on }, issuedAt: on ? 0 : HOUR,
+    });
+    const attack = okApply(kernel.applyAction(queued, bombard(true), ctx(0))).state;
+    const razed = okAdvance(kernel.advanceTo(attack, ctx(HOUR))).state;
+    expect(razed.planets.A!.buildings).toEqual([]);
+    const stopped = okApply(kernel.applyAction(razed, bombard(false), ctx(HOUR))).state;
+    const after = okAdvance(kernel.advanceTo(stopped, ctx(5 * HOUR))).state;
+    expect(after.planets.A!.garrison).toEqual([]);
+    expect(after.planets.A!.buildQueue ?? []).toEqual([]);
+    expect(after.planets.A!.pausedConstruction).toMatchObject([{ id, progress: 0.5, remainingCost: { metal: 5 } }]);
+    expect(after.players.p1!.resources.metal).toBe(295);
+    const resume: Action = { ...build('cruiser', 1), id: 'resume', type: 'construction.resume', payload: { planetId: 'A', id } };
+    expect(errCode(kernel.applyAction(after, resume, ctx(5 * HOUR)))).toBe('E_NO_SHIPYARD');
+    const rebuild = okApply(kernel.applyAction(after, construct('shipyard'), ctx(5 * HOUR))).state;
+    const ready = okAdvance(kernel.advanceTo(rebuild, ctx(9 * HOUR))).state;
+    const resumed = okApply(kernel.applyAction(ready, resume, ctx(9 * HOUR))).state;
+    const result = okAdvance(kernel.advanceTo(resumed, ctx(10 * HOUR))).state;
+    expect(result.planets.A!.garrison).toMatchObject([{ unit: 'cruiser', count: 1 }]);
+    expect(result.players.p1!.resources.metal).toBe(190);
+  });
+
   it('ждущий заказ отменяется той же кнопкой и ничего не возвращает — он не оплачен', () => {
     const kernel = createKernel([constructionModule]);
     const st = stateWith({
@@ -403,7 +437,7 @@ describe('BLD-1 — отмена, потолок, захват, туман', () 
     expect(errCode(kernel.applyAction(s, build('cruiser', 7), ctx(0)))).toBe('E_QUEUE_FULL');
   });
 
-  it('захват мира стирает очередь прежнего хозяина', () => {
+  it('захват освобождает линии от активных, отложенных и ожидающих заказов прежнего хозяина', () => {
     // `planet.captured` приходит по шине от боевых модулей; здесь его подаёт крошечный
     // модуль-звонок — проверяется именно ПОДПИСКА стройки, а не путь захвата.
     const capture: GameModule = {
@@ -420,10 +454,14 @@ describe('BLD-1 — отмена, потолок, захват, туман', () 
     };
     const kernel = createKernel([constructionModule, capture]);
     const st = stateWith({
-      players: [player('p1', { metal: 300, credits: 50 }), player('p2', {})],
-      planets: [planet('A', 'p1')],
+      players: [player('p1', { metal: 300, credits: 50 }), player('p2', { metal: 100 })],
+      planets: [planet('A', 'p1'), planet('B', 'p1')],
     });
-    const a = okApply(kernel.applyAction(st, construct('mine'), ctx(0)));
+    const yard = okApply(kernel.applyAction(st, construct('shipyard'), ctx(0))).state;
+    const paused = okApply(kernel.applyAction(yard, cancel(activeSeq(yard)), ctx(0))).state;
+    expect(paused.planets.A!.pausedConstruction).toHaveLength(1);
+    const other = okApply(kernel.applyAction(paused, construct('fort', 'B'), ctx(0))).state;
+    const a = okApply(kernel.applyAction(other, construct('mine'), ctx(0)));
     const b = okApply(kernel.applyAction(a.state, construct('fort'), ctx(0)));
     expect(b.state.planets.A?.buildQueue).toHaveLength(1);
 
@@ -441,6 +479,49 @@ describe('BLD-1 — отмена, потолок, захват, туман', () 
       ),
     );
     expect(taken.state.planets.A?.buildQueue).toBeUndefined();
+    expect(taken.state.planets.A?.pausedConstruction).toBeUndefined();
+    const mine = okApply(kernel.applyAction(taken.state, construct('mine', 'A', 'p2'), ctx(0)));
+    expect(mine.state.players.p2!.resources.metal).toBe(50);
+    const after = okAdvance(kernel.advanceTo(mine.state, ctx(5 * HOUR))).state;
+    expect(after.planets.A!.buildings).toMatchObject([{ type: 'mine' }]);
+    expect(after.planets.B!.buildings).toMatchObject([{ type: 'fort' }]);
+  });
+
+  it.each(['active', 'paused', 'waiting'])('снос форта обстрелом снимает его улучшение (%s)', (mode) => {
+    const kernel = createKernel([constructionModule]);
+    const st = stateWith({
+      players: [player('p1', { metal: 300, credits: 50 })],
+      planets: [planet('A', 'p1', [{ uid: 'old', type: 'fort', level: 1, hp: 1 }])],
+    });
+    const commands = mode === 'waiting' ? [construct('mine'), upgrade('fort')] : [upgrade('fort'), construct('mine')];
+    let s = commands.reduce((prev, action) => okApply(kernel.applyAction(prev, action, ctx(0))).state, st);
+    if (mode === 'paused') s = okApply(kernel.applyAction(s, cancel(activeSeq(s)), ctx(0))).state;
+    const hit = { id: 'hit', type: 'planet.bombarded', seq: s.scheduleSeq, at: 1, payload: { planetId: 'A', power: 5 } };
+    const after = okAdvance(kernel.advanceTo({
+      ...s, scheduled: [hit, ...s.scheduled], scheduleSeq: s.scheduleSeq + 1,
+    }, ctx(1))).state;
+    expect(after.planets.A!.buildings).toEqual([]);
+    expect(after.planets.A!.pausedConstruction ?? []).toEqual([]);
+    expect(after.planets.A!.buildQueue ?? []).toEqual([]);
+    expect(after.scheduled.filter(e => e.type === 'construction.complete').map(e => e.payload))
+      .toMatchObject([{ kind: 'building', building: 'mine' }]);
+  });
+
+  it('приостановка сохраняет выбранный экземпляр форта до завершения улучшения', () => {
+    const kernel = createKernel([constructionModule]);
+    const st = stateWith({
+      players: [player('p1', { metal: 300 })],
+      planets: [planet('A', 'p1', ['first', 'second'].map(uid => ({ uid, type: 'fort', level: 1, hp: 30 })))],
+    });
+    const order = { ...upgrade('fort'), payload: { building: 'fort', uid: 'second', planetId: 'A' } };
+    const active = okApply(kernel.applyAction(st, order, ctx(0))).state;
+    const id = activeSeq(active);
+    const paused = okApply(kernel.applyAction(active, cancel(id), ctx(0))).state;
+    const resumed = okApply(kernel.applyAction(paused, {
+      ...order, type: 'construction.resume', id: 'resume', payload: { planetId: 'A', id },
+    }, ctx(0))).state;
+    const done = okAdvance(kernel.advanceTo(resumed, ctx(3 * HOUR))).state;
+    expect(done.planets.A!.buildings.map(b => b.level)).toEqual([1, 2]);
   });
 
   it('одно и то же здание не встаёт в очередь дважды', () => {
