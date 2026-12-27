@@ -50,7 +50,7 @@ import { initializeOrdinaryArsenal, syncAccountArsenal } from './mainGameArsenal
 import { createMultiplayerServer, tlsFromEnv, wsLimitsFromEnv } from './wsServer';
 import { preparationClock } from './matchClock';
 import { snapshotOf, type PlayerMatchDetails } from './persistence';
-import { accountHeroStars, admitSeat, seatClaim } from './joinSeat';
+import { accountLoadout, admitSeat, seatClaim } from './joinSeat';
 import { checkProductionReadiness, configFromEnv } from './serverConfig';
 import { isMetricsReaderRequest, metricsReaderTokenFromEnv, operatorTokenFromEnv } from './operatorAccess';
 import { createAvaRoom, createMatchLoader, declareAvaWar } from './serverWiring';
@@ -476,8 +476,8 @@ const matchApi: MatchApiDeps = {
       release: () => accountStore.releaseSeat(matchId, nick),
       room,
       scientists: preferredScientists,
-      ...(accountId ? { scientistAccount: () => stores.metaEconomy.read(accountId) } : {}),
-      ...(accountId && !ava ? { heroPresets: () => stores.profileStore.heroPresets(accountId), heroStars: collection => accountHeroStars(stores.metaEconomy, accountId, collection) } : {}),
+      ...(accountId ? accountLoadout(stores.metaEconomy, accountId, !ava) : {}),
+      ...(accountId && !ava ? { heroPresets: () => stores.profileStore.heroPresets(accountId) } : {}),
     });
       if (!seat.ok)
         return { error: seat.error, ...(seat.reason !== undefined ? { reason: seat.reason } : {}) };

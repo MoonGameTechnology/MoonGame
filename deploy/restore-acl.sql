@@ -132,3 +132,43 @@ BEGIN
  END IF;
 END
 $assets$;
+
+DO $values$
+BEGIN
+ IF to_regclass('public.meta_economy_accounts') IS NOT NULL AND
+    to_regprocedure('public.vd_skills_allowed(public.meta_economy_accounts)') IS NOT NULL THEN
+   ALTER FUNCTION public.vd_skills_allowed(public.meta_economy_accounts) OWNER TO vd_schema;
+ END IF;
+ IF to_regnamespace('vd_values') IS NOT NULL THEN
+   ALTER SCHEMA vd_values OWNER TO vd_schema;
+   ALTER TABLE vd_values.policy OWNER TO vd_schema;
+   ALTER TABLE vd_values.held OWNER TO vd_schema;
+   ALTER TABLE vd_values.budget OWNER TO vd_schema;
+   ALTER TABLE vd_values.skills OWNER TO vd_schema;
+   ALTER VIEW vd_values.waiting OWNER TO vd_schema;
+   ALTER FUNCTION vd_values.fresh() OWNER TO vd_schema;
+   ALTER FUNCTION vd_values.progress(jsonb) OWNER TO vd_schema;
+   ALTER FUNCTION vd_values.attest() OWNER TO vd_schema;
+   ALTER FUNCTION vd_values.charge(text,text,bigint,bigint,bigint) OWNER TO vd_schema;
+   ALTER FUNCTION vd_values.wallet_change() OWNER TO vd_schema;
+   ALTER FUNCTION vd_values.sources(text) OWNER TO vd_schema;
+   ALTER FUNCTION vd_values.apply_reward(jsonb,jsonb,text) OWNER TO vd_schema;
+   ALTER FUNCTION vd_values.account_change() OWNER TO vd_schema;
+   ALTER FUNCTION vd_values.release_hold(text,text,text,bigint) OWNER TO vd_schema;
+   ALTER FUNCTION vd_values.order_fill() OWNER TO vd_schema;
+   ALTER FUNCTION vd_values.reserve() OWNER TO vd_schema;
+   ALTER FUNCTION vd_values.ledger_change() OWNER TO vd_schema;
+   REVOKE ALL ON SCHEMA vd_values FROM PUBLIC,vd_runtime;
+   REVOKE ALL ON ALL TABLES IN SCHEMA vd_values FROM PUBLIC,vd_runtime;
+   REVOKE ALL ON ALL FUNCTIONS IN SCHEMA vd_values FROM PUBLIC,vd_runtime;
+   REVOKE ALL ON FUNCTION public.vd_skills_allowed(public.meta_economy_accounts) FROM PUBLIC;
+   GRANT EXECUTE ON FUNCTION public.vd_skills_allowed(public.meta_economy_accounts) TO vd_runtime;
+   GRANT USAGE ON SCHEMA vd_values TO vd_attestor;
+   GRANT SELECT ON vd_values.waiting TO vd_attestor;
+   -- The asset checkpoint was removed above. The next signed publication
+   -- rebuilds both permissions from the restored projections.
+   UPDATE vd_values.budget SET remaining=0,last_tx=NULL,spent=0;
+   UPDATE vd_values.skills SET pending=true;
+ END IF;
+END
+$values$;

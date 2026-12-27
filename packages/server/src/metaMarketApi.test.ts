@@ -257,6 +257,21 @@ describe('meta market HTTP API', () => {
     await app.close();
   });
 
+  it('reports an unconfirmed wallet as temporarily unavailable without exposing database errors', async () => {
+    const market = new MemoryMetaMarket(new MemoryArsenalStore(), () => 1, 0);
+    market.buy = () => Promise.reject(new Error('E_VALUE_UNVERIFIED'));
+    const app = Fastify({ logger: false });
+    registerMetaMarketApi(app, {
+      market,
+      identify: () => Promise.resolve({ accountId: 'a', login: 'a' }),
+    });
+    try {
+      const res = await app.inject({ method: 'POST', url: '/meta-market/buy', payload: { listingId: 'lot' } });
+      expect(res.statusCode).toBe(503);
+      expect(res.json()).toEqual({ error: 'E_UNAVAILABLE' });
+    } finally { await app.close(); }
+  });
+
   it('неожиданный бросок отдаёт стабильный E_INTERNAL, а не стек (инвариант #4)', async () => {
     const market = new MemoryMetaMarket(new MemoryArsenalStore(), () => 1, 0);
     market.listings = () => Promise.reject(new Error('внутренняя деталь БД'));
