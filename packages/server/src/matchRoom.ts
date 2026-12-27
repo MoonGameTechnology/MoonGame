@@ -1239,6 +1239,11 @@ export class MatchRoom {
           out = { ok: false, code: 'E_RATE_LIMIT' }; // transient — the driver's next pass retries
           return;
         }
+        await this.maybeSyncArsenal(playerId, action, isCurrent ?? (() => true));
+        if (isCurrent && !isCurrent()) {
+          out = { ok: false, code: 'E_FORBIDDEN' };
+          return;
+        }
         const verdict = await this.commitApply(playerId, action);
         out = verdict.ok ? { ok: true } : { ok: false, code: verdict.code ?? 'E_INTERNAL' };
       },
@@ -1936,26 +1941,20 @@ export class MatchRoom {
     await this.commitApply(playerId, action, peer);
   }
 
-  /** LARS-1 — refresh ownership and selected module values before every
-   *  `unit.build` or `hero.install`. A no-op unless
-   *  every precondition holds: `arsenalStore` configured, the seat's `accountId`
-   *  known (from `addPeer`), a snapshot present on the player (no snapshot = already
-   *  unrestricted — nothing to refresh). A changed snapshot submits an internal
-   *  `arsenal.sync` (own id namespace, own
-   *  `commitApply` — a REAL, persisted, broadcast, hash-consistent action, never a
-   *  silent state patch) BEFORE the caller's `commitApply` for the original action,
-   *  so the unchanged ARS-3 check in `construction.ts` sees current ownership. */
+  /** Refresh the verified catalog before admitting an equipment order. Changes
+   *  use a separate durable, broadcast arsenal.sync so replays see the same gate. */
   private async maybeSyncArsenal(
     playerId: PlayerId,
     action: Action,
     isCurrent: () => boolean,
   ): Promise<void> {
-    if (!this.arsenalStore || this.preparationRemainingMs > 0 || !['unit.build', 'hero.install'].includes(action.type)) return;
+    if (!this.arsenalStore || this.preparationRemainingMs > 0) return;
+    if (!['unit.build', 'hero.install', 'station.deploy'].includes(action.type)) return;
     const accountId = this.playerAccountId.get(playerId);
     if (!accountId) return;
     const player = this.stateValue.players[playerId];
     if (!player?.arsenal) return;
-    const fresh = arsenalSnapshotOf(await this.arsenalStore.listOf(accountId));
+    const fresh = arsenalSnapshotOf(await this.arsenalStore.listOf(accountId, 'match'));
     if (!isCurrent() || this.playerAccountId.get(playerId) !== accountId) return;
     if (sameArsenal(player.arsenal, fresh)) return; // no persisted sync needed
     const synced = await this.commitApply(

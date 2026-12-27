@@ -7,9 +7,30 @@ export async function assertGuardPolicy(pool: Pool) {
     rows: [marker],
   } = await pool.query(`
     SELECT to_regnamespace('vd_guard') IS NOT NULL AS installed,
-      coalesce((to_jsonb(r)->>'guard_enabled')::boolean,false) AS required
+      coalesce((to_jsonb(r)->>'guard_enabled')::boolean,false) AS required,
+      to_regnamespace('vd_assets') IS NOT NULL AS assets,
+      coalesce((to_jsonb(r)->>'assets_enabled')::boolean,false) AS enforced
     FROM public.vd_schema_revision r WHERE id=1`);
   if (!marker || marker.installed !== marker.required) throw Error('E_GUARD_STATE');
+  if (marker.assets !== marker.enforced || (marker.assets && !marker.required))
+    throw Error('E_ASSET_GATE');
+  if (marker.assets) {
+    const { rows } = await pool.query(`
+      SELECT current_schema()='public' AND NOT has_schema_privilege('vd_assets','USAGE,CREATE') AND
+        to_regprocedure('vd_item_allowed(arsenal)')='public.vd_item_allowed(public.arsenal)'::regprocedure AND
+        (SELECT prosecdef AND proowner='vd_schema'::regrole AND has_function_privilege(oid,'EXECUTE')
+           FROM pg_proc WHERE oid='public.vd_item_allowed(public.arsenal)'::regprocedure)
+        AND (SELECT count(*)=5 AND bool_and(t.tgenabled IN ('O','A') AND p.prosecdef
+             AND p.proowner='vd_schema'::regrole)
+           FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid
+           WHERE p.pronamespace='vd_assets'::regnamespace
+             AND t.tgname IN ('asset_change','asset_lot','asset_move','asset_order','mark_asset'))
+        AND (SELECT NOT (rolcanlogin OR rolinherit OR rolcreaterole OR rolcreatedb OR rolbypassrls
+               OR rolreplication OR rolsuper OR oid IN (SELECT member FROM pg_auth_members)
+               OR oid IN (SELECT roleid FROM pg_auth_members)) FROM pg_roles WHERE rolname='vd_attestor')
+        AS ok`);
+    if (!rows[0]?.ok) throw Error('E_ASSET_GATE');
+  }
   if (!marker.required) return;
   const {
     rows: [checks],

@@ -184,16 +184,10 @@ export interface MatchRoomOptions {
    *  (`initiallyStarted`, SES-2.1). Inert for a plain free-running room, which reads
    *  raw wall time. */
   timeScale?: number;
-  /** LARS-1 — live build-catalog ownership. When set, a `unit.build` whose hull/
-   *  modules aren't (yet) in the seat's boot-time arsenal snapshot (ARS-3) gets one
-   *  fresh `ArsenalStore.listOf(accountId)` read before the gate gets to reject it;
-   *  if the account now owns more, an internal `arsenal.sync` action (bypassing the
-   *  ActionGate, like the AI/patrol drivers) refreshes `Player.arsenal` first, so a
-   *  module bought mid-match is buildable without a new match. Needs the peer's
-   *  `accountId` (passed to `addPeer`) and only runs on the durable (`persist`)
-   *  paths — the sync itself must be a real, broadcast, hash-consistent action, not
-   *  a silent state patch. No `arsenalStore`, no `accountId`, or no snapshot on the
-   *  seat ⇒ unchanged ARS-3 behaviour (graceful degradation). */
+  /** Before durable build, station and hero orders, refresh the account's
+   *  approved items, including removals and changed copies. The peer binds
+   *  accountId to its seat. Frozen corporate lineups omit this live store.
+   *  Replays see the separate arsenal.sync action before the admitted order. */
   arsenalStore?: ArsenalStore;
   /**
    * PVE-5.2 — server-side orders (an AI / orchestrator) the room submits for itself

@@ -403,7 +403,7 @@ const AUCTION_SELECT =
 // Готовые запросы: значения идут только параметрами $n.
 const AUCTION_LOTS = AUCTION_SELECT + ' WHERE l.ends_at IS NOT NULL ORDER BY l.ends_at,l.id';
 const AUCTION_BY_ID = AUCTION_SELECT + ' WHERE l.id=$1';
-const AUCTION_LOCK = AUCTION_SELECT + ' WHERE l.id=$1 AND l.ends_at IS NOT NULL FOR UPDATE OF l';
+const AUCTION_LOCK = AUCTION_SELECT + ' WHERE l.id=$1 AND l.ends_at IS NOT NULL FOR UPDATE OF l, a';
 
 const fromAuctionRow = (r: AuctionRow): AuctionListing => ({
   ...listingFromRow(r),
@@ -453,7 +453,7 @@ export class PostgresMetaAuctions extends PostgresMarketBase implements MetaAuct
         accountId,
       ]);
       const locked = await c.query<Pick<AuctionRow, 'kind' | 'def_id' | 'progression'>>(
-        'SELECT kind,def_id,progression FROM arsenal WHERE item_id=$1 AND account_id=$2 AND NOT soulbound FOR UPDATE',
+        'SELECT kind,def_id,progression FROM arsenal a WHERE item_id=$1 AND account_id=$2 AND NOT soulbound AND vd_item_allowed(a) FOR UPDATE',
         [itemId, accountId],
       );
       const item = locked.rows[0];
@@ -503,6 +503,7 @@ export class PostgresMetaAuctions extends PostgresMarketBase implements MetaAuct
       const q = await c.query<AuctionRow>(AUCTION_LOCK, [listingId]);
       if (!q.rows[0]) return { ok: false, code: 'E_NO_LISTING' };
       const lot = fromAuctionRow(q.rows[0]);
+      if (!(await this.verified(c, lot.item.itemId))) return { ok: false, code: 'E_NOT_TRADABLE' };
       const now = this.now();
       if (now >= lot.auction.endsAt) return { ok: false, code: 'E_AUCTION_ENDED' };
       if (lot.sellerId === accountId) return { ok: false, code: 'E_OWN_LISTING' };
@@ -590,6 +591,8 @@ export class PostgresMetaAuctions extends PostgresMarketBase implements MetaAuct
           await c.query('DELETE FROM meta_market_listings WHERE id=$1', [lot.id]);
           return base;
         }
+        // Keep escrow intact until the witnessed version is available again.
+        if (!(await this.verified(c, lot.item.itemId))) return null;
         await this.lockWallets(c, [lot.sellerId, leader.accountId]);
         const ok = await this.finish(c, tx, lot, leader);
         return ok

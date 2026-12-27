@@ -499,6 +499,22 @@ describe('MatchRoom · LARS-1 live arsenal sync', () => {
     };
   }
 
+  it.each(['unit.build','station.deploy','hero.install'])('uses only independently admitted copies for %s', async type => {
+    const store: ArsenalStore = new MemoryArsenalStore();
+    const requests: string[] = [];
+    store.listOf = async (id, purpose) => {
+      requests.push(id + ':' + purpose);
+      return [];
+    };
+    const room = await roomWithSnapshot(store);
+    const peer = new MemoryPeer();
+    room.addPeer('green', peer, undefined, undefined, 'acc-1');
+    const intent = { ...build('cruiser'), type };
+    await room.submitServerAction('green', intent);
+    expect(requests).toEqual(['acc-1:match']);
+    expect(room.state.players.green!.arsenal!.hulls).toEqual([]);
+  });
+
   it('a module the account owns live (but not in the boot snapshot) becomes buildable — no new match needed', async () => {
     const store = new MemoryArsenalStore();
     // A live sync REPLACES the whole snapshot from the store (the store is the

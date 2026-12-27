@@ -32,7 +32,7 @@ import { registerCommerceOffersRoute } from '../packages/server/src/commerceCata
 import { registerMetaCommerce } from '../packages/server/src/metaCommerce';
 import { loadAvaMaps, loadDropTables, loadStarterArsenal, MODULE_MANIFEST_VERSION } from '../packages/server/src/scenario';
 import { skipIncompatibleMatch } from '../packages/server/src/matchRules';
-import { arsenalSnapshotOf, grantStarterArsenal } from '../packages/server/src/arsenal';
+import { verifiedArsenalOf, grantStarterArsenal } from '../packages/server/src/arsenal';
 import { initializeOrdinaryArsenal, syncAccountArsenal } from '../packages/server/src/mainGameArsenal';
 import { PostgresArsenalStore, type ArsenalStore } from '../packages/server/src/store';
 import { corporateEndpoint, registerCorporateGateway, registerCorporateMaintenance } from '../packages/server/src/corporateTransport';
@@ -624,7 +624,7 @@ const avaOrchestrator = new AvaOrchestrator({
   endedState: async (matchId) => (await matchStore.load(matchId))?.state ?? null,
   loginsOf: (accountIds) => userStore.loginsOf(accountIds),
   // ARS-3: арсенал учётки на момент блокировки состава; ARS-6: плюс выданное со склада.
-  arsenalOf: async (accountId) => arsenalSnapshotOf(await arsenalStore.listOf(accountId)),
+  arsenalOf: (accountId) => verifiedArsenalOf(arsenalStore, accountId),
   corpRentalOf: (accountId, matchupId) => corpArsenalService.rentedArsenalOf(accountId, matchupId),
 });
 const avaSweeps = createAvaSweeps({

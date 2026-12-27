@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh signed item permissions after a grant, sale or upgrade
+
+[Timer]
+OnBootSec=90s
+OnUnitInactiveSec=10s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

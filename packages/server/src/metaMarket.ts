@@ -645,7 +645,7 @@ export class PostgresMetaMarket implements MetaMarket {
       ]);
       await c.query('SELECT item_id FROM arsenal WHERE item_id=$1 FOR UPDATE', [itemId]);
       const r = await c.query<LotRow>(
-        `INSERT INTO meta_market_listings(id,seller_id,seller_login,item_id,price,created_at) SELECT $1,$2,$3,a.item_id,$4,$5 FROM arsenal a WHERE a.item_id=$6 AND a.account_id=$2 AND NOT a.soulbound AND ((SELECT count(*) FROM meta_market_listings WHERE seller_id=$2)+(SELECT count(*) FROM meta_material_listings WHERE seller_id=$2))<$7 ON CONFLICT DO NOTHING RETURNING *, (SELECT kind FROM arsenal WHERE item_id=$6), (SELECT form FROM arsenal WHERE item_id=$6), (SELECT def_id FROM arsenal WHERE item_id=$6), (SELECT grade FROM arsenal WHERE item_id=$6), (SELECT soulbound FROM arsenal WHERE item_id=$6), (SELECT durability FROM arsenal WHERE item_id=$6), (SELECT origin FROM arsenal WHERE item_id=$6), (SELECT acquired_at FROM arsenal WHERE item_id=$6), (SELECT progression FROM arsenal WHERE item_id=$6)`,
+        `INSERT INTO meta_market_listings(id,seller_id,seller_login,item_id,price,created_at) SELECT $1,$2,$3,a.item_id,$4,$5 FROM arsenal a WHERE a.item_id=$6 AND a.account_id=$2 AND NOT a.soulbound AND vd_item_allowed(a) AND ((SELECT count(*) FROM meta_market_listings WHERE seller_id=$2)+(SELECT count(*) FROM meta_material_listings WHERE seller_id=$2))<$7 ON CONFLICT DO NOTHING RETURNING *, (SELECT kind FROM arsenal WHERE item_id=$6), (SELECT form FROM arsenal WHERE item_id=$6), (SELECT def_id FROM arsenal WHERE item_id=$6), (SELECT grade FROM arsenal WHERE item_id=$6), (SELECT soulbound FROM arsenal WHERE item_id=$6), (SELECT durability FROM arsenal WHERE item_id=$6), (SELECT origin FROM arsenal WHERE item_id=$6), (SELECT acquired_at FROM arsenal WHERE item_id=$6), (SELECT progression FROM arsenal WHERE item_id=$6)`,
         [id, accountId, login, price, at, itemId, limit],
       );
       if (!r.rows[0]) return { ok: false, code: 'E_NOT_TRADABLE' };
@@ -680,14 +680,15 @@ export class PostgresMetaMarket implements MetaMarket {
           ? receipt.rows[0].result
           : { ok: false, code: 'E_IDEMPOTENCY_CONFLICT' };
       }
-      const q = await c.query<LotRow>(
-        'SELECT l.*,a.kind,a.form,a.def_id,a.grade,a.soulbound,a.durability,a.origin,a.acquired_at,a.progression FROM meta_market_listings l JOIN arsenal a ON a.item_id=l.item_id WHERE l.id=$1 AND l.ends_at IS NULL FOR UPDATE',
+      const q = await c.query<LotRow & { approved: boolean }>(
+        'SELECT l.*,a.kind,a.form,a.def_id,a.grade,a.soulbound,a.durability,a.origin,a.acquired_at,a.progression,vd_item_allowed(a) AS approved FROM meta_market_listings l JOIN arsenal a ON a.item_id=l.item_id WHERE l.id=$1 AND l.ends_at IS NULL FOR UPDATE',
         [listingId],
       );
       const lot = q.rows[0];
       if (!lot) {
         return { ok: false, code: 'E_NO_LISTING' };
       }
+      if (!lot.approved) return { ok: false, code: 'E_NOT_TRADABLE' };
       if (lot.seller_id === accountId) {
         return { ok: false, code: 'E_OWN_LISTING' };
       }

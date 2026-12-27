@@ -794,8 +794,9 @@ export interface ArsenalStore {
   get(itemId: string): Promise<OwnedArsenalItem | null>;
   /** Owner-guarded progression write; call within the economy transaction. */
   update(item: OwnedArsenalItem): Promise<boolean>;
-  /** The account's items, sorted (kind, defId, itemId) for determinism. */
-  listOf(accountId: string): Promise<ArsenalItem[]>;
+  /** Match lists omit unconfirmed versions before grouping. Notify once per
+   *  snapshot so an open room can refresh after the host signs new grants. */
+  listOf(accountId: string, purpose?: 'match', onPending?: () => void): Promise<ArsenalItem[]>;
   /** Atomic ownership move: succeeds only while `from` CURRENTLY owns the item and
    *  it is not soulbound. A lost race / wrong owner / soulbound changes nothing. */
   transfer(

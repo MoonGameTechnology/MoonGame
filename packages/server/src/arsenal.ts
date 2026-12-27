@@ -57,6 +57,11 @@ export function arsenalSnapshotOf(items: readonly ArsenalItem[]): PlayerArsenal 
   return { hulls: pick('hull'), modules: copies.map((i) => i.defId), ...(Object.keys(stars).length ? { stars } : {}), ...(Object.keys(rarity).length ? { rarity } : {}) };
 }
 
+// Both AvA hosts must filter personal items before freezing the lineup.
+export async function verifiedArsenalOf(store: ArsenalStore, accountId: string): Promise<PlayerArsenal> {
+  return arsenalSnapshotOf(await store.listOf(accountId, 'match'));
+}
+
 /** ARS-6 — merge a corp-rental snapshot into a personal one: the union per kind,
  *  sorted/deduped (same shape `arsenalSnapshotOf` produces). Pure. A rented hull/
  *  module builds exactly like an owned one — the core gate doesn't distinguish

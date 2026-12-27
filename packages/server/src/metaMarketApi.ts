@@ -5,7 +5,7 @@ import { slidingWindowIpLimiter } from './rateLimit';
 import type { ShelfView } from './auctionShelf';
 import { registerMetaAuctionRoutes } from './metaAuctionApi';
 import { registerMetaOrderRoutes } from './metaOrdersApi';
-import { MAX_BUY_ORDERS } from './metaOrders';
+import { MAX_BUY_ORDERS, type MetaOrders } from './metaOrders';
 import { closeMarket } from './marketClosure';
 
 /** Торговля — спам- и абьюз-поверхность (`economy-roadmap.md` EC-0.3: wash-trading
@@ -129,6 +129,7 @@ export function registerMetaMarketApi(app: FastifyInstance, deps: MetaMarketApiD
   };
 
   const kit = { guarded, writeGate, gateError, changed, shelfLimit };
+  const book = deps.market.orderBook();
   const auctions = registerMetaAuctionRoutes(
     app,
     deps.market.auctionHouse(),
@@ -140,10 +141,11 @@ export function registerMetaMarketApi(app: FastifyInstance, deps: MetaMarketApiD
           .catch(() => undefined);
         if (s.winner) await deps.onChanged?.(s.winner).catch(() => undefined);
       }
+      if (!deps.closed) await retryAdmittedOrders(app, book, deps);
     },
     deps.closed ? 0 : deps.auctionSweepMs,
   );
-  const orders = registerMetaOrderRoutes(app, deps.market.orderBook(), kit);
+  const orders = registerMetaOrderRoutes(app, book, kit);
   // Закрытый рынок: обзор ждёт возврата при старте, чтобы игрок сразу увидел свои Варранты.
   const closing = deps.closed ? closeMarket(deps.market, app.log, deps.onChanged) : null;
 
@@ -336,4 +338,19 @@ export function registerMetaMarketApi(app: FastifyInstance, deps: MetaMarketApiD
       return result.ok ? result : { error: result.code };
     }),
   );
+}
+
+// Use the existing serialized minute sweep and the market overview refresh.
+async function retryAdmittedOrders(app: FastifyInstance, book: MetaOrders, deps: MetaMarketApiDeps) {
+  if (!book.pendingListings) return;
+  for (const id of await book.pendingListings()) {
+    try {
+      const fill = await book.matchListing(id);
+      if (!fill) continue;
+      await deps.onChanged?.(fill.buyer).catch(() => undefined);
+      await deps.onChanged?.(fill.seller).catch(() => undefined);
+    } catch {
+      app.log.error({ code: 'E_ORDER_MATCH' }, 'order retry failed');
+    }
+  }
 }
