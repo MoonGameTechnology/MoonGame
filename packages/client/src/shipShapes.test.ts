@@ -10,6 +10,24 @@ it('gives the brood producer its Matriarch silhouette', () => {
 });
 
 describe('approved ship hulls', () => {
+  it('keeps coordinates and relative offsets within a 24-unit hull box', () => {
+    for (const [id, shape] of Object.entries(SHIP_SHAPES)) {
+      for (const path of Object.values(shape)) {
+        // A missing command between concatenated path segments can join two numbers.
+        const values = path.match(/-?(?:\d*\.)?\d+/g)!.map(Number);
+        expect(Math.max(...values.map(Math.abs)), id).toBeLessThanOrEqual(24);
+      }
+    }
+  });
+
+  it('distinguishes recon drones and evacuation transports without changing Swarm ownership', () => {
+    expect(unitShape(data.units.scout_drone!, 'scout_drone')).toBe('drone');
+    expect(unitShape(data.units.scout_drone!, 'scout_drone', 'swarm')).toBe('swarmScout');
+    expect(unitShape(data.units.evac_transport!, 'evac_transport')).toBe('evacuation');
+    const hulls = Object.values(SHIP_SHAPES).map((shape) => shape.hull);
+    expect(new Set(hulls).size).toBe(hulls.length);
+  });
+
   it('skins a cruiser by its owner even when factions share a unit definition', () => {
     const dom = dominantUnit([{ unit: 'cruiser', count: 2 }], data)!;
     expect(dom.def.faction).toBe('vanguard');
