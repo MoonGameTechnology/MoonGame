@@ -33,8 +33,8 @@ import {
   creditBattle,
   earnsMerit,
   sideUnits,
-  trunkOccupancies,
-  trunkPosAt,
+  trunkContactAt,
+  withdrawalContact,
 } from '../util/combat';
 import { legT } from '../state/fleetPosition';
 import { fleetHoldFree } from '../state/shuttle';
@@ -205,8 +205,9 @@ function settleMarch(h: HandlerContext, fleetId: string, carryOn: boolean): void
   if (!fleet?.resume || fleet.battleId) return;
   const target = fleet.resume;
   delete fleet.resume;
-  if (!carryOn || fleet.movement) return;
-  h.capability<FleetCourse>('fleet.course')?.({ fleetId, playerId: fleet.owner, ...target }, h);
+  if (fleet.movement) return;
+  const course = h.capability<FleetCourse>('fleet.course');
+  if (!carryOn || !course || course({ fleetId, playerId: fleet.owner, ...target }, h)) delete fleet.follow;
 }
 
 function startBattle(h: HandlerContext, battle: Battle): void {
@@ -1155,7 +1156,7 @@ export const combatModule: GameModule = {
       const { a, b } = event.payload as { a: string; b: string };
       const fa = h.state.fleets[a];
       const fb = h.state.fleets[b];
-      if (!fa || !fb || (fa.battleId && fb.battleId)) {
+      if (!fa || !fb || (fa.battleId && fb.battleId) || withdrawalContact(fa, fb, h.ctx.now)) {
         return;
       }
       if (!isHostile(h, fa.owner, fb.owner)) {
@@ -1211,14 +1212,12 @@ export const combatModule: GameModule = {
       const { a, b, trunk } = event.payload as { a: string; b: string; trunk: string };
       const fa = h.state.fleets[a];
       const fb = h.state.fleets[b];
-      if (!fa || !fb || (fa.battleId && fb.battleId)) return;
+      if (!fa || !fb || (fa.battleId && fb.battleId) || withdrawalContact(fa, fb, h.ctx.now)) return;
       if (!isHostile(h, fa.owner, fb.owner)) return;
       if (!fa.units.some((s) => s.count > 0) || !fb.units.some((s) => s.count > 0)) return;
       if (isMineFleet(fa, h.ctx.data) || isMineFleet(fb, h.ctx.data)) return; // подрыв — `minefield`
-      const oa = trunkOccupancies(h.state, fa).find((o) => o.key === trunk);
-      const ob = trunkOccupancies(h.state, fb).find((o) => o.key === trunk);
-      if (!oa || !ob) return; // one left the trunk (re-routed / arrived) — stale
-      if (Math.abs(trunkPosAt(oa, h.ctx.now) - trunkPosAt(ob, h.ctx.now)) > INTERCEPT_TOL) return;
+      const oa = trunkContactAt(h.state, fa, fb, trunk, h.ctx.now);
+      if (!oa) return;
       // Бой уже идёт на этом стволе — проходящий вступает в него (как на полосе).
       if (fa.battleId || fb.battleId) {
         joinRoadBattle(h, fa.battleId ? fa : fb, fa.battleId ? fb : fa);
@@ -1446,6 +1445,7 @@ export const combatModule: GameModule = {
         f.lastCombatExitAt = h.ctx.now;
         f.battleId = null;
         delete f.resume;
+        delete f.follow;
         f.retreatHasteUntil = h.ctx.now + hoursToMs(h.ctx, RETREAT_HASTE_HOURS);
         h.schedule(f.retreatHasteUntil, 'combat.retreat.end', { fleetId: f.id, until: f.retreatHasteUntil });
       }

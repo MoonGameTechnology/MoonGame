@@ -693,6 +693,15 @@ export function ownFleet(state: GameState, id: string): Fleet | undefined {
 /** |Δfraction| below which two fleets on a lane count as co-located (a crossing). */
 export const INTERCEPT_TOL = 1e-6;
 
+/** The departing fleet and its former opponents still occupy one point at
+ * the instant of retreat. The opponents either resumed or remain in combat.
+ * The next crossing, even during the speed boost, is a real interception. */
+export function withdrawalContact(a: Fleet, b: Fleet, now: number): boolean {
+  const left = (f: Fleet) => f.lastCombatExitAt === now;
+  return (left(a) && (a.retreatHasteUntil ?? 0) > now && (left(b) || !!b.battleId))
+    || (left(b) && (b.retreatHasteUntil ?? 0) > now && (left(a) || !!a.battleId));
+}
+
 /**
  * A fleet's occupancy of a lane as a linear function of time: its normalized
  * position `s ∈ [0,1]` along the canonical lane (endpoints sorted `lo`→`hi`, so
@@ -830,6 +839,16 @@ export function trunkOccupancies(state: GameState, fleet: Fleet): TrunkOcc[] {
     }
   }
   return out;
+}
+
+/** A previous course may have scheduled a meeting while the ship is still
+ * on a branch. trunkPosAt clamps to the fork outside the occupancy window. */
+export function trunkContactAt(state: GameState, a: Fleet, b: Fleet, key: string, now: number): TrunkOcc | undefined {
+  const present = (o: TrunkOcc) => o.key === key && o.t0 <= now && now <= o.t1;
+  const first = trunkOccupancies(state, a).find(present);
+  const second = trunkOccupancies(state, b).find(present);
+  return first && second && Math.abs(trunkPosAt(first, now) - trunkPosAt(second, now)) <= INTERCEPT_TOL
+    ? first : undefined;
 }
 
 /** Share of the trunk an occupant is at, at time `t` (constant if parked). */

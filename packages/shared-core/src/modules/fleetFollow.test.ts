@@ -6,6 +6,7 @@ import { radarSignatures, visibleState } from '../state/visibility';
 import { parseGameData } from '../data/schemas';
 import { isValidActionPayload } from '../actions/payloadSchemas';
 import { movementModule } from './movement';
+import { combatModule } from './combat';
 import { fleetOpsModule } from './fleetOps';
 import { heroModule } from './hero';
 import { heroEffectsModule } from './heroEffects';
@@ -81,6 +82,62 @@ function cast(s: GameState) {
 }
 
 describe('fleet contact orders', () => {
+  function queuedAttack(rank = 4) {
+    const initial = scenario();
+    initial.heroes!.hero!.pursuitRank = rank;
+    const s = cast(initial);
+    s.fleets.guard = { ...ship('guard', 0), location: 'a', edge: null, battleId: 'duel' };
+    s.fleets.h!.battleId = 'duel';
+    s.battles.duel = { id: 'duel', phase: 'orbital', location: 'a', round: 1, sides: [
+      { owner: 'p1', ref: { kind: 'fleet', fleetId: 'h' }, role: 'attacker' },
+      { owner: 'p2', ref: { kind: 'fleet', fleetId: 'guard' }, role: 'defender' },
+    ] };
+    return attack(s);
+  }
+  function disengage(s: GameState, fleetId: string) {
+    const combat = createKernel([movementModule, heroEffectsModule, combatModule]);
+    const out = combat.applyAction(s, { id: 'leave', type: 'fleet.retreat', playerId: s.fleets[fleetId]!.owner,
+      issuedAt: s.time, payload: { fleetId } }, { now: s.time, data });
+    if (!out.ok) throw Error(out.code);
+    return out.state;
+  }
+  it('updates a queued attack without moving until battle ends, then resumes pursuit at the boosted pace', () => {
+    let s = queuedAttack();
+    s.fleets.f!.edge!.t = 0.72;
+    s = tick(s, 2 * step);
+    expect(s.fleets.h!.movement).toBeNull();
+    expect(s.fleets.h!.resume).toMatchObject({ ordered: true, toEdge: { t: 0.72 } });
+    s = disengage(JSON.parse(JSON.stringify(s)), 'guard');
+    expect(s.fleets.h!.movement?.parkT).toBeCloseTo(0.72);
+    expect(s.fleets.h!.movement!.arrivesAt - s.time).toBe(15 * 3_600_000); // 360 at 20 × 1.2
+    expect(pursuitEffect(s, s.fleets.h!, s.time)?.bonus).toBe(0.2);
+    s.fleets.f!.edge!.t = 0.78;
+    expect(tick(s).fleets.h!.movement?.parkT).toBeCloseTo(0.78);
+  });
+  it('a retreat cancels a queued pursuit even before the first tracking tick', () => {
+    const s = disengage(queuedAttack(), 'h');
+    expect(s.fleets.h!.follow).toBeUndefined();
+    s.fleets.f!.edge!.t = 0.7;
+    expect(tick(s).fleets.h!.movement).toBeNull();
+  });
+  it('losing sight while pinned preserves only the latest confirmed destination', () => {
+    const s = queuedAttack(2);
+    s.fleets.f!.edge!.t = 0.65;
+    const tracked = tick(s);
+    tracked.sight!.fleet = 1;
+    tracked.fleets.f!.edge!.t = 0.8;
+    const released = disengage(tick(tracked), 'guard');
+    expect(released.fleets.h!.follow).toBeUndefined();
+    expect(released.fleets.h!.movement?.parkT).toBeCloseTo(0.65);
+  });
+  it('a fresh course while fighting takes precedence over a previously queued pursuit', () => {
+    const s = order(tick(queuedAttack()), 'fleet.move', { fleetId: 'h', to: 'b' });
+    const released = disengage(tick(s), 'guard');
+    expect(released.fleets.h!.follow).toBeUndefined();
+    expect(released.fleets.h!.movement!.arrivesAt - released.time).toBe(25 * 3_600_000);
+    expect(released.fleets.h!.movement!.parkT).toBeUndefined();
+  });
+
   it('updates the destination, then retains only the last observation through fog and a save', () => {
     let s = attack(scenario());
     s.fleets.f!.edge!.t = 0.68;
