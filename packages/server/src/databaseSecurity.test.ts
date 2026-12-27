@@ -1,3 +1,9 @@
+import { registerArsenalApi } from './arsenalApi';
+import { registerMailbox, sendCompensation } from './accountMail';
+import { hashEntitlementCommand } from './commerceTransport';
+import { accountLoadout } from './joinSeat';
+import { MatchSovereignLedger } from './matchSovereigns';
+import { officialRewardPolicy } from './matchRewardPolicy';
 import { MetaEconomy } from './metaEconomy';
 import { loadMetaEconomyCatalog } from './metaEconomyCatalog';
 import { loadDropTables, loadShippedData } from './scenario';
@@ -586,6 +592,187 @@ describe.skipIf(!base)('least privilege and expand/contract rotation on real Pos
     ).toEqual({ privileges: true, projections: true, balances: true });
   }, 30000);
 
+  it('only spends verified funds and admits independently confirmed account skills', async () => {
+    const runtime = connect(app, pass);
+    const store = new PostgresMetaEconomyStore(runtime);
+    const data = loadShippedData();
+    const catalog = loadMetaEconomyCatalog(data);
+    const now = catalog.seasons[0]!.startsAt + 86_400_000;
+    const service = new MetaEconomy({ store, catalog, dropTables: loadDropTables(data), now: () => now });
+    const id = 'pilot';
+    const market = new PostgresMetaMarket(runtime, () => now, 0);
+    market.setEconomy(store);
+    const ledger = new MatchSovereignLedger(store);
+    const publish = async (install = false) => {
+      const row = (await admin.query('SELECT policy,events FROM vd_guard.witness')).rows[0];
+      const digest = createHash('sha256').update(row.events.join(',')).digest('hex');
+      if (install) {
+        await admin.query("SELECT set_config('averion.approval',$1,false),set_config('averion.economy',$2,false)",
+          [JSON.stringify({ digest, policy: row.policy, at: Date.now() }), readFileSync('data/metaEconomy.json', 'utf8')]);
+        await admin.query(readFileSync('deploy/guard/values/install.sql','utf8'));
+        return;
+      }
+      await admin.query('BEGIN ISOLATION LEVEL REPEATABLE READ; SET LOCAL ROLE vd_attestor');
+      try {
+        await admin.query('SELECT vd_assets.publish($1,$2,$3)', [digest, row.policy, Date.now()]);
+        await admin.query('COMMIT');
+      } catch (error) {
+        await admin.query('ROLLBACK');
+        throw error;
+      }
+    };
+    const like = async (player: string, match: string) => {
+      await runtime.query("INSERT INTO match_likes(match_id,from_id,to_id,at) VALUES($1,$2,'recipient',$3)",[match,player,now]);
+      return service.claimLikeReward(player,'like:'+match+':recipient');
+    };
+    expect((await like(id, 'first')).ok).toBe(true);
+    await store.transaction(['veteran'], async tx => {
+      tx.account('veteran').heroCollection = { commander: { stars: 1, copies: {1: 2}, shards: 0 } };
+    });
+    expect(await new PostgresMetaMarket(runtime, () => now, 500).balance('prior')).toBe(500);
+    await publish(true);
+    await prepareRuntimeDatabase(runtime, { DB_AUTO_MIGRATE: '0', DB_REQUIRE_LEAST_PRIVILEGE: '1' });
+    await expect(runtime.query('SELECT * FROM vd_values.budget')).rejects.toMatchObject({ code: '42501' });
+    const spend = (requestId: string, amount: number) => ledger.spend(id, { requestId, matchId: 'arena',
+      order: { amount }, quote: () => ({ ok: true, amount }) });
+    expect((await like(id, 'another')).ok).toBe(true);
+    expect((await spend('old', 10)).ok).toBe(true);
+    expect((await spend('old', 10)).ok).toBe(true);
+    await expect(spend('pending', 1)).rejects.toThrow('E_VALUE_UNVERIFIED');
+    expect((await store.read(id)).sovereigns).toBe(10);
+    await publish();
+    expect((await spend('pending', 1)).ok).toBe(true);
+    const refund = () => ledger.settle(id, 'arena', 'pending', { ok: false, code: 'E_REJECTED' });
+    expect(await refund()).toMatchObject({ refunded: 1 });
+    expect(await refund()).toMatchObject({ refunded: 1 });
+    await expect(spend('refund', 10)).rejects.toThrow('E_VALUE_UNVERIFIED');
+    await expect(store.transaction([id], async tx => {
+      await tx.saveReceipt('irrelevant','x',{ ok: true });
+      tx.account(id).sovereigns = 21;
+    })).rejects.toThrow('E_VALUE_AMOUNT');
+    await expect(store.transaction([id], async tx => {
+      tx.account(id).skillRanks = { scan: 4 };
+    })).rejects.toThrow('E_VALUE_PROGRESS');
+    await expect(store.transaction([id], async tx => {
+      await tx.creditWarrants(id, 20, 'match_reward', 'no-reward', now);
+    })).rejects.toThrow('E_VALUE_CREDIT');
+
+    for (const seed of ['33', '1b3']) {
+      const facts = {
+        matchId: 'arena_' + seed, accountId: id, occurredAt: now, participation: true, place: 4,
+        kind: 'final' as const, finalReward: { policy: officialRewardPolicy(catalog.finalMatch!, 1)!,
+          reason: 'eliminated' as const, score: 601, kills: 37, veteranPoints: 0, seed: seed.padStart(64,'0') },
+      };
+      const result = await service.settle(facts);
+      expect(result.ok).toBe(true);
+      expect(await service.settle(facts)).toEqual(result);
+    }
+    const claim = accountLoadout(store, id);
+    await expect(claim.scientistAccount()).rejects.toThrow('E_UNAVAILABLE');
+    await expect(claim.heroStars!(true)).rejects.toThrow('E_UNAVAILABLE');
+    expect(await market.balance(id)).toBeGreaterThan(0);
+    await expect(market.orderBook().place(id, 'Pilot', 'module:instance:shield_booster', 10, 1, 'first-order'))
+      .rejects.toThrow('E_VALUE_UNVERIFIED');
+    await publish();
+    const verified = accountLoadout(store, id);
+    expect(await verified.scientistAccount()).toMatchObject({ pursuitRank: 1, skillRanks: { scan: 1 } });
+    expect(await verified.heroStars!(true)).toHaveProperty('commander');
+    const order = await market.orderBook().place(id, 'Pilot', 'module:instance:shield_booster', 10, 1, 'first-order');
+    if (!order.ok) throw Error(order.code);
+    expect((await market.orderBook().cancel(id, order.order.id)).ok).toBe(true);
+    expect((await like(id,'after')).ok).toBe(true);
+    expect((await store.read(id,'match')).pursuitRank).toBe(1);
+    await admin.query("UPDATE vd_assets.checkpoint SET checked_at=now()-interval '10 minutes'");
+    await expect(store.read(id,'match')).rejects.toThrow('E_UNAVAILABLE');
+    await expect(spend('expired', 1)).rejects.toThrow('E_VALUE_UNVERIFIED');
+    await publish();
+    expect((await spend('expired', 1)).ok).toBe(true);
+
+    // Order fill, price improvement, outbid refund, buyout and resale.
+    const arsenal = new PostgresArsenalStore(runtime);
+    const item = (await arsenal.listOf('last', 'match'))[0]!;
+    const offer = await market.list('last', 'Last', item.itemId, 50);
+    if (!offer.ok) throw Error(offer.code);
+    const placed = await market.orderBook().place('new-owner', 'New', 'module:instance:shield_booster', 60, 1, 'order-b');
+    expect(placed).toMatchObject({ ok: true, order: { filled: 1 } });
+    await publish();
+    const auction = await market.auctionHouse().open('new-owner', 'New', item.itemId, 420, 460, 12, 6);
+    if (!auction.ok) throw Error(auction.code);
+    const bidderBalance = await market.balance('prior');
+    expect((await market.auctionHouse().bid('prior', 'Prior', auction.listing.id, 420, 'auction-a')).ok).toBe(true);
+    expect((await market.auctionHouse().bid('collector2', 'Second', auction.listing.id, 460, 'auction-b')).ok).toBe(true);
+    expect(await market.balance('prior')).toBe(bidderBalance);
+    await publish();
+    const back = await market.list('collector2', 'Second', item.itemId, 50);
+    if (!back.ok) throw Error(back.code);
+    expect((await market.buy('last', back.listing.id, 'return')).ok).toBe(true);
+    await publish();
+    expect((await admin.query('SELECT * FROM vd_values.held')).rowCount).toBe(0);
+
+    // Distinct pools race for the same verified 10. Another 10 is still pending.
+    const race = 'parallel';
+    expect((await like(race,'first')).ok).toBe(true);
+    await publish();
+    expect((await like(race,'second')).ok).toBe(true);
+    const second = new MatchSovereignLedger(new PostgresMetaEconomyStore(connect(app,pass)));
+    const replies = await Promise.allSettled([ledger,second].map((l,i) => l.spend(race, {
+      matchId:'race', requestId:String(i), order:i, quote:() => ({ ok:true,amount:10 }),
+    })));
+    expect(replies.filter(r => r.status==='fulfilled' && r.value.ok)).toHaveLength(1);
+    expect(replies.filter(r => r.status==='rejected' && r.reason.message==='E_VALUE_UNVERIFIED')).toHaveLength(1);
+    expect((await store.read(race)).sovereigns).toBe(10);
+
+    const player = 'veteran';
+    const http = Fastify();
+    const identify = async () => ({ accountId: player, login: 'Veteran' });
+    registerArsenalApi(http, { store: arsenal, economy: store, identify, presets: { data, store: new PostgresProfileStore(runtime) } });
+    registerMailbox(http, store, identify);
+    try {
+      const upgrade = await http.inject({ method: 'POST', url: '/arsenal/hero-stars/commander', payload: { from: 1 } });
+      expect(upgrade.statusCode).toBe(200);
+      await expect(store.read(player, 'match')).rejects.toThrow('E_UNAVAILABLE');
+      await publish();
+      expect((await store.read(player, 'match')).heroCollection!.commander).toMatchObject({ stars: 2, copies: { 1: 0 } });
+      await sendCompensation(store, player, 'support', { requestId: 'ticket', login: 'Veteran', subject: 'Test',
+        sovereigns: 20, warrants: 90 }, now);
+      const mail = (await store.read(player)).mailbox![0]!;
+      for (let i=0; i<2; i++) expect((await http.inject({ method: 'POST', url: '/mailbox/'+mail.id+'/claim' })).statusCode).toBe(200);
+      expect(await market.balance(player)).toBe(90);
+      expect((await store.read(player)).sovereigns).toBe(20);
+    } finally { await http.close(); }
+
+    const student = 'graduate';
+    expect((await service.claimTrainingLesson(student, 'graduation')).ok).toBe(true);
+    expect((await service.claimGraduationReward(student, { requestId: 'graduate', module: 'shield_booster',
+      scientist: 'bastion_marshal' })).ok).toBe(true);
+    for (let d=0; d<52; d++) {
+      const day = catalog.seasons[0]!.startsAt/86_400_000+d;
+      expect((await service.settleActiveDay(student, day)).ok).toBe(true);
+    }
+    const choice = { requestId: 'award', seasonId: catalog.seasons[0]!.id, level: 10, defId: 'shield_booster' };
+    expect((await service.chooseSeasonReward(student, choice)).ok).toBe(true);
+    await publish();
+    const skilled = await store.read(student, 'match');
+    expect(skilled.scientistShards?.bastion_marshal).toBe(100);
+    expect(skilled.season[catalog.seasons[0]!.id]!.claimed).toContain('free:10');
+    expect(skilled.season[catalog.seasons[0]!.id]!.claimed).toContain('free:25');
+
+    // Test transport only. No provider, external credentials or purchases.
+    const pack = { version: 1 as const, commandId: 'pack', kind: 'grant' as const, source: 'payment' as const,
+      orderId: 'order_pack', provider: 'fixture', providerTransactionId: 'tx_pack',
+      accountId: 'subscriber', productId: 'sovereigns_100', catalogVersion: catalog.version, at: now };
+    expect((await service.applyEntitlement({ ...pack, payloadHash: hashEntitlementCommand(pack) })).ok).toBe(true);
+    expect((await store.read(pack.accountId)).sovereigns).toBe(250);
+    await publish();
+    const revoke = { ...pack, kind: 'revoke' as const, originalCommandId: 'pack', commandId: 'revocation' };
+    expect(await service.applyEntitlement({ ...revoke, payloadHash: hashEntitlementCommand(revoke) }))
+      .toMatchObject({ ok: true, receipt: { status: 'revoked' } });
+    expect((await store.read(pack.accountId)).sovereigns).toBe(0);
+
+    expect((await admin.query('SELECT projections,balances FROM vd_guard.witness')).rows[0])
+      .toEqual({ projections: true, balances: true });
+  }, 30000);
+
   it('backup/restore retains data and runtime DML while refusing schema ownership', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'restore-acl-'));
     const run = promisify(execFile);
@@ -611,6 +798,8 @@ describe.skipIf(!base)('least privilege and expand/contract rotation on real Pos
       await expect(runtime.query('SELECT * FROM vd_guard.events')).rejects.toMatchObject({code:'42501'});
       await expect(runtime.query('SELECT * FROM vd_assets.permits')).rejects.toMatchObject({code:'42501'});
       expect((await admin.query('SELECT * FROM vd_assets.checkpoint')).rowCount).toBe(0);
+      await expect(new PostgresMetaEconomyStore(runtime).read('pilot','match')).rejects.toThrow('E_UNAVAILABLE');
+      await expect(runtime.query('SELECT * FROM vd_values.skills')).rejects.toMatchObject({ code:'42501' });
       const restored = new PostgresArsenalStore(runtime);
       expect(await restored.listOf('last')).toHaveLength(1);
       expect(await restored.listOf('last','match')).toHaveLength(0);

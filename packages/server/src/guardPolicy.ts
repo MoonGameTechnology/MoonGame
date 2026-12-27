@@ -9,7 +9,9 @@ export async function assertGuardPolicy(pool: Pool) {
     SELECT to_regnamespace('vd_guard') IS NOT NULL AS installed,
       coalesce((to_jsonb(r)->>'guard_enabled')::boolean,false) AS required,
       to_regnamespace('vd_assets') IS NOT NULL AS assets,
-      coalesce((to_jsonb(r)->>'assets_enabled')::boolean,false) AS enforced
+      coalesce((to_jsonb(r)->>'assets_enabled')::boolean,false) AS enforced,
+      to_regnamespace('vd_values') IS NOT NULL AS value_gate,
+      coalesce((to_jsonb(r)->>'values_enabled')::boolean,false) AS values_required
     FROM public.vd_schema_revision r WHERE id=1`);
   if (!marker || marker.installed !== marker.required) throw Error('E_GUARD_STATE');
   if (marker.assets !== marker.enforced || (marker.assets && !marker.required))
@@ -30,6 +32,23 @@ export async function assertGuardPolicy(pool: Pool) {
                OR oid IN (SELECT roleid FROM pg_auth_members)) FROM pg_roles WHERE rolname='vd_attestor')
         AS ok`);
     if (!rows[0]?.ok) throw Error('E_ASSET_GATE');
+  }
+  if (marker.value_gate !== marker.values_required || (marker.value_gate && !marker.assets))
+    throw Error('E_VALUE_GATE');
+  if (marker.value_gate) {
+    const { rows } = await pool.query(`
+      SELECT NOT has_schema_privilege('vd_values','USAGE,CREATE') AND
+        to_regprocedure('vd_skills_allowed(meta_economy_accounts)')=
+          'public.vd_skills_allowed(public.meta_economy_accounts)'::regprocedure AND
+        (SELECT prosecdef AND proowner='vd_schema'::regrole AND has_function_privilege(oid,'EXECUTE')
+           FROM pg_proc WHERE oid='public.vd_skills_allowed(public.meta_economy_accounts)'::regprocedure)
+        AND (SELECT count(*)=6 AND bool_and(t.tgenabled IN ('O','A') AND p.prosecdef
+             AND p.proowner='vd_schema'::regrole)
+           FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid
+           WHERE p.pronamespace='vd_values'::regnamespace
+             AND t.tgname IN ('value_account','value_wallet','value_ledger','value_publish','value_order','value_reserve'))
+        AS ok`);
+    if (!rows[0]?.ok) throw Error('E_VALUE_GATE');
   }
   if (!marker.required) return;
   const {

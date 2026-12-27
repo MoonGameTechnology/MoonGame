@@ -519,6 +519,14 @@ const SCHEMA_SQL = `
       account_id text PRIMARY KEY,
       state jsonb NOT NULL
     );
+    DO $skills_boot$
+    BEGIN
+      IF to_regprocedure('vd_skills_allowed(meta_economy_accounts)') IS NULL THEN
+        IF to_regnamespace('vd_values') IS NOT NULL THEN RAISE EXCEPTION 'E_VALUE_GATE'; END IF;
+        CREATE FUNCTION vd_skills_allowed(asset meta_economy_accounts) RETURNS boolean
+          LANGUAGE sql STABLE SET search_path=pg_catalog AS 'SELECT to_regnamespace(''vd_values'') IS NULL';
+      END IF;
+    END $skills_boot$;
     CREATE INDEX IF NOT EXISTS meta_economy_corp_pending_idx ON meta_economy_accounts(account_id)
       WHERE account_id LIKE 'corp:%' AND state->'corpMaterials'->'pending' IS NOT NULL;
     CREATE TABLE IF NOT EXISTS meta_economy_receipts (

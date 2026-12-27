@@ -128,10 +128,16 @@ export type SeatAdmission =
       reason?: string;
     };
 
-export async function accountHeroStars(store: import('./metaEconomyStore').MetaEconomyStore, accountId: string, collection = true) {
-  const account = await store.read(accountId);
-  const progress = collection ? heroCollection(account) : account.heroProgress ?? {};
-  return Object.fromEntries(Object.entries(progress).map(([id, hero]) => [id, hero.stars]));
+// One lazy, verified snapshot for all account-derived fields of this seat claim.
+export function accountLoadout(store: import('./metaEconomyStore').MetaEconomyStore, accountId: string, heroes = true) {
+  let snapshot: ReturnType<typeof store.read> | undefined;
+  const scientistAccount = () => (snapshot ??= store.read(accountId, 'match'));
+  const heroStars = async (collection: boolean) => {
+    const account = await scientistAccount();
+    const progress = collection ? heroCollection(account) : account.heroProgress ?? {};
+    return Object.fromEntries(Object.entries(progress).map(([id, hero]) => [id, hero.stars]));
+  };
+  return heroes ? { scientistAccount, heroStars } : { scientistAccount };
 }
 
 /**

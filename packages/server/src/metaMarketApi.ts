@@ -3,7 +3,7 @@ import type { Identity } from './matchApi';
 import { META_MARKET_FEE, type MetaMarket } from './metaMarket';
 import { slidingWindowIpLimiter } from './rateLimit';
 import type { ShelfView } from './auctionShelf';
-import { registerMetaAuctionRoutes } from './metaAuctionApi';
+import { registerMetaAuctionRoutes, type AuctionRouteKit } from './metaAuctionApi';
 import { registerMetaOrderRoutes } from './metaOrdersApi';
 import { MAX_BUY_ORDERS, type MetaOrders } from './metaOrders';
 import { closeMarket } from './marketClosure';
@@ -64,13 +64,14 @@ export function registerMetaMarketApi(app: FastifyInstance, deps: MetaMarketApiD
    * стали запираться `FOR UPDATE`: блокировка убирает известную гонку, а обёртка
    * закрывает класс — таймаут, обрыв пула, ещё не написанный путь.
    */
-  const guarded = async <T>(
-    reply: FastifyReply,
-    run: () => Promise<T>,
-  ): Promise<T | { error: 'E_INTERNAL' }> => {
+  const guarded: AuctionRouteKit['guarded'] = async (reply, run) => {
     try {
       return await run();
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && error.message === 'E_VALUE_UNVERIFIED') {
+        void reply.code(503);
+        return { error: 'E_UNAVAILABLE' as const };
+      }
       app.log.error(
         { code: 'E_INTERNAL', requestId: reply.request.id },
         'meta-market request failed',

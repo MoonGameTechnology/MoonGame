@@ -187,7 +187,7 @@ import { ActionGate } from '../packages/action-layer/src/index';
 import { isValidActionPayload } from '../packages/shared-core/src/actions/payloadSchemas';
 import { MS_PER_DAY } from '../packages/shared-core/src/index';
 import { type Identity, registerMatchCapabilitiesApi } from '../packages/server/src/matchApi';
-import { accountHeroStars, admitSeat, seatClaim } from '../packages/server/src/joinSeat';
+import { accountLoadout, admitSeat, seatClaim } from '../packages/server/src/joinSeat';
 import { expiredSeatClaims } from '../packages/server/src/seatExpiry';
 import { bootRoster, MAX_HOSTED_MATCHES } from '../packages/server/src/matchRoster';
 import {
@@ -1838,8 +1838,8 @@ const server = createMultiplayerServer({
             release: () => accountStore.releaseSeat(id, login),
             room,
             scientists: preferredScientists,
-      ...(accountId ? { scientistAccount: () => metaEconomyStore.read(accountId) } : {}),
-            ...(accountId ? { heroPresets: () => profileStore.heroPresets(accountId), heroStars: collection => accountHeroStars(metaEconomyStore, accountId, collection) } : {}),
+      ...(accountId ? accountLoadout(metaEconomyStore, accountId) : {}),
+            ...(accountId ? { heroPresets: () => profileStore.heroPresets(accountId) } : {}),
           });
           if (!seat.ok) return { error: seat.error, ...(seat.reason !== undefined ? { reason: seat.reason } : {}) };
           if (accountId) {
