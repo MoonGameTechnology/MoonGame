@@ -42,10 +42,11 @@ export async function settleMedalRewards(
   lesson?: GalacticLesson,
 ): Promise<MedalRewardGrant[]> {
   if (lesson) {
-    if (isAcademyAct(lesson) || !(await deps.commanders.hasCredit(`medal-xp:${accountId}:tutorial:3`)))
-      await creditLessonXp(deps, accountId, lesson);
+    // A durable, idempotent lesson payment is the source for XP and progress.
     const result = await deps.economy.claimTrainingLesson(accountId, lesson);
     if (!result.ok) throw new Error(result.code);
+    if (isAcademyAct(lesson) || !(await deps.commanders.hasCredit(`medal-xp:${accountId}:tutorial:3`)))
+      await creditLessonXp(deps, accountId, lesson);
     return [];
   }
   const earned = earnedMedalGrades(await deps.profiles.progress(accountId));

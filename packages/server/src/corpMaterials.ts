@@ -6,7 +6,7 @@ import type {
   CorpMaterialBank,
   CorpMaterialsView,
 } from '@void/protocol';
-import type { MetaEconomyStore } from './metaEconomyStore';
+import type { MetaEconomyStore, MetaEconomyTransaction } from './metaEconomyStore';
 import type { MetaEconomyCatalog } from './metaEconomyCatalog';
 import { PostgresCorpStore, type CorpStore } from './store';
 import type { CorpEmblemId } from '@void/protocol';
@@ -55,6 +55,14 @@ export class CorpMaterials {
     const m = await corps.membershipOf(accountId);
     if (!m || m.role === 'recruit' || (head && m.role !== 'head')) fail('E_FORBIDDEN');
     return m!;
+  }
+  // Recheck authority under the treasury lock without borrowing another
+  // connection from the same pool. Remote corporate reads stay remote.
+  private authority(tx: MetaEconomyTransaction) {
+    const { corps } = this.deps;
+    return tx.connectionFor && corps instanceof PostgresCorpStore
+      ? corps.forReadTransaction(tx.connectionFor)
+      : corps;
   }
   private async guard(run: () => Promise<Result>): Promise<Result> {
     try {
@@ -106,12 +114,7 @@ export class CorpMaterials {
       if (!CORP_BUILDINGS.some((b) => b.id === buildingId)) fail('E_CORP_BUILDING');
       if ((await this.member(accountId, true)).corpId !== corpId) fail('E_FORBIDDEN');
       return this.deps.store.transaction([key(corpId)], async (tx) => {
-        // Recheck headship under the treasury lock without borrowing a second connection.
-        const { corps } = this.deps;
-        const authority = tx.connectionFor && corps instanceof PostgresCorpStore
-          ? corps.forReadTransaction(tx.connectionFor)
-          : corps;
-        if ((await this.member(accountId, true, authority)).corpId !== corpId) fail('E_FORBIDDEN');
+        if ((await this.member(accountId, true, this.authority(tx))).corpId !== corpId) fail('E_FORBIDDEN');
         bankOf(tx.account(key(corpId))).goal = buildingId;
         return { ok: true };
       });
@@ -140,7 +143,7 @@ export class CorpMaterials {
           if (old.fingerprint !== fingerprint) fail('E_IDEMPOTENCY_CONFLICT');
           return { ok: true };
         }
-        if ((await this.member(accountId)).corpId !== m.corpId) fail('E_FORBIDDEN');
+        if ((await this.member(accountId, false, this.authority(tx))).corpId !== m.corpId) fail('E_FORBIDDEN');
         const a = tx.account(accountId),
           bank = bankOf(tx.account(key(m.corpId)));
         if (!reserveMaterials(a.materials, materialId, quantity, randomUUID()))
@@ -192,7 +195,7 @@ export class CorpMaterials {
             if (b.pending.id !== t.id) fail('E_CORP_PAYMENT_PENDING');
             return null;
           }
-          if ((await this.member(accountId, true)).corpId !== m.corpId) fail('E_FORBIDDEN');
+          if ((await this.member(accountId, true, this.authority(tx))).corpId !== m.corpId) fail('E_FORBIDDEN');
           for (const [id, n] of Object.entries(t.materials))
             if ((b.available[id] ?? 0) < n) fail('E_CORP_MATERIALS');
           for (const [id, n] of Object.entries(t.materials))

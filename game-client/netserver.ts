@@ -17,7 +17,7 @@ import { ArchiveCapacityError, ArchiveRoomCache, HOST_ROOM_LIMIT } from '../pack
 import { PostgresArchiveCatalog, StoreArchiveCatalog } from '../packages/server/src/matchArchiveCatalog';
 import { MemoryRegistrationRewardStore, PostgresRegistrationRewardStore, type RegistrationRewardStore } from '../packages/server/src/registrationRewardStore';
 import { registerArsenalApi } from '../packages/server/src/arsenalApi';
-import { MemoryDropStore } from '../packages/server/src/store';
+import { MemoryDropStore, type MatchSnapshot } from '../packages/server/src/store';
 import { MetaEconomy } from '../packages/server/src/metaEconomy';
 import { loadMetaEconomyCatalog, loadMetaEconomyCatalogHistory } from '../packages/server/src/metaEconomyCatalog';
 import { registerMetaEconomyApi } from '../packages/server/src/metaEconomyApi';
@@ -474,24 +474,16 @@ if (corporationsEndpoint) {
   resultStore = corporateRemote(corporationsEndpoint, 'resultStore');
 }
 
-/** Account crediting (EC-*): the core already computed `match.rewards` (place + XP per
- *  seat, deterministic). At match end, map each seat's nick → account and bank the XP
- *  durably, EXACTLY ONCE (creditMatch's idempotency marker survives a restart that
- *  re-observes the same end). Nick-mode servers have no accounts → nothing to credit.
- *
- *  Правила банковки живут в `packages/server/src/commanderCredit.ts` — общие с боевым
- *  входом (SES-2). Своя копия тут была ровно до тех пор, пока боевой вход начислял
- *  только AvA-матчам; сведена, чтобы два хоста не разъезжались и здесь. */
-async function creditMatchXp(
-  matchId: string,
-  rewards: Record<string, { xp: number }> | undefined,
-): Promise<void> {
-  await creditCommanderXp(
-    commanderStore,
-    nickSeatAccounts(accountStore, userStore, matchId),
-    matchId,
-    rewards,
-  );
+// A clock tick reports the end before the debounced write. Both ledgers
+// require a durable terminal snapshot and deduplicate by match on retry.
+async function creditSavedMatch(snapshot: MatchSnapshot): Promise<void> {
+  if (!AUTH || snapshot.status !== 'ended') return;
+  const { matchId, state } = snapshot;
+  const seats = nickSeatAccounts(accountStore, userStore, matchId);
+  await Promise.all([
+    creditCommanderXp(commanderStore, seats, matchId, state.match.rewards),
+    creditProfileMatch(profileStore, seats, matchId, state),
+  ]);
 }
 
 // Accounts on the PLAYABLE path (SES-2.5): with AUTH_JWT_SECRET set, the full account
@@ -512,7 +504,7 @@ const rewardDelivery = createMetaRewardDelivery({
   rewardCorpAt: matchTreasury({ corpStore, userStore }),
   seats: (id) => AUTH ? nickSeatAccounts(accountStore, userStore, id) : async () => ({}),
   settle: (facts) => metaEconomy.settle(facts),
-  activeDay: (accountId, day) => metaEconomy.settleActiveDay(accountId, day),
+  activeDay: (accountId, day, matchId) => metaEconomy.settleActiveDay(accountId, day, matchId),
   stageCount: metaCatalog.rewards.stageFractions.length, participation: metaCatalog.rewards.participation,
   onError: (error) => process.stderr.write(`meta reward delivery failed: ${String(error)}\n`),
 });
@@ -787,10 +779,6 @@ async function createHostedMatch(
         ok: ev.ok,
         ...(ev.code ? { code: ev.code } : {}),
       }));
-    } else if (ev.kind === 'end' && AUTH) {
-      // Bank each seated commander's match XP onto their account (idempotent).
-      runBackground('начисление опыта за матч', creditMatchXp(id, ev.rewards));
-      runBackground('профиль: итоги матча', creditProfileMatch(profileStore, nickSeatAccounts(accountStore, userStore, id), id, room.state));
     } else if (ev.kind === 'events' && ava) {
       runBackground('осколки за бой битвы корпораций', creditAvaSalvage(ev.events));
     }
@@ -905,8 +893,7 @@ async function createHostedMatch(
   });
 
   if (AUTH && restoredSnap?.status === 'ended') await profileStore.creditCareer?.(restoredSnap);
-  if (AUTH && initialState.match.status === 'ended')
-    await creditProfileMatch(profileStore, nickSeatAccounts(accountStore, userStore, id), id, initialState);
+  if (restoredSnap) await creditSavedMatch(restoredSnap);
 
   // Snapshot the world after changes, debounced so a burst of actions is one write.
   const snapshots = createSnapshotWriter({
@@ -935,6 +922,7 @@ async function createHostedMatch(
         await settleBotMatch({ snapshot, bots: botStore, profiles: profileStore, accounts: accountStore, now: Date.now() });
       // CORP-5: итог битвы — сразу в расчёт (склад, влияние, лента). Не вышло — повторит обход.
       if (snapshot.status === 'ended' && ava) detach('итог битвы корпораций', avaSweeps.deliverResults());
+      await creditSavedMatch(snapshot);
     },
     onError(e) {
       process.stderr.write(`snapshot save failed (${id}): ${(e as Error)?.message ?? String(e)}\n`);

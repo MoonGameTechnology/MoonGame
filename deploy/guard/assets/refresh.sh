@@ -9,7 +9,13 @@ SET LOCAL ROLE vd_attestor;
 SET LOCAL statement_timeout='2s';
 SELECT to_regnamespace('vd_values') IS NOT NULL AS enabled \gset
 \if :enabled
+SELECT to_regnamespace('vd_origins') IS NOT NULL AS origins \gset
+\if :origins
+SELECT EXISTS (SELECT FROM vd_assets.pending) OR (SELECT waiting FROM vd_values.waiting)
+  OR (SELECT waiting FROM vd_origins.waiting);
+\else
 SELECT EXISTS (SELECT FROM vd_assets.pending) OR (SELECT waiting FROM vd_values.waiting);
+\endif
 \else
 SELECT EXISTS (SELECT FROM vd_assets.pending);
 \endif

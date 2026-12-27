@@ -112,15 +112,27 @@ export function createMatchLoader(
     const extras = (await deps.matchExtras?.(matchId)) ?? null;
 
     let driver: ClockDriverHandle | null = null;
+    // Actions commit before the end event. A clock tick emits it first, so
+    // release the same callbacks from that tick's existing save acknowledgement.
+    let terminalSaved = snap.status === 'ended';
+    let pendingEnd: (() => void) | undefined;
+    const savedEnd = () => {
+      terminalSaved = true;
+      const notify = pendingEnd;
+      pendingEnd = undefined;
+      notify?.();
+    };
     // Strict commit-before-broadcast: the room awaits this durable write of the new
     // snapshot + receipt before committing state / broadcasting the delta.
     const persist = async (snapshot: MatchSnapshot, receipt: StoredReceipt): Promise<void> => {
       await commitMatch(stores.store, stores.receiptStore, snapshot, receipt);
-      if (snapshot.status === 'ended')
+      if (snapshot.status === 'ended') {
+        savedEnd();
         detach(
           'career settlement',
           stores.profileStore?.creditCareer?.(snapshot) ?? Promise.resolve(),
         );
+      }
     };
     // The committed path already persists each action; `observe` re-arms the driver
     // (an action may have scheduled a new event the sleeping timer can't see) and
@@ -128,9 +140,13 @@ export function createMatchLoader(
     const observe = (event: RoomObservation): void => {
       if (event.kind === 'action') driver?.reschedule();
       if (event.kind === 'end') {
-        extras?.onEnd?.(event.winner, event.rewards);
-        if (deps.onTerminalState)
-          detach('profile progress', deps.onTerminalState(matchId, room.state));
+        const notify = () => {
+          extras?.onEnd?.(event.winner, event.rewards);
+          if (deps.onTerminalState)
+            detach('profile progress', deps.onTerminalState(matchId, room.state));
+        };
+        if (terminalSaved) notify();
+        else pendingEnd = notify;
       }
       if (event.kind === 'events') extras?.onEvents?.(event.events);
       deps.onObservation?.(matchId, event);
@@ -202,11 +218,11 @@ export function createMatchLoader(
           'сохранение снапшота на тике',
           stores.store
             .save(snapshot)
-            .then(() =>
-              snapshot.status === 'ended'
-                ? stores.profileStore?.creditCareer?.(snapshot)
-                : undefined,
-            ),
+            .then(() => {
+              if (snapshot.status !== 'ended') return;
+              savedEnd();
+              return stores.profileStore?.creditCareer?.(snapshot);
+            }),
         );
         // Standing orders (CC-2 auto-storm / RETR-2 auto-retreat, standingOrderDriver.ts): the
         // missing "who decides, and when" half of `standingOrdersModule`. Skip on a
@@ -252,7 +268,10 @@ export function createMatchLoader(
       driver?.stop();
       const final = snapshotOf(room);
       await stores.store.save(final);
-      if (final.status === 'ended') await stores.profileStore?.creditCareer?.(final);
+      if (final.status === 'ended') {
+        savedEnd();
+        await stores.profileStore?.creditCareer?.(final);
+      }
     };
     return { room, dispose };
   };

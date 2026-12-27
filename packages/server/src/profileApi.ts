@@ -66,6 +66,10 @@ export function registerProfileApi(app: FastifyInstance, deps: ProfileApiDeps): 
     ]);
     const looks = ownedLooks(cosmetics);
     const appearance = wornLooks(stored, looks);
+    // Hide an unconfirmed degree without changing the saved arrangement.
+    appearance.slots = appearance.slots.map(id =>
+      id && PROFILE_MEDALS.some(m => m.id === id) && medalGrade(id, progress) ? id : null,
+    );
     const medals = seasonMedalsOf(cosmetics);
     const corporation = deps.corporations
       ? await (async () => {
@@ -202,8 +206,7 @@ export function registerProfileApi(app: FastifyInstance, deps: ProfileApiDeps): 
     if (!deps.medalRewards) return reply.code(503).send({ error: 'E_UNAVAILABLE' });
     await deps.medalRewards(who.accountId, lesson);
     await deps.profiles.credit('training:' + lesson, [{ accountId: who.accountId, progress: { [`lesson-${lesson}`]: 1 } }]);
-    const progress = await deps.profiles.progress(who.accountId);
-    if (academyComplete(id => !!progress[`lesson-${id}`]))
+    if (await practiceCompleteFor(deps.profiles, who.accountId))
       await deps.profiles.credit(`tutorial:${who.accountId}`, [{ accountId: who.accountId, progress: { tutorial: 1 } }]);
     reply.header('cache-control', 'no-store');
     return { lesson };
@@ -214,8 +217,7 @@ export function registerProfileApi(app: FastifyInstance, deps: ProfileApiDeps): 
     if (limited(request.ip)) return reply.code(429).send({ error: 'E_RATE_LIMIT' });
     const who = await deps.identify(request);
     if (!who) return reply.code(401).send({ error: 'E_AUTH' });
-    const progress = await deps.profiles.progress(who.accountId);
-    if (!academyComplete(id => !!progress[`lesson-${id}`]))
+    if (!(await practiceCompleteFor(deps.profiles, who.accountId)))
       return reply.code(403).send({ error: 'E_TUTORIAL_INCOMPLETE' });
     await deps.profiles.credit(`tutorial:${who.accountId}`, [
       { accountId: who.accountId, progress: { tutorial: 1 } },
@@ -266,4 +268,12 @@ export function registerProfileApi(app: FastifyInstance, deps: ProfileApiDeps): 
       },
     );
   }
+}
+
+// Scope the pending-data path to the tutorial claim. Public profiles and medal
+// rewards always read published counters.
+async function practiceCompleteFor(profiles: ProfileStore, accountId: string): Promise<boolean> {
+  if (profiles.practiceComplete) return profiles.practiceComplete(accountId);
+  const progress = await profiles.progress(accountId);
+  return academyComplete(id => !!progress[`lesson-${id}`]);
 }

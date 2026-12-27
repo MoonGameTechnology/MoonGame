@@ -736,6 +736,24 @@ const SCHEMA_SQL = `
       body_en    text NOT NULL DEFAULT '',
       removed_at bigint
     );
+    -- Local installations read their own values until the verifier is installed.
+    DO $profile_boot$
+    BEGIN
+      IF to_regprocedure('vd_profile_value(text,text,jsonb)') IS NULL THEN
+        IF to_regnamespace('vd_origins') IS NOT NULL THEN RAISE EXCEPTION 'E_ORIGIN_GATE'; END IF;
+        CREATE FUNCTION vd_profile_value(text,text,jsonb) RETURNS jsonb
+          LANGUAGE sql STABLE SET search_path=pg_catalog AS
+          'SELECT $3 WHERE to_regnamespace(''vd_origins'') IS NULL';
+      END IF;
+    END $profile_boot$;
+    DO $privileges_boot$
+    BEGIN
+      IF to_regprocedure('vd_privileges_allowed(meta_economy_accounts)') IS NULL THEN
+        IF to_regnamespace('vd_origins') IS NOT NULL THEN RAISE EXCEPTION 'E_ORIGIN_GATE'; END IF;
+        CREATE FUNCTION vd_privileges_allowed(asset meta_economy_accounts) RETURNS boolean
+          LANGUAGE sql STABLE SET search_path=pg_catalog AS 'SELECT to_regnamespace(''vd_origins'') IS NULL';
+      END IF;
+    END $privileges_boot$;
     CREATE INDEX IF NOT EXISTS announcements_at_idx ON announcements (at DESC, id DESC) WHERE removed_at IS NULL;
   `;
 

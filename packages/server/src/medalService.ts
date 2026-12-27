@@ -70,12 +70,10 @@ export class MedalService {
     }
     if (!(await this.isEligible(actor.corpId, def))) return { ok: false, code: 'E_NOT_ELIGIBLE' };
     const at = this.now();
-    const awarded = await this.medals.grant({
-      accountId: targetAccountId,
-      medalId,
-      corpId: actor.corpId,
-      at,
-    });
+    const medal = { accountId: targetAccountId, medalId, corpId: actor.corpId, at };
+    if (this.medals.grantWithAudit)
+      return { ok: true, awarded: await this.medals.grantWithAudit(medal, who.accountId) };
+    const awarded = await this.medals.grant(medal);
     if (awarded) {
       await this.corps.appendAudit({
         corpId: actor.corpId,
