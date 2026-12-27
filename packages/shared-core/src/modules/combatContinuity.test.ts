@@ -8,6 +8,7 @@ import { previewSides } from '../state/previewBattle';
 import { getStance, setStance } from '../state/diplomacy';
 import { parseGameData } from '../data/schemas';
 import { combatModule } from './combat';
+import { fleetOpsModule } from './fleetOps';
 
 const HOUR = 3_600_000;
 const data = parseGameData({
@@ -84,6 +85,39 @@ function survivor(state: GameState, owner: string): BattleSide | undefined {
 }
 
 describe('combat lifecycle preserves personal clocks', () => {
+  it.each(['peace', 'elimination', 'retreat', 'still flying'])('rechecks delayed merges after %s', reason => {
+    const s = world();
+    const target = reason === 'peace' ? 'a' : 'b';
+    const flying = reason === 'still flying';
+    s.fleets.reinforcement = {
+      id: 'reinforcement', owner: target, location: flying ? null : 'P', traits: [],
+      units: [{ unit: 'ship', count: 1 }], mergeInto: target,
+      movement: flying ? { from: 'Q', to: 'P', departedAt: 0, arrivesAt: HOUR } : null,
+    };
+    if (reason === 'peace') {
+      setStance(s, 'a', 'b', 'peace');
+      setStance(s, 'a', 'c', 'peace');
+    } else {
+      s.battles['battle:0']!.sides.pop();
+      delete s.fleets.c;
+    }
+    const battleKernel = createKernel([combatModule, fleetOpsModule, signals]);
+    const out = battleKernel.applyAction(s, {
+      id: 'release', playerId: 'a', issuedAt: 0,
+      type: reason === 'peace' ? 'test.diplomacy' : reason === 'retreat' ? 'fleet.retreat' : 'test.eliminate',
+      payload: { a: 'a', b: 'c', fleetId: 'a' },
+    }, ctx(0));
+    if (!out.ok) throw Error(out.code);
+    if (flying) {
+      expect(out.state.fleets.reinforcement!.mergeInto).toBe(target);
+      return;
+    }
+    expect(out.events.filter(e => e.type === 'fleet.merged')).toHaveLength(1);
+    expect(out.state.fleets.reinforcement).toBeUndefined();
+    expect(out.state.fleets[target]!.units.reduce((n, st) => n + st.count, 0)).toBe(2);
+    if (reason === 'peace') expect(out.state.battles['battle:0']!.sides.map(x => x.owner)).toEqual(['b', 'c']);
+  });
+
   it('eliminating one duellist frees the survivor even after reloading the match', () => {
     const s = world();
     s.battles['battle:0']!.sides.pop();

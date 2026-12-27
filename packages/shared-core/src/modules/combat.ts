@@ -146,8 +146,7 @@ function reconcileBattle(h: HandlerContext, battle: Battle): boolean {
   battle.sides = active;
   for (const side of before) {
     if (active.includes(side)) continue;
-    releaseOrDestroyFleet(h, side.ref, battle.id);
-    if (side.ref.kind === 'fleet') settleMarch(h, side.ref.fleetId, true);
+    releaseParticipant(h, side.ref, battle.id);
   }
   scheduleTick(h, battle.id, true);
   return true;
@@ -750,6 +749,15 @@ function releaseOrDestroyFleet(h: HandlerContext, ref: CombatantRef, battleId: s
   }
 }
 
+/** A fleet leaving outside normal resolution won't appear in battle.resolved.
+ * Recheck pending merges after the interrupted march has resumed. */
+function releaseParticipant(h: HandlerContext, ref: CombatantRef, battleId: string): void {
+  releaseOrDestroyFleet(h, ref, battleId);
+  if (ref.kind !== 'fleet' && ref.kind !== 'landing') return;
+  if (ref.kind === 'fleet') settleMarch(h, ref.fleetId, true);
+  if (h.state.fleets[ref.fleetId]?.battleId === null) h.emit('fleet.disengaged', { fleetId: ref.fleetId });
+}
+
 /**
  * Чем кончился бой:
  *  · `decided`   — обычный исход, победитель тот, кто остался жив;
@@ -769,10 +777,7 @@ function finishBattle(h: HandlerContext, battle: Battle, end: BattleEnd = 'decid
   const defender = defenderOf(battle);
   if (!attacker || !defender) {
     // Elimination can leave a single survivor, including a fleet mid-march.
-    for (const { ref } of battle.sides) {
-      releaseOrDestroyFleet(h, ref, battle.id);
-      if (ref.kind === 'fleet') settleMarch(h, ref.fleetId, true);
-    }
+    for (const { ref } of battle.sides) releaseParticipant(h, ref, battle.id);
     delete h.state.battles[battle.id];
     return;
   }
@@ -1450,8 +1455,7 @@ export const combatModule: GameModule = {
       const retained = new Set(continues ? battle.sides : []);
       for (const side of original) {
         if (retained.has(side) || side.ref.kind !== 'fleet' || leavingIds.has(side.ref.fleetId)) continue;
-        releaseOrDestroyFleet(h, side.ref, battleId);
-        settleMarch(h, side.ref.fleetId, true);
+        releaseParticipant(h, side.ref, battleId);
       }
       for (const f of leaving) {
         if (f.units.length === 0) {
