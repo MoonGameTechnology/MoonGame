@@ -432,6 +432,11 @@ describe('legendary rocket mine', () => {
     if (!r.ok) throw new Error(r.code);
     expect(r.events.filter((e) => e.type === 'pd.fired')).toEqual([]);
     expect(r.state.strikes![0]!.units[0]!.hp).toBeUndefined();
+    const ready = shot.fleets.target!.pdCooldownUntil!;
+    const after = both.advanceTo(r.state, { now: ready + HOUR / 60, data });
+    if (!after.ok) throw new Error(after.code);
+    expect(after.events.filter(e => e.type === 'pd.fired')).toHaveLength(1);
+    expect(after.state.fleets.target!.pdCooldownUntil).toBe(ready + HOUR / 3);
   });
   it('only the permissive mode spends a charge on a decoy and never damages allies', () => {
     const s = world();

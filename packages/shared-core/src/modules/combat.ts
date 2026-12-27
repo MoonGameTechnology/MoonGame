@@ -9,7 +9,6 @@ import type {
 } from '../state/gameState';
 import type { GameData } from '../data/schemas';
 import { hoursToMs } from '../action/types';
-import { MS_PER_HOUR } from '../util/time';
 import { requireOwnedIdleFleet } from '../util/fleet';
 import { splitStackAt } from '../util/stacks';
 import { effectiveStats } from '../util/loadout';
@@ -69,8 +68,7 @@ const RETREAT_TOLL = 0.4;
 const RETREAT_TOLL_MAX = 0.75;
 /** How much faster a just-retreated fleet travels while fleeing… */
 const RETREAT_HASTE_MULT = 1.5;
-/** …and for how long (world-time) the boost lasts. */
-const RETREAT_HASTE_MS = 3 * MS_PER_HOUR;
+const RETREAT_HASTE_HOURS = 3;
 
 /** Apply the retreat toll to a fleet's ships in place: −40% of the CURRENT hull
  *  and shield pools per stack (not the maximum — a battered fleet loses 40% of
@@ -1080,7 +1078,7 @@ export const combatModule: GameModule = {
   // (резолюция владельца 2026-11-18, `util/battleLine.ts`).
   // 4.3.0: линия флотов вместо линии кораблей — N снова по кораблям флота, а сверх пяти
   // флотов державы каждый бьёт на 5/M (резолюция владельца 2026-11-19, MSB-13).
-  version: '4.6.1',
+  version: '4.6.2',
   setup(api) {
     // Заряд флота разряжается, как только перед ним появился враг: бой начался или флот в
     // него вступил. Раньше первого залпа — это хвост прошлого выстрела, а не новый.
@@ -1385,6 +1383,15 @@ export const combatModule: GameModule = {
         : speed;
     });
 
+    // Crossing a long lane must not extend the boost all the way to arrival.
+    api.on('combat.retreat.end', (event, h) => {
+      const { fleetId, until } = event.payload as { fleetId: string; until: number };
+      const fleet = ownFleet(h.state, fleetId);
+      if (!fleet || fleet.retreatHasteUntil !== until || h.ctx.now < until) return;
+      delete fleet.retreatHasteUntil;
+      if (fleet.movement) h.emit('fleet.paceChanged', { fleetId });
+    });
+
     // Disengage from an ongoing battle. Only an orbital ship-side can pull out (a
     // landing force mid-assault can't). Toll: −40% of the CURRENT hull & shield;
     // reward: a temporary speed boost to flee. The 1-v-1 battle dissolves and the
@@ -1442,16 +1449,17 @@ export const combatModule: GameModule = {
         f.lastCombatExitAt = h.ctx.now;
         f.battleId = null;
         delete f.resume;
-        f.retreatHasteUntil = h.ctx.now + RETREAT_HASTE_MS;
+        f.retreatHasteUntil = h.ctx.now + hoursToMs(h.ctx, RETREAT_HASTE_HOURS);
+        h.schedule(f.retreatHasteUntil, 'combat.retreat.end', { fleetId: f.id, until: f.retreatHasteUntil });
       }
-      for (const side of battle.sides) {
-        if (side.ref.kind !== 'fleet' || !leavingIds.has(side.ref.fleetId))
-          releaseOrDestroyFleet(h, side.ref, battleId);
-      }
-      if (!retainBattleAfterRetreat(h, battle, leavingIds)) delete h.state.battles[battleId];
-      for (const side of battle.sides) {
-        if (side.ref.kind === 'fleet' && !leavingIds.has(side.ref.fleetId))
-          settleMarch(h, side.ref.fleetId, true);
+      const original = battle.sides;
+      const continues = retainBattleAfterRetreat(h, battle, leavingIds);
+      if (!continues) delete h.state.battles[battleId];
+      const retained = new Set(continues ? battle.sides : []);
+      for (const side of original) {
+        if (retained.has(side) || side.ref.kind !== 'fleet' || leavingIds.has(side.ref.fleetId)) continue;
+        releaseOrDestroyFleet(h, side.ref, battleId);
+        settleMarch(h, side.ref.fleetId, true);
       }
       for (const f of leaving) {
         if (f.units.length === 0) {
