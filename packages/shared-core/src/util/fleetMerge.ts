@@ -38,6 +38,17 @@ export function fuseFleets(h: HandlerContext, fromId: string, intoId: string, ow
   if (!from || !into) return;
   into.units = mergeStacks(into.units, from.units);
   into.landing = mergeStacks(into.landing ?? [], from.landing ?? []);
+  // Заказы на перевозку принадлежат кораблям. Переносим и адрес таймера,
+  // сохраняя исходный срок и порядок относительно других событий в эту миллисекунду.
+  if (from.loading?.length || from.unloading?.length) {
+    if (from.loading?.length) (into.loading ??= []).push(...from.loading);
+    if (from.unloading?.length) (into.unloading ??= []).push(...from.unloading);
+    for (const event of h.state.scheduled) {
+      if (event.type !== 'army.load.done' && event.type !== 'army.unload.done') continue;
+      const payload = event.payload as { fleetId?: string } | null;
+      if (payload?.fleetId === fromId) event.payload = { ...payload, fleetId: intoId };
+    }
+  }
   inheritFleetClocks(h, into, from);
   // Both enabled modes survive, regardless of which fleet keeps its identity.
   // Keep one existing reload deadline: merging must neither restart the wait nor

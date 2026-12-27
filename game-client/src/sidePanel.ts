@@ -13,7 +13,7 @@
  * досье, замок здания, окна и отход модуль получает хуками {@link initSidePanel}: импорт из
  * `main.ts` был бы циклом.
  */
-import { type Fleet, forkSiteId, stationSiteId, fleetAtStation, type GameState, type ShuttleStrike, type Squadron, squadronFerryRange, squadronPatrol } from '../../packages/shared-core/src/index';
+import { forkSiteId, stationSiteId, fleetAtStation, type GameState, type ShuttleStrike, type Squadron, squadronFerryRange, squadronPatrol } from '../../packages/shared-core/src/index';
 import { feedsOnBiomass } from '../../packages/shared-core/src/util/infestation';
 import { t, tData } from '../../localization/runtime';
 import {
@@ -34,8 +34,7 @@ import {
   fleetSplitCargo,
   splitShipTake,
   normalizeSlotTake,
-  type SplitSlot,
-  splitSlots,
+  fleetSplitSlots,
   stepTake,
 } from '../../decisions/splitPlan';
 import { barPct } from './buildProgress';
@@ -430,16 +429,6 @@ function updatePanelLive(): void {
   patchLiveTimers(root, s.time); // `.pn-timer` и прочие живые узлы (`liveTimers.ts`)
 }
 
-/** Split-dialog rows of a fleet: one per STACK (unit + loadout), ships first, then
- *  the troops in the hold (FSPLIT-1/2). A stack — not a unit type — is the addressable
- *  thing: the same hull flies fitted and bare, and the loadout is part of the stack's
- *  identity (SM-0.3), so "two cruisers" says nothing until it says WHICH two. */
-function fleetSplitSlots(f: Fleet): SplitSlot[] {
-  // арифметика деления — `splitPlan.ts` (REFM-76); флагман героя ядро не отделяет
-  // (`E_HERO_UNIT`), и окно держит его строку неподвижной (правило 8 там же)
-  return splitSlots(f.units, f.landing ?? [], (u) => !!data.units[u]?.traits.includes('hero'));
-}
-
 /** The "Split fleet" modal: per ship type, +1 / +10 / All (and −1) move ships into
  *  a new fleet; Confirm peels them off into the same place (a sector, a point of a lane
  *  or the same leg of a journey). Closes itself if the fleet is deselected, vanishes
@@ -465,10 +454,10 @@ export function renderSplitDialog(): void {
     lastSplitHtml = '';
     return;
   }
-  const slots = fleetSplitSlots(f);
+  const { slots, reserved } = fleetSplitSlots(f, data);
   // Состав живой: отбор пересчитывается под него на каждой перерисовке (`splitPlan.ts`).
   plan.take = normalizeSlotTake(plan.take, slots);
-  const cargo = fleetSplitCargo(slots, plan.take, data, fleetMachinePlaces(s, f, data));
+  const cargo = fleetSplitCargo(slots, plan.take, data, fleetMachinePlaces(s, f, data), reserved);
   const html = splitDialogHtml(
     {
       fleetId: plan.fleetId,
@@ -517,7 +506,7 @@ function onSplitClick(ev: MouseEvent): void {
     // Приказ адресует стеки, а не типы: у каждой строки — свой лоадаут, десант едет
     // отдельным списком (FSPLIT-1/2). Без строки в отборе стек остаётся исходному флоту.
     const f0 = s.fleets[splitState.fleetId];
-    const slots = f0 ? fleetSplitSlots(f0) : [];
+    const slots = f0 ? fleetSplitSlots(f0, data).slots : [];
     const take: ReturnType<typeof splitShipTake>[] = [];
     const takeLanding: Array<{ unit: string; count: number }> = [];
     for (const slot of slots) {
@@ -548,7 +537,7 @@ function onSplitClick(ev: MouseEvent): void {
   const key = bEl.dataset.key ?? '';
   const f = s.fleets[splitState.fleetId];
   if (!f) return;
-  const have = fleetSplitSlots(f).find((sl) => sl.key === key)?.have ?? 0;
+  const have = fleetSplitSlots(f, data).slots.find((sl) => sl.key === key)?.have ?? 0;
   const cur = splitState.take[key] ?? 0;
   if (sx === 'inc' || sx === 'dec' || sx === 'all') {
     splitState.take[key] = stepTake(cur, have, sx, Number(bEl.dataset.n));

@@ -1722,11 +1722,13 @@ describe('combat — высадка: заявка, перемирие и бер�
     const started = okApply(kernel.applyAction(st, assault('A'), ctx(0)));
     // Под конец окна срыва к флоту подсадили основную силу (слияние флотов).
     const reinforced = structuredClone(started.state);
-    reinforced.fleets.A!.landing = stacks([['marine', 6]]);
+    reinforced.fleets.A!.landing = [{ unit: 'marine', count: 6, hp: 96, shieldHp: 12 }];
     const r = okAdvance(kernel.advanceTo(reinforced, ctx(LANDED)));
     const ashore = (r.state.planets.P?.beachheads ?? []).flatMap((b) => b.units);
     expect(marines(ashore)).toBe(2);
     expect(marines(r.state.fleets.A?.landing)).toBe(4);
+    expect(ashore[0]).toMatchObject({ hp: 32, shieldHp: 4 });
+    expect(r.state.fleets.A?.landing?.[0]).toMatchObject({ hp: 64, shieldHp: 8 });
   });
 
   it('перемирие на плацдарме закрывает бой и НЕ заводит его заново', () => {
