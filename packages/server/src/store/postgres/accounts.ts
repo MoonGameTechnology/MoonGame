@@ -178,7 +178,7 @@ export class PostgresCommanderStore implements CommanderStore {
         await client.query('ROLLBACK'); // already credited — a restart re-observed the end
         return false;
       }
-      for (const { accountId, xp } of rows) {
+      for (const { accountId, xp } of [...rows].sort((a, b) => a.accountId.localeCompare(b.accountId))) {
         if (xp > 0)
           await client.query(
             `INSERT INTO commander_xp (account_id, xp) VALUES ($1, $2)
@@ -198,7 +198,8 @@ export class PostgresCommanderStore implements CommanderStore {
 
   async xpOf(accountId: string): Promise<number> {
     const r = await this.pool.query<{ xp: string }>(
-      `SELECT xp FROM commander_xp WHERE account_id = $1`,
+      `SELECT vd_profile_value('commander_xp',account_id,to_jsonb(xp))::bigint AS xp
+       FROM commander_xp WHERE account_id = $1`,
       [accountId],
     );
     return Number(r.rows[0]?.xp ?? 0);
@@ -208,7 +209,10 @@ export class PostgresCommanderStore implements CommanderStore {
     // account_id is the second ORDER BY key so equal XP keeps one stable order —
     // rows that shuffle between refreshes read as a broken board.
     const r = await this.pool.query<{ account_id: string; xp: string }>(
-      `SELECT account_id, xp FROM commander_xp ORDER BY xp DESC, account_id ASC LIMIT $1`,
+      `SELECT account_id,xp FROM (
+         SELECT account_id,vd_profile_value('commander_xp',account_id,to_jsonb(xp))::bigint AS xp
+         FROM commander_xp
+       ) v WHERE xp IS NOT NULL ORDER BY xp DESC, account_id ASC LIMIT $1`,
       [Math.max(0, limit)],
     );
     return r.rows.map((row) => ({ accountId: row.account_id, xp: Number(row.xp) }));
@@ -218,10 +222,13 @@ export class PostgresCommanderStore implements CommanderStore {
     // Ties SHARE a rank: «сколько аккаунтов строго выше меня» + 1. Counting rows
     // before mine instead would make the number depend on the tiebreaker.
     const r = await this.pool.query<{ xp: string | null; above: string; total: string }>(
-      `SELECT (SELECT xp FROM commander_xp WHERE account_id = $1)              AS xp,
-              (SELECT count(*) FROM commander_xp
-                WHERE xp > (SELECT xp FROM commander_xp WHERE account_id = $1)) AS above,
-              (SELECT count(*) FROM commander_xp)                              AS total`,
+      `WITH confirmed AS (
+         SELECT account_id,vd_profile_value('commander_xp',account_id,to_jsonb(xp))::bigint AS xp
+         FROM commander_xp
+       ), visible AS (SELECT account_id,xp FROM confirmed WHERE xp IS NOT NULL)
+       SELECT (SELECT xp FROM visible WHERE account_id = $1) AS xp,
+              count(*) FILTER (WHERE xp > (SELECT xp FROM visible WHERE account_id = $1)) AS above,
+              count(*) AS total FROM visible`,
       [accountId],
     );
     const row = r.rows[0];

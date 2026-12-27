@@ -344,8 +344,8 @@ describe('rewards only for time in the match', () => {
     await delivery.deliver(base);
     await delivery.deliver(base);
     expect(activeDay.mock.calls).toEqual([
-      ['account', 20741],
-      ['account', 20742],
+      ['account', 20741, base.matchId],
+      ['account', 20742, base.matchId],
     ]);
     activeDay.mockResolvedValueOnce({ ok: false, code: 'E_META_UNAVAILABLE' } as never);
     const later = played([0], { [scope('ordersUtc')]: ['20741', '20742', '20743'] });

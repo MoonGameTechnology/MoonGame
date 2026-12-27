@@ -427,6 +427,18 @@ interface MedalRow {
 export class PostgresMedalStore implements MedalStore {
   constructor(private readonly pool: Pool) {}
 
+  async grantWithAudit(medal: Medal, actor: string): Promise<boolean> {
+    const result = await this.pool.query(
+      `WITH awarded AS (
+        INSERT INTO medals (account_id,medal_id,corp_id,at) VALUES ($1,$2,$3,$4)
+        ON CONFLICT DO NOTHING RETURNING *
+      ) INSERT INTO corp_audit(corp_id,at,actor,action,target,detail)
+        SELECT corp_id,at,$5,'medal',account_id,medal_id FROM awarded`,
+      [medal.accountId, medal.medalId, medal.corpId, medal.at, actor],
+    );
+    return result.rowCount === 1;
+  }
+
   async grant(medal: Medal): Promise<boolean> {
     const r = await this.pool.query(
       `INSERT INTO medals (account_id, medal_id, corp_id, at)
@@ -439,7 +451,8 @@ export class PostgresMedalStore implements MedalStore {
 
   async has(accountId: string, medalId: string): Promise<boolean> {
     const r = await this.pool.query(
-      `SELECT 1 FROM medals WHERE account_id = $1 AND medal_id = $2`,
+      `SELECT 1 FROM medals WHERE account_id = $1 AND medal_id = $2 AND
+       vd_profile_value('medals',jsonb_build_array(account_id,medal_id)::text,jsonb_build_array(corp_id,at)) IS NOT NULL`,
       [accountId, medalId],
     );
     return (r.rowCount ?? 0) > 0;
@@ -448,7 +461,9 @@ export class PostgresMedalStore implements MedalStore {
   async medalsOf(accountId: string): Promise<Medal[]> {
     const r = await this.pool.query<MedalRow>(
       `SELECT account_id, medal_id, corp_id, at FROM medals
-       WHERE account_id = $1 ORDER BY at DESC, medal_id`,
+       WHERE account_id = $1 AND
+       vd_profile_value('medals',jsonb_build_array(account_id,medal_id)::text,jsonb_build_array(corp_id,at)) IS NOT NULL
+       ORDER BY at DESC, medal_id`,
       [accountId],
     );
     return r.rows.map((row) => ({

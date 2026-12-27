@@ -1,3 +1,4 @@
+import { testOrigins, testRestoredOrigins } from './originAdmission.contract';
 import { registerArsenalApi } from './arsenalApi';
 import { registerMailbox, sendCompensation } from './accountMail';
 import { hashEntitlementCommand } from './commerceTransport';
@@ -771,6 +772,7 @@ describe.skipIf(!base)('least privilege and expand/contract rotation on real Pos
 
     expect((await admin.query('SELECT projections,balances FROM vd_guard.witness')).rows[0])
       .toEqual({ projections: true, balances: true });
+    await testOrigins(admin, runtime, publish, pools);
   }, 30000);
 
   it('backup/restore retains data and runtime DML while refusing schema ownership', async () => {
@@ -803,6 +805,7 @@ describe.skipIf(!base)('least privilege and expand/contract rotation on real Pos
       const restored = new PostgresArsenalStore(runtime);
       expect(await restored.listOf('last')).toHaveLength(1);
       expect(await restored.listOf('last','match')).toHaveLength(0);
+      await testRestoredOrigins(admin, runtime);
       await expect(runtime.query("UPDATE meta_wallets SET warrants=111 WHERE account_id='fixture'")).rejects.toThrow('E_WALLET_LEDGER');
       expect(await new PostgresUserStore(runtime).findUser('existing')).toMatchObject({ passHash: 'hash' });
       await expect(runtime.query('UPDATE account_erasure_guard SET required=false')).rejects.toMatchObject({ code: '42501' });

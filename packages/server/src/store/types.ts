@@ -619,6 +619,7 @@ export interface Medal {
 export interface MedalStore {
   /** Idempotent grant: false = the account already holds this medal (nothing changed). */
   grant(medal: Medal): Promise<boolean>;
+  grantWithAudit?(medal: Medal, actor: string): Promise<boolean>;
   has(accountId: string, medalId: string): Promise<boolean>;
   /** Every medal an account has earned, newest first. */
   medalsOf(accountId: string): Promise<Medal[]>;

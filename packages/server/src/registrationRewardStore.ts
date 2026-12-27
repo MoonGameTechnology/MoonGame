@@ -115,6 +115,11 @@ export class PostgresRegistrationRewardStore implements RegistrationRewardStore 
       [id],
     );
     if (found.rows[0]) return { ...REGISTRATION_REWARD, ...found.rows[0] };
+    // Both projections consume this transaction's unique registration receipt.
+    await client.query('INSERT INTO registration_rewards (account_id, xp) VALUES ($1, $2)', [
+      id,
+      REGISTRATION_REWARD.xp,
+    ]);
     await client.query(
       'INSERT INTO profile_progress (account_id, metric, value) VALUES ($1, $2, 1) ON CONFLICT (account_id, metric) DO UPDATE SET value = GREATEST(profile_progress.value, 1)',
       [id, 'registered'],
@@ -123,10 +128,6 @@ export class PostgresRegistrationRewardStore implements RegistrationRewardStore 
       'INSERT INTO commander_xp (account_id, xp) VALUES ($1, $2) ON CONFLICT (account_id) DO UPDATE SET xp = commander_xp.xp + EXCLUDED.xp',
       [id, REGISTRATION_REWARD.xp],
     );
-    await client.query('INSERT INTO registration_rewards (account_id, xp) VALUES ($1, $2)', [
-      id,
-      REGISTRATION_REWARD.xp,
-    ]);
     return { ...REGISTRATION_REWARD, accepted: false };
   }
 

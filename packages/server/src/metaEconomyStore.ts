@@ -283,15 +283,25 @@ export class PostgresMetaEconomyStore implements MetaEconomyStore {
   }
 
   async read(accountId: string, purpose?: 'match'): Promise<MetaEconomyAccount> {
-    const result = await this.pool.query<{ state: MetaEconomyAccount; approved?: boolean }>(
-      purpose === 'match'
-        ? 'SELECT state, vd_skills_allowed(a) AS approved FROM meta_economy_accounts a WHERE account_id=$1'
-        : 'SELECT state FROM meta_economy_accounts WHERE account_id=$1',
-      [accountId],
+    const result = await this.pool.query<{ state: MetaEconomyAccount; approved: boolean; privileges: boolean }>(
+      `SELECT state, vd_privileges_allowed(a) AS privileges,
+        CASE WHEN $2 THEN vd_skills_allowed(a) ELSE true END AS approved
+       FROM meta_economy_accounts a WHERE account_id=$1`,
+      [accountId, purpose === 'match'],
     );
-    if (purpose === 'match' && result.rows[0] && result.rows[0].approved !== true)
-      throw Error('E_UNAVAILABLE');
-    return result.rows[0]?.state ?? emptyMetaEconomyAccount();
+    const row = result.rows[0];
+    if (!row) return emptyMetaEconomyAccount();
+    if (purpose === 'match' && row.approved !== true) throw Error('E_UNAVAILABLE');
+    // Only the detached read model is filtered. Mutations still lock the original
+    // state, so an unavailable verifier can never erase an earned entitlement.
+    if (row.privileges !== true) {
+      delete row.state.premiumUntil;
+      delete row.state.premiumAddons;
+      delete row.state.hullShards;
+      row.state.cosmetics = row.state.cosmetics.filter(id => !id.startsWith('medal:'));
+      for (const progress of Object.values(row.state.season)) progress.premium = false;
+    }
+    return row.state;
   }
   async receipt(key: string): Promise<MetaEconomyReceipt | null> {
     const result = await this.pool.query<MetaEconomyReceipt>(

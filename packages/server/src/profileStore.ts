@@ -1,5 +1,5 @@
 import { scoped, setScope } from './rowScope';
-import { isPrivateMatch } from '@void/protocol';
+import { isPrivateMatch, PRACTICE_LESSONS } from '@void/protocol';
 import type { HeroSkillPresets } from '@void/shared-core';
 import type { Pool } from 'pg';
 import type { PlayerCareer } from '@void/protocol';
@@ -26,6 +26,8 @@ export interface ProfileStore {
   appearance(accountId: string): Promise<ProfileAppearance>;
   save(accountId: string, appearance: ProfileAppearance): Promise<void>;
   progress(accountId: string): Promise<ProfileProgress>;
+  /** Internal completion check includes pending lesson receipts, never used for payouts. */
+  practiceComplete?(accountId: string): Promise<boolean>;
   /** Atomic per (match, account): retries and a restart cannot duplicate progress. */
   credit(matchId: string, rows: readonly ProfileCredit[]): Promise<void>;
 }
@@ -86,7 +88,7 @@ export class PostgresProfileStore implements ProfileStore {
   constructor(private readonly pool: Pool) {}
   async career(id: string): Promise<PlayerCareer | null> {
     const result = await scoped(this.pool, { account: id }, db => db.query<{ career: PlayerCareer }>(
-      'SELECT career FROM profile_career WHERE account_id=$1',
+      "SELECT vd_profile_value('profile_career',account_id,career) AS career FROM profile_career WHERE account_id=$1",
       [id],
     ));
     return result.rows[0]?.career ?? null;
@@ -106,19 +108,11 @@ export class PostgresProfileStore implements ProfileStore {
           [snapshot.matchId, row.accountId],
         );
         if (!claimed.rowCount) continue;
-        await client.query(
+        const inserted = await client.query(
           'INSERT INTO profile_career(account_id,career) VALUES($1,$2::jsonb) ON CONFLICT DO NOTHING',
-          [
-            row.accountId,
-            JSON.stringify({
-              ...row.career,
-              matches: 0,
-              wins: 0,
-              pvp: { destroyed: 0, lost: 0, destroyedCost: {}, lostCost: {} },
-              modes: {},
-            }),
-          ],
+          [row.accountId, JSON.stringify(row.career)],
         );
+        if (inserted.rowCount) continue;
         const current = await client.query<{ career: PlayerCareer }>(
           'SELECT career FROM profile_career WHERE account_id=$1 FOR UPDATE',
           [row.accountId],
@@ -160,12 +154,20 @@ export class PostgresProfileStore implements ProfileStore {
       [id, JSON.stringify(appearance)],
     );
   }
+  async practiceComplete(id: string): Promise<boolean> {
+    const r = await scoped(this.pool, { account: id }, db => db.query(
+      'SELECT 1 FROM profile_progress WHERE account_id=$1 AND metric=ANY($2::text[]) AND value=1',
+      [id, PRACTICE_LESSONS.map(lesson => `lesson-${lesson}`)],
+    ));
+    return r.rowCount === PRACTICE_LESSONS.length;
+  }
   async progress(id: string): Promise<ProfileProgress> {
-    const r = await scoped(this.pool, { account: id }, db => db.query<{ metric: ProfileMetric; value: string }>(
-      'SELECT metric, value FROM profile_progress WHERE account_id = $1',
+    const r = await scoped(this.pool, { account: id }, db => db.query<{ metric: ProfileMetric; value: string | null }>(
+      `SELECT metric,vd_profile_value('profile_progress',jsonb_build_array(account_id,metric)::text,
+               to_jsonb(value))::bigint AS value FROM profile_progress WHERE account_id=$1`,
       [id],
     ));
-    return Object.fromEntries(r.rows.map((r) => [r.metric, Number(r.value)]));
+    return Object.fromEntries(r.rows.filter(r => r.value !== null).map(r => [r.metric, Number(r.value)]));
   }
   async credit(match: string, rows: readonly ProfileCredit[]): Promise<void> {
     const client = await this.pool.connect();

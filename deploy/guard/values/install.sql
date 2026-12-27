@@ -223,7 +223,8 @@ SELECT (c#>>'{likes,giverSovereigns}')::bigint AS likes,
   (c#>>'{commerce,firstPackFactor}')::numeric AS first_pack, c->'seasons' AS seasons
 FROM (SELECT current_setting('averion.economy')::jsonb c) config;
 
-CREATE FUNCTION vd_values.account_change() RETURNS trigger
+-- BEGIN shared account guard
+CREATE OR REPLACE FUNCTION vd_values.account_change() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE
   actor text := vd_guard.digest(coalesce(NEW.account_id,OLD.account_id));
@@ -334,6 +335,9 @@ BEGIN
           to_json(season->>'id')::text||','||to_json(track)::text||','||n||']')
         THEN RAISE EXCEPTION 'E_VALUE_SEASON'; END IF;
       expected := vd_values.apply_reward(expected,rec.body->'collection','season');
+    ELSIF rec.k LIKE 'ava-collection:%' AND to_regnamespace('vd_origins') IS NOT NULL THEN
+      PERFORM vd_origins.ava_source(NEW.account_id,rec.k,rec.body,OLD.state);
+      expected := vd_values.apply_reward(expected,rec.body,'settlement');
     ELSIF rec.k LIKE 'value:merge:%' THEN
       IF NOT public.vd_skills_allowed(OLD) THEN RAISE EXCEPTION 'E_VALUE_UNVERIFIED'; END IF;
       expected := vd_values.apply_reward(expected,rec.body,'merge');
@@ -383,6 +387,7 @@ BEGIN
   END IF;
   RETURN NULL;
 END $$;
+-- END shared account guard
 CREATE TRIGGER value_account AFTER INSERT OR UPDATE OR DELETE ON public.meta_economy_accounts
   FOR EACH ROW EXECUTE FUNCTION vd_values.account_change();
 
