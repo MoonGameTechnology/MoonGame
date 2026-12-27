@@ -80,6 +80,9 @@ const PERSONAL_ROWS = [
   // Стёртый лидер чужих торгов: его списанная ставка уходит вместе с кошельком, лот
   // остаётся на торгах без лидера.
   'UPDATE meta_market_listings SET bid_account=NULL,bid_login=NULL,bid_amount=NULL WHERE bid_account=$1',
+  // Retire the seller first. Its deletion event proves that the following
+  // material lots are being erased, not cancelled for a refund.
+  'DELETE FROM meta_economy_accounts WHERE account_id=$1',
   'DELETE FROM meta_material_listings WHERE seller_id=$1',
   // Заказы стёртого: замороженные под них варранты уходят вместе с кошельком.
   'DELETE FROM meta_market_orders WHERE account_id=$1',
@@ -87,7 +90,6 @@ const PERSONAL_ROWS = [
   'DELETE FROM arsenal WHERE account_id=$1',
   'DELETE FROM meta_wallets WHERE account_id=$1',
   'DELETE FROM meta_market_ledger WHERE account_id=$1',
-  'DELETE FROM meta_economy_accounts WHERE account_id=$1',
   'DELETE FROM meta_market_receipts WHERE account_id=$1',
   'DELETE FROM meta_economy_receipts WHERE account_ids=ARRAY[$1]::text[]',
   'UPDATE meta_economy_receipts SET account_ids=array_remove(account_ids,$1) WHERE $1=ANY(account_ids)',

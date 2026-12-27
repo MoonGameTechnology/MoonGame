@@ -1,3 +1,4 @@
+import { eraseAccountDatabase } from './accountErasure';
 import { PostgresMetaMarket } from './metaMarket';
 import { MatchSovereignLedger } from './matchSovereigns';
 import { execFileSync } from 'node:child_process';
@@ -16,7 +17,13 @@ import { loadMetaEconomyCatalog } from './metaEconomyCatalog';
 import { PostgresMetaEconomyStore } from './metaEconomyStore';
 import { loadDropTables, loadShippedData } from './scenario';
 
-export async function testOrigins(admin: Pool, runtime: Pool, publish: () => Promise<void>) {
+const departing = 'bcba3a83-bdd4-4ad9-8103-e6da57ef0197';
+export async function testOrigins(
+  admin: Pool,
+  runtime: Pool,
+  publish: () => Promise<void>,
+  pools: Pool[],
+) {
   const data = loadShippedData(),
     catalog = loadMetaEconomyCatalog(data);
   const store = new PostgresMetaEconomyStore(runtime);
@@ -28,6 +35,19 @@ export async function testOrigins(admin: Pool, runtime: Pool, publish: () => Pro
     now: () => now,
   });
   await seedCorporations(runtime);
+  await store.transaction([departing], async (tx) => {
+    tx.account(departing).materials = [
+      {
+        materialId: 'technical_composites',
+        quantity: 10,
+        source: 'match',
+        lotId: 'old:retired',
+        soulbound: false,
+        acquiredAt: now,
+        sourceId: 'opening-match',
+      },
+    ];
+  });
   // Only one hull is incomplete. The final fills it, so a simultaneous season
   // collection must use the updated stock and give no further hull shards.
   const veteran = 'origin-veteran';
@@ -198,6 +218,55 @@ export async function testOrigins(admin: Pool, runtime: Pool, publish: () => Pro
   await testStock(runtime, service, store, publish);
   await testCorporations(admin, runtime, publish);
   await testProfile(admin, runtime, publish);
+  const market = new PostgresMetaMarket(runtime, Date.now, 0);
+  market.setEconomy(store);
+  for (const id of ['erase-lot-one', 'erase-lot-two']) {
+    const listed = await market.listMaterials(
+      departing,
+      'FormerSeller',
+      'technical_composites',
+      3,
+      10,
+      id,
+    );
+    expect(listed.ok).toBe(true);
+  }
+  await publish();
+  await expect(
+    admin.query(
+      'DELETE FROM meta_material_listings WHERE id=(SELECT id FROM meta_material_listings WHERE seller_id=$1 LIMIT 1)',
+      [departing],
+    ),
+  ).rejects.toThrow('E_ORIGIN_RESERVATION');
+  expect(
+    (await admin.query('SELECT id FROM meta_material_listings WHERE seller_id=$1', [departing]))
+      .rowCount,
+  ).toBe(2);
+  // Close the other fixture clients. Exercise the real offline replay, including
+  // several lots in one transaction and no fresh signature after a restore.
+  expect(pools[0]).toBe(admin);
+  await Promise.all(pools.splice(1).map((pool) => pool.end()));
+  await admin.query('DELETE FROM vd_assets.checkpoint');
+  const subject = {
+    accountId: departing,
+    login: 'FormerSeller',
+    replacement: 'deleted:55555555-5555-4444-8888-222222222222',
+  };
+  await eraseAccountDatabase(admin, subject);
+  await eraseAccountDatabase(admin, subject);
+  expect(
+    (await admin.query('SELECT id FROM meta_material_listings WHERE seller_id=$1', [departing]))
+      .rowCount,
+  ).toBe(0);
+  expect(
+    (
+      await admin.query('SELECT account_id FROM meta_economy_accounts WHERE account_id=$1', [
+        departing,
+      ])
+    ).rowCount,
+  ).toBe(0);
+  expect((await admin.query('SELECT * FROM vd_origins.handoffs')).rowCount).toBe(0);
+  await publish();
 }
 
 export async function testRestoredOrigins(admin: Pool, runtime: Pool) {

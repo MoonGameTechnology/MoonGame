@@ -772,7 +772,7 @@ describe.skipIf(!base)('least privilege and expand/contract rotation on real Pos
 
     expect((await admin.query('SELECT projections,balances FROM vd_guard.witness')).rows[0])
       .toEqual({ projections: true, balances: true });
-    await testOrigins(admin, runtime, publish);
+    await testOrigins(admin, runtime, publish, pools);
   }, 30000);
 
   it('backup/restore retains data and runtime DML while refusing schema ownership', async () => {

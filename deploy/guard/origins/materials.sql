@@ -15,6 +15,18 @@ CREATE FUNCTION vd_origins.reserve() RETURNS trigger LANGUAGE plpgsql SECURITY D
 DECLARE
   target text;
 BEGIN
+ -- The offline eraser retires the seller before deleting all their lots.
+ -- No stock changes hands. Replay must work before the first post-restore seal.
+ IF TG_OP='DELETE' AND pg_has_role(session_user,'vd_schema','MEMBER')
+   AND current_setting('role')<>'vd_runtime' AND EXISTS (
+     SELECT FROM vd_guard.events e WHERE e.xid=pg_current_xact_id()
+       AND e.entity='meta_economy_accounts' AND e.object_hash=vd_guard.digest(OLD.seller_id)
+       AND e.reason='DELETE' AND e.next IS NULL)
+   AND NOT EXISTS (SELECT FROM public.meta_economy_accounts WHERE account_id=OLD.seller_id)
+   THEN
+     PERFORM vd_origins.observe('listing',OLD.id,to_jsonb(OLD),NULL);
+     RETURN NULL;
+ END IF;
  IF TG_OP='UPDATE' OR NOT vd_values.fresh() THEN RAISE EXCEPTION 'E_ORIGIN_RESERVATION'; END IF;
  IF TG_OP='INSERT' THEN
    IF NEW.quantity<=0 OR NEW.price<=0 OR jsonb_typeof(NEW.reserved) IS DISTINCT FROM 'array'
