@@ -140,6 +140,12 @@ BEGIN
   END IF;
   IF TG_OP='UPDATE' AND (OLD.item_id<>NEW.item_id OR OLD.seller_id<>NEW.seller_id OR OLD.id<>NEW.id)
     THEN RAISE EXCEPTION 'E_ASSET_LOT'; END IF;
+  -- Erasure may clear a departed bidder while restore intentionally has no
+  -- checkpoint. Never permit a price, ownership or timing change on this path.
+  IF TG_OP='UPDATE' AND OLD.ends_at IS NOT NULL AND OLD.bid_account IS NOT NULL
+     AND NEW.bid_account IS NULL AND NEW.bid_login IS NULL AND NEW.bid_amount IS NULL
+     AND (to_jsonb(OLD)-'bid_account'-'bid_login'-'bid_amount') =
+         (to_jsonb(NEW)-'bid_account'-'bid_login'-'bid_amount') THEN RETURN NEW; END IF;
   SELECT * INTO current_asset FROM public.arsenal WHERE item_id=NEW.item_id FOR UPDATE;
   IF NOT FOUND OR current_asset.account_id<>NEW.seller_id OR current_asset.soulbound
       OR NOT public.vd_item_allowed(current_asset) THEN RAISE EXCEPTION 'E_ASSET_UNVERIFIED'; END IF;

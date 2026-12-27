@@ -66,6 +66,8 @@ export interface MetaOrders {
   cancel(accountId: string, orderId: string): Promise<MetaMarketResult<{ balance: number }>>;
   /** Только что выставленный лот по цене: выкупить лучшим заказом, если он есть. */
   matchListing(listingId: string): Promise<OrderFill | null>;
+  /** Durable candidates that were waiting for admission. Recheck under lock. */
+  pendingListings?(): Promise<string[]>;
 }
 
 export const listingKey = (lot: Pick<MetaMarketListing, 'item'>): string =>
@@ -440,6 +442,17 @@ export class PostgresMetaOrders extends PostgresMarketBase implements MetaOrders
       await this.move(c, accountId, back, 'order-refund', orderId, this.now());
       return { ok: true, balance: wallets.get(accountId)! + back };
     });
+  }
+
+  async pendingListings(): Promise<string[]> {
+    const { rows } = await this.pool.query<{ id: string }>(`
+      SELECT l.id FROM meta_market_listings l JOIN arsenal a ON a.item_id=l.item_id
+      WHERE l.ends_at IS NULL AND a.account_id=l.seller_id AND NOT a.soulbound
+        AND EXISTS (SELECT FROM meta_market_orders o WHERE o.key=a.kind||':'||a.form||':'||a.def_id
+          AND o.price>=l.price AND o.account_id<>l.seller_id)
+        AND vd_item_allowed(a)
+      ORDER BY l.price,l.created_at,l.id LIMIT 25`);
+    return rows.map(row => row.id);
   }
 
   async matchListing(listingId: string): Promise<OrderFill | null> {

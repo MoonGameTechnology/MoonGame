@@ -6,6 +6,9 @@ import { scoped } from './rowScope';
 import { withAdminHistory } from './adminHistory';
 import { PostgresProfileStore } from './profileStore';
 import { PostgresArsenalStore, PostgresCommanderStore, PostgresPushStore, PostgresFriendStore, PostgresReceiptStore } from './store/postgres';
+import Fastify from 'fastify';
+import { registerMetaMarketApi } from './metaMarketApi';
+import { verifiedArsenalOf } from './arsenal';
 import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
@@ -435,9 +438,11 @@ describe.skipIf(!base)('least privilege and expand/contract rotation on real Pos
         waiting++;
       });
     expect(await starters()).toHaveLength(0);
+    expect((await verifiedArsenalOf(arsenal, 'beginner')).modules).toEqual([]);
     expect(waiting).toBe(1);
     await publish();
     expect(await starters()).toHaveLength(1);
+    expect((await verifiedArsenalOf(arsenal, 'beginner')).modules).toEqual(['radar_module']);
     expect(waiting).toBe(1);
     const auctions = market.auctionHouse();
     const auction = await auctions.open('new-owner', 'New', craft.itemId, 420, 460, 12, 6);
@@ -465,12 +470,26 @@ describe.skipIf(!base)('least privilege and expand/contract rotation on real Pos
       'order-1',
     );
     expect(order).toMatchObject({ ok: true, fills: [] });
-    expect(await book.matchListing(fixed.listing.id)).toBeNull();
-    expect((await arsenal.get(craft.itemId))?.accountId).toBe('bidder');
-    await publish();
-    expect(await book.matchListing(fixed.listing.id)).toMatchObject({
-      buyer: { accountId: 'collector2' },
+    const http = Fastify();
+    const refreshed: string[] = [];
+    registerMetaMarketApi(http, {
+      market,
+      identify: async () => ({accountId: 'collector2', login: 'Second'}),
+      onChanged: async who => { refreshed.push(who.accountId); },
+      auctionSweepMs: 0,
     });
+    try {
+      const sweep = () => http.inject({url: '/meta-market'});
+      expect((await sweep()).statusCode).toBe(200);
+      expect((await arsenal.get(craft.itemId))?.accountId).toBe('bidder');
+      expect(refreshed).toEqual([]);
+      await publish();
+      await Promise.all([sweep(), sweep()]);
+      expect(refreshed.sort()).toEqual(['bidder', 'collector2']);
+      expect(await book.mine('collector2')).toEqual([]);
+    } finally {
+      await http.close();
+    }
     expect(await market.balance('collector2')).toBe(450);
     expect(await deck('collector2')).toHaveLength(0);
     await publish();
@@ -480,6 +499,18 @@ describe.skipIf(!base)('least privilege and expand/contract rotation on real Pos
     expect((await auctions.bid('last', 'Last', timed.listing.id, 420, 'bid-2')).ok).toBe(true);
     clock = timed.listing.auction.endsAt + 1;
     await admin.query("UPDATE vd_assets.checkpoint SET checked_at=now()-interval '10 minutes'");
+    const clearBid = 'UPDATE meta_market_listings SET bid_account=NULL,bid_login=NULL,bid_amount=NULL';
+    await expect(runtime.query(clearBid + ',price=price+1 WHERE bid_account=$1',['last'])).rejects.toThrow('E_ASSET_UNVERIFIED');
+    // Simulate the deletion worker while the restored checkpoint is absent.
+    const maintenance = await admin.connect();
+    try {
+      await maintenance.query('BEGIN');
+      await maintenance.query('DELETE FROM vd_assets.checkpoint');
+      expect((await maintenance.query(clearBid + ' WHERE bid_account=$1',['last'])).rowCount).toBe(1);
+    } finally {
+      await maintenance.query('ROLLBACK');
+      maintenance.release();
+    }
     expect(await auctions.settleDue()).toEqual([]);
     expect((await arsenal.get(craft.itemId))?.accountId).toBe('collector2');
     expect(await market.balance('last')).toBe(80);
