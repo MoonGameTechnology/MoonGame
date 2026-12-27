@@ -96,19 +96,26 @@ describe('approved ship hulls', () => {
     expect(dominantUnit([{ unit: 'unknown', count: 1 }], data)).toBeNull();
   });
 
-  it('reuses vector paths across frames and keeps the same contour at both LODs', () => {
+  it.each(['frigate', 'cruiser'] as const)('reuses the %s contour at both LODs', (id) => {
     const ctor = vi.fn(function (this: { source: string }, source: string) {
       this.source = source;
     });
     vi.stubGlobal('Path2D', ctor);
-    const g = { fill: vi.fn(), stroke: vi.fn(), shadowBlur: 6 };
-    drawShipShape(g as unknown as CanvasRenderingContext2D, 'frigate', true);
-    const paths = shipPaths('frigate');
+    const color = '#ff5a4d';
+    const g = { fill: vi.fn(), stroke: vi.fn(), shadowBlur: 6, strokeStyle: color, lineWidth: 0 };
+    const widths: number[] = [];
+    g.stroke.mockImplementation(() => widths.push(g.lineWidth));
+    drawShipShape(g as unknown as CanvasRenderingContext2D, id, true);
+    const paths = shipPaths(id);
     expect(ctor).toHaveBeenCalledTimes(3);
     expect(g.stroke.mock.calls.map((c) => c[0])).toEqual([paths.hull, paths.detail, paths.engines]);
+    expect(g.strokeStyle).toBe(color);
+    const svg = unitGlyphSvg(data.units[id]!, { unitId: id, color });
+    expect([...svg.matchAll(/stroke-width="([\d.]+)"/g)].map((m) => Number(m[1]))).toEqual(widths);
     g.stroke.mockClear();
-    drawShipShape(g as unknown as CanvasRenderingContext2D, 'frigate', false);
+    drawShipShape(g as unknown as CanvasRenderingContext2D, id, false);
     expect(g.stroke.mock.calls.map((c) => c[0])).toEqual([paths.hull]);
+    expect(g.lineWidth).toBeGreaterThanOrEqual(widths[0]!);
     expect(g.fill).toHaveBeenLastCalledWith(paths.hull, 'evenodd');
     expect(ctor).toHaveBeenCalledTimes(3);
   });

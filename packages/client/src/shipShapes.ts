@@ -37,10 +37,12 @@ export const SHIP_SHAPES = {
     engines: 'M7 21H8.5M15.5 21H17',
   },
   cruiser: {
-    hull: 'M12 1 16.5 5 16.5 9 19 11 21 18 20 22H16L15 20H9L8 22H4L3 18 5 11 7.5 9 7.5 5Z',
+    hull: 'M12 .8 13.6 4.4 14.3 8 14.7 8.6 14.8 10.8 15.5 13.2 17.1 16.4 17.2 19.6 16.3 21H14.5L13.8 18 13.2 19.2 13 22H11L10.8 19.2 10.2 18 9.5 21H7.7L6.8 19.6 6.9 16.4 8.5 13.2 9.2 10.8 9.3 8.6 9.7 8 10.4 4.4Z',
     detail:
-      'M12 3 9 6V17H15V6ZM9 8H15M10.5 10H13.5V16H10.5ZM7 11 6 18 8 20M17 11 18 18 16 20M10 18H14V21H10Z',
-    engines: 'M4.5 21H7.5M10.5 21H13.5M16.5 21H19.5',
+      'M12 2.5 10.8 7.8 10.1 9.4 10.1 12.6 10.6 14.5 10.3 16.2 11 18.8M12 2.5 13.2 7.8 13.9 9.4 13.9 12.6 13.4 14.5 13.7 16.2 13 18.8' +
+      'M12 6.6 11.2 12.8 11.2 16.6 12 18.8 12.8 16.6 12.8 12.8ZM12 10V14.6M12 19V21' +
+      'M9.8 12 7.9 16.7V19L8.7 19.8 9.6 15.7ZM14.2 12 16.1 16.7V19L15.3 19.8 14.4 15.7Z',
+    engines: 'M7.9 21H9.4M11.2 22H12.8M14.6 21H16.1',
   },
   heavyCruiser: {
     hull: 'M12 1 18 5V8L21 10 23 17V22H18V20H15V23H9V20H6V22H1V17L3 10 6 8V5Z',
@@ -109,6 +111,14 @@ export const SHIP_SHAPES = {
 } as const;
 
 export type ShipShapeId = keyof typeof SHIP_SHAPES;
+
+const standard = { hull: 1.15, detail: 0.65, engines: 1.5, light: null } as const;
+const contour = { hull: 0.76, detail: 0.34, engines: 0.9, light: 'rgba(239,254,255,0.77)' } as const;
+
+/** The narrow cruiser needs finer ribs at icon size. Keep the bold outline at distance. */
+export function shipStrokes(id: ShipShapeId, detail = true) {
+  return detail && id === 'cruiser' ? contour : standard;
+}
 
 /** Presentation aliases only; never adds a class to the gameplay roster. */
 export const UNIT_SHAPE: Readonly<Record<string, ShipShapeId>> = {
@@ -185,15 +195,23 @@ export function shipPaths(id: ShipShapeId): ShipPaths {
 /** Caller owns transform, faction colour, alpha and glow. Never reads game state. */
 export function drawShipShape(g: CanvasRenderingContext2D, id: ShipShapeId, detail: boolean): void {
   const p = shipPaths(id);
+  const strokes = shipStrokes(id, detail);
   g.lineJoin = 'round';
-  g.lineWidth = 1.15;
+  g.lineWidth = strokes.hull;
   g.fill(p.hull, 'evenodd');
   g.stroke(p.hull);
   if (!detail) return;
   // Only the exterior receives the caller's glow; interiors stay crisp at small sizes.
   g.shadowBlur = 0;
-  g.lineWidth = 0.65;
+  g.lineWidth = strokes.detail;
   g.stroke(p.detail);
-  g.lineWidth = 1.5;
-  g.stroke(p.engines);
+  g.lineWidth = strokes.engines;
+  if (strokes.light) {
+    const owner = g.strokeStyle;
+    g.strokeStyle = strokes.light;
+    g.stroke(p.engines);
+    g.strokeStyle = owner;
+  } else {
+    g.stroke(p.engines);
+  }
 }
