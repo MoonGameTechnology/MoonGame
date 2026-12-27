@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { createKernel } from '../kernel/kernel';
 import { attackerOf, defenderOf } from '../state/battle';
 import { fleetOpsModule } from './fleetOps';
+import { armyModule } from './army';
 import { movementModule } from './movement';
 import {
   createInitialState,
@@ -59,6 +60,12 @@ const data: GameData = parseGameData({
       domain: 'ground',
       traits: ['immobile'],
       stats: { attack: 4, defense: 14, speed: 0, hp: 30, cargoSize: 2 },
+    },
+    fortress_guns: {
+      faction: 'x',
+      domain: 'space',
+      traits: ['immobile'],
+      stats: { attack: 4, defense: 14, speed: 0, hp: 30 },
     },
   },
   factions: {},
@@ -227,6 +234,61 @@ describe('fleetOps — fleet.launch (scramble a garrison into a mobile fleet)', 
       ]),
     );
     expect(r.events.map((e) => e.type)).toContain('fleet.launched');
+  });
+
+  it('leaves fixed space defences in the garrison without copying them onto ships', () => {
+    const kernel = createKernel([fleetOpsModule]);
+    const home = planet('A', 'p1', [['fortress_guns', 1], ['cruiser', 1]]);
+    const s = stateWith({ players: [player('p1')], planets: [home] });
+    const { state } = okApply(kernel.applyAction(s, launch('A'), ctx));
+    expect(Object.values(state.fleets)[0]!.units).toEqual([{ unit: 'cruiser', count: 1 }]);
+    expect(state.planets.A!.garrison).toEqual([{ unit: 'fortress_guns', count: 1 }]);
+    expect(errCode(kernel.applyAction(state, launch('A'), ctx))).toBe('E_NO_SHIPS');
+  });
+
+  it('shares wounds and shields and keeps service and fittings on both sides of a partial lift', () => {
+    const kernel = createKernel([fleetOpsModule]);
+    const home = planet('A', 'p1', [['cruiser', 1]]);
+    const veteran = {
+      unit: 'militia', modules: ['plating'], moduleStars: { plating: 2 },
+      moduleRarity: { plating: 'mythic' }, battles: 3, damageDealt: 24, promoted: 0.5,
+    };
+    const troops = { ...veteran, armyGroup: 'v', count: 4, hp: 116, shieldHp: 8 };
+    home.garrison.push(troops);
+    const s = stateWith({ players: [player('p1')], planets: [home] });
+    const { state } = okApply(kernel.applyAction(s, launch('A'), ctx));
+    const half = { ...veteran, count: 2, hp: 58, shieldHp: 4 };
+    expect(Object.values(state.fleets)[0]!.landing).toEqual([half]);
+    expect(state.planets.A!.garrison).toEqual([{ ...half, armyGroup: 'v' }]);
+    expect(home.garrison[1]).toMatchObject({ count: 4, hp: 116, shieldHp: 8 });
+  });
+
+  it.each(['group', 'legacy'])('leaves troops reserved by a %s load for the waiting fleet', (mode) => {
+    const kernel = createKernel([armyModule, fleetOpsModule]);
+    const home = planet('A', 'p1', [['cruiser', 1]]);
+    const fresh = { unit: 'militia', count: 1, armyGroup: 'new' };
+    const wounded = { unit: 'militia', count: 3, hp: 48, battles: 4, armyGroup: 'v' };
+    home.garrison.push(wounded, fresh);
+    const s = stateWith({
+      players: [player('p1')], planets: [home], fleets: [fleet('waiting', 'p1', 'A', [['cruiser', 1]])],
+    });
+    const ordered = okApply(kernel.applyAction(s, {
+      id: 'load', type: 'army.load', playerId: 'p1', issuedAt: 0,
+      payload: { fleetId: 'waiting', unit: 'militia', count: 2, first: 'wounded' },
+    }, ctx)).state;
+    if (mode === 'legacy') {
+      delete ordered.fleets.waiting!.loading![0]!.sources;
+      delete ordered.planets.A!.garrison[1]!.armyGroup;
+    }
+    const { state } = okApply(kernel.applyAction(ordered, launch('A'), ctx));
+    const launched = Object.values(state.fleets).find((f) => f.id !== 'waiting')!;
+    expect(launched.landing).toEqual([{ unit: 'militia', count: 1, hp: 16, battles: 4 }, fresh]);
+    const group = state.fleets.waiting!.loading![0]!.sources![0]!.group;
+    expect(state.planets.A!.garrison).toEqual([{ ...wounded, count: 2, hp: 32, armyGroup: group }]);
+    const done = kernel.advanceTo(state, { data, now: HOUR });
+    if (!done.ok) throw new Error(done.code);
+    expect(done.state.fleets.waiting!.landing).toEqual([{ unit: 'militia', count: 2, hp: 32, battles: 4 }]);
+    expect(done.state.planets.A!.garrison).toEqual([]);
   });
 
   // Оснащение куплено за металл при постройке и приварено к стеку. Подъём гарнизона —

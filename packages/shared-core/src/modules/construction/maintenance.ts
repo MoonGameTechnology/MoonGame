@@ -9,6 +9,7 @@ import { forkSiteInBattle } from '../../state/forkSite';
 import { fortressSiteOf, serviceSitesForFleet, indexServiceSites } from '../../state/fortress';
 import { bestFleetStat, effectiveStats } from '../../util/loadout';
 import { mergeStacks } from '../../util/stacks';
+import { applyMarchWear, poolRestored, type MarchWearRate } from '../../util/repair';
 import { recordValues } from '../../util/records';
 import { isAllied } from '../../util/combat';
 import { isInfected, feedsOnBiomass } from '../../util/infestation';
@@ -16,6 +17,7 @@ import { isInfected, feedsOnBiomass } from '../../util/infestation';
 /** Timed maintenance owned by construction: hospital, paid building repairs,
  *  docked hulls and shields. Registered at the same point in the module setup. */
 export function registerConstructionMaintenance(api: ModuleSetupApi, clearInfected: (h: HandlerContext, planet: Planet, amount: number) => void): void {
+  api.provideCapability('fleet.hullMaintenance', true);
   api.on('time.advanced', (event, h) => {
     const { from, to } = event.payload as { from: number; to: number };
     const span = to - from;
@@ -124,20 +126,21 @@ export function registerConstructionMaintenance(api: ModuleSetupApi, clearInfect
     //   • SHIELD (`shieldHp`) recharges for free anywhere out of combat, once past a
     //     short delay after the last hit (`lastDamagedAt`) — the async "hit-and-run"
     //     loop; paused entirely while in a battle.
-    //   • HULL (`hp`) never regens for free: it repairs ONLY while the fleet is
-    //     stationed over a FRIENDLY world (base rate + a repair building's healRate),
-    //     and hull damage drags the fleet's speed (route.ts) until mended.
+    //   • HULL (`hp`) requires a friendly dock or onboard repair. While moving,
+    //     repairs and forced-march wear change the same pool simultaneously.
     const SHIELD_REGEN = 0.06; // shield-pool fraction restored per game-hour
     const activeHours = (since: number | undefined, delayMs: number): number => {
       if (since === undefined) return hours;
       const ready = since + delayMs;
       return Math.max(0, to - Math.max(from, ready)) * scale / MS_PER_HOUR;
     };
+    const marchWear = h.capability<MarchWearRate>('fleet.marchWear');
     for (const fleet of recordValues(h.state.fleets)) {
-      if (fleet.battleId) continue; // a fleet in combat regenerates nothing
+      const wear = marchWear?.(fleet, h.state) ?? 0;
       // Решение владельца 17: пока на узле идёт бой, док не чинит — даже флот, который
       // сам в драку не втянут. Прежде такой флот спокойно чинился посреди сражения.
-      if (fleet.location !== null && fighting.has(fleet.location)) continue;
+      const paused = fleet.battleId || (fleet.location !== null && fighting.has(fleet.location));
+      if (paused && !wear) continue;
 
       // Корпус чинится у ДРУЖЕСТВЕННОГО мира с верфью или космопортом
       // (`shipRepair`, shields-roadmap SH-2.1); без дока — только свой `repair_bay` (SHU-5.4). «Дружественный»
@@ -166,17 +169,27 @@ export function registerConstructionMaintenance(api: ModuleSetupApi, clearInfect
 
         // Hull (`hp`): friendly-port repair, plus the stack's own `repair_bay`
         // (`hullRepair`, SHU-5.4) anywhere out of combat — never a free regen.
-        if (stack.hp !== undefined && !fortressSiteOf(h.state, fleet.id)) {
+        if (paused) {
+          applyMarchWear(stack, effectiveStats(unitDef, stack, data).hp ?? 0, hours, wear);
+          continue;
+        }
+        if ((stack.hp !== undefined || wear) && !fortressSiteOf(h.state, fleet.id)) {
           const eff = effectiveStats(unitDef, stack, data);
           const fullHp = stack.count * (eff.hp ?? 0);
           const since = Math.max(fleet.lastCombatExitAt ?? -Infinity, fleet.lastDamagedAt ?? -Infinity);
           const repairHours = activeHours(since, fittedCycleMs([stack], 'hullRepair', h.ctx));
           const innate = unitDef.stats.hullRepair ?? 0;
-          const gain = (hullRate + tender + innate) * hours + ((eff.hullRepair ?? 0) - innate) * repairHours;
-          if (fullHp <= 0 || stack.hp >= fullHp) stack.hp = undefined;
-          else if (gain > 0) {
-            const cur = Math.min(fullHp, stack.hp + gain * fullHp);
-            stack.hp = cur >= fullHp ? undefined : cur;
+          const base = hullRate + tender + innate;
+          const bay = (eff.hullRepair ?? 0) - innate;
+          if (wear) {
+            applyMarchWear(stack, eff.hp ?? 0, hours, wear, base, bay, repairHours);
+          } else if (stack.hp !== undefined) {
+            const gain = base * hours + bay * repairHours;
+            if (fullHp <= 0 || stack.hp >= fullHp) stack.hp = undefined;
+            else if (gain > 0) {
+              const cur = stack.hp + gain * fullHp;
+              stack.hp = poolRestored(cur, fullHp) ? undefined : cur;
+            }
           }
         }
 
@@ -193,11 +206,8 @@ export function registerConstructionMaintenance(api: ModuleSetupApi, clearInfect
           const shieldRate = SHIELD_REGEN + (eff.shieldRegen ?? 0);
           if (fullShield <= 0 || stack.shieldHp >= fullShield) stack.shieldHp = undefined;
           else if (shieldHours > 0) {
-            const cur = Math.min(
-              fullShield,
-              stack.shieldHp + shieldRate * shieldHours * fullShield,
-            );
-            stack.shieldHp = cur >= fullShield ? undefined : cur;
+            const cur = stack.shieldHp + shieldRate * shieldHours * fullShield;
+            stack.shieldHp = poolRestored(cur, fullShield) ? undefined : cur;
           }
         }
       }

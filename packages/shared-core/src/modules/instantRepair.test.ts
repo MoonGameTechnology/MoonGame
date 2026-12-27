@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { createKernel } from '../kernel/kernel';
 import { instantRepairModule } from './instantRepair';
+import { movementModule } from './movement';
+import { instantRepairCost } from '../util/repair';
 import { createInitialState, type Fleet, type GameState, type Player } from '../state/gameState';
 import { parseGameData, type GameData } from '../data/schemas';
 import type { Action, ApplyResult, Context } from '../action/types';
@@ -73,6 +75,37 @@ function errCode(r: ApplyResult): string {
 }
 
 describe('instantRepair — fleet.instantRepair', () => {
+  it.each([[29.99999999999886, 10], [29.99, 11]])('quotes and charges the same price at %s HP', (hp, price) => {
+    const ship = fleet('f1', 'p1', [['cruiser', 1, hp]]);
+    const state = stateWith({ players: [player('p1', price)], fleets: [ship] });
+    const r = okApply(createKernel([instantRepairModule]).applyAction(state, act('f1'), ctx));
+    expect(instantRepairCost(ship, data)).toBe(price);
+    expect(r.state.players.p1!.resources.credits).toBe(0);
+    expect(r.state.fleets.f1!.units[0]!.hp).toBeUndefined();
+  });
+
+  it.each(['fleet.instantRepair', 'fleet.premiumRepair'])('%s restores the speed of a crippled fleet in flight', type => {
+    const kernel = createKernel([movementModule, instantRepairModule]);
+    const s = stateWith({ players: [player('p1', 100)], fleets: [fleet('f1', 'p1', [['cruiser', 1, 6]])] });
+    const hour = 3_600_000;
+    for (const id of ['A', 'B']) {
+      s.planets[id] = { id, owner: 'p1', position: { x: id === 'A' ? 0 : 60, y: 0 },
+        links: [id === 'A' ? 'B' : 'A'], buildings: [], traits: [], resources: {}, garrison: [] };
+    }
+    const start = okApply(kernel.applyAction(s, { ...act('f1'), type: 'fleet.move',
+      payload: { fleetId: 'f1', to: 'B' } }, ctx)).state;
+    expect(start.fleets.f1!.movement!.arrivesAt).toBe(20 * hour);
+    // At 15% hull, speed was 3 for four hours. Cover the remaining 48 at full speed 6.
+    const repaired = okApply(kernel.applyAction(start, { ...act('f1'), type, id: 'mend', issuedAt: 4 * hour },
+      { ...ctx, now: 4 * hour })).state;
+    expect(repaired.fleets.f1!.movement!.startT).toBeCloseTo(0.2);
+    expect(repaired.fleets.f1!.movement!.arrivesAt).toBe(12 * hour);
+    const final = kernel.advanceTo(repaired, { ...ctx, now: 20 * hour });
+    if (!final.ok) throw Error(final.code);
+    expect(final.events.filter(e => e.type === 'fleet.arrived')).toHaveLength(1);
+    expect(final.state.fleets.f1!.location).toBe('B');
+  });
+
   it('tops up the hull for credits and clears the hp pool (full again)', () => {
     const kernel = createKernel([instantRepairModule]);
     const s = stateWith({

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createKernel } from '../kernel/kernel';
 import { forcedMarchModule, FORCED_MARCH_MULT, FORCED_MARCH_WEAR } from './forcedMarch';
+import { constructionModule } from './construction';
 import { movementModule } from './movement';
 import { sectorModule } from './sector';
 import { planetTypeModule } from './planetType';
@@ -21,6 +22,10 @@ const data: GameData = parseGameData({
   },
   factions: {},
   buildings: {},
+  modules: {
+    repair_bay: { name: 'Repair Bay', slot: 'utility', tag: 'horizontal', effects: { stats: { hullRepair: 0.025 } } },
+    tender: { name: 'Tender', slot: 'defense', tag: 'horizontal', effects: { stats: { fleetHullRepair: 0.04 } } },
+  },
   events: {},
 });
 const ctx: Context = { now: 0, data };
@@ -98,6 +103,54 @@ describe('forcedMarch — fleet.forcemarch (arm/disarm)', () => {
     expect(errCode(kernel.applyAction(s, act('missing', true), ctx))).toBe('E_NO_FLEET');
     expect(errCode(kernel.applyAction(s, act('f2', true), ctx))).toBe('E_NO_FLEET'); // p2's fleet
     expect(errCode(kernel.applyAction(s, act('__proto__', true), ctx))).toBe('E_NO_FLEET');
+  });
+});
+
+describe('forcedMarch — simultaneous hull repair and wear', () => {
+  const hour = 3_600_000;
+  const both = createKernel([constructionModule, forcedMarchModule]);
+  function marching(hp?: number): GameState {
+    const f = fleet('f1', 'p1', 'A', [['cruiser', 1, hp]]);
+    f.units[0]!.modules = ['repair_bay'];
+    f.location = null;
+    f.movement = { from: 'A', to: 'B', departedAt: 0, arrivesAt: 100 * hour };
+    return { ...stateWith({ fleets: [f] }), forcedMarch: { f1: true } };
+  }
+  function after(s: GameState, at: number[], kernel = both): number | undefined {
+    for (const now of at) s = okAdvance(kernel.advanceTo(s, { ...ctx, now: now * hour })).state;
+    return s.fleets.f1!.units[0]!.hp;
+  }
+
+  it('charges only net wear from full or partial health regardless of time slicing', () => {
+    for (const hp of [undefined, 98]) {
+      const s = marching(hp);
+      expect(after(s, [4])).toBe((hp ?? 100) - 10);
+      expect(after(s, [1, 2, 3, 4])).toBe(after(s, [4]));
+    }
+  });
+
+  it('applies the survival floor before the bay restarts, then allows net healing', () => {
+    const s = marching(1);
+    s.fleets.f1!.lastCombatExitAt = 0;
+    s.fleets.f1!.units.push({ unit: 'cruiser', count: 1, modules: ['tender'] });
+    // The tender offsets 4% of 5% wear. After 20 minutes the bay adds 2.5% for 40 minutes.
+    expect(after(s, [1 / 3])).toBe(1);
+    expect(after(s, [1])).toBeCloseTo(2);
+    expect(after(s, [1 / 3, 1])).toBeCloseTo(after(s, [1])!);
+  });
+
+  it('respects disabled modules, paused repairs and a stopped fleet', () => {
+    const s = marching(50);
+    expect(after(s, [2], createKernel([forcedMarchModule]))).toBe(40);
+    expect(after(s, [2], createKernel([constructionModule]))).toBe(55);
+    const f = s.fleets.f1!;
+    f.battleId = 'battle';
+    expect(after(s, [2])).toBe(40);
+    f.movement = null;
+    f.location = 'A';
+    expect(after(s, [2])).toBe(50);
+    f.battleId = null;
+    expect(after(s, [2])).toBe(55);
   });
 });
 

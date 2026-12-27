@@ -1,5 +1,5 @@
 import type { Battle, BattleSide, Fleet, GameState, PlanetId } from './gameState';
-import { forkSiteInBattle } from './forkSite';
+import { forkSiteInBattle, isRoadBattle } from './forkSite';
 
 /**
  * MSB-1 — ОДИН доступ к сторонам боя на все поверхности.
@@ -106,7 +106,7 @@ export function landingBattleOf(
 export function battleAt(state: GameState, planetId: PlanetId): boolean {
   if (state.planets[planetId]?.fortress && forkSiteInBattle(state, state.planets[planetId])) return true;
   for (const b of Object.values(state.battles)) {
-    if (b.location === planetId) return true;
+    if (b.location === planetId && !isRoadBattle(state, b)) return true;
   }
   return false;
 }
@@ -114,8 +114,9 @@ export function battleAt(state: GameState, planetId: PlanetId): boolean {
 /** Все узлы, на которых идёт бой, одним проходом. */
 export function battleLocations(state: GameState): Set<PlanetId> {
   const set = new Set<PlanetId>();
-  for (const b of Object.values(state.battles)) set.add(b.location);
-  if (set.size > 0) {
+  const battles = Object.values(state.battles);
+  for (const b of battles) if (!isRoadBattle(state, b)) set.add(b.location);
+  if (battles.length > 0) {
     for (const site of Object.values(state.planets)) {
       if (site.fortress && forkSiteInBattle(state, site)) set.add(site.id);
     }

@@ -1,4 +1,4 @@
-import type { FleetEdge, ForkAnchor, GameState, Planet, PlanetId, RoadPoint } from './gameState';
+import type { Battle, FleetEdge, ForkAnchor, GameState, Planet, PlanetId, RoadPoint } from './gameState';
 import { forkAt, forkTAtStart, laneRoad } from './roads';
 
 /** Navigation nodes can be visited along a lane but own no cell in the mosaic. */
@@ -83,6 +83,13 @@ export function forkAnchorAt(state: GameState, edge: FleetEdge): ForkAnchor | nu
   return trail >= 0 ? { province: fork.province, trail } : null;
 }
 
+/** A lane encounter uses its province as the report label. It does not
+ * blockade the world at the centre or a station hosted by that world. */
+export function isRoadBattle(state: GameState, battle: Battle): boolean {
+  return battle.phase === 'orbital' && battle.sides.some(side =>
+    side.ref.kind === 'fleet' && !!state.fleets[side.ref.fleetId]?.edge);
+}
+
 /**
  * Идёт ли бой У ПЛОЩАДКИ: орудия стоят на дороге (`forkSiteEdge`), а не на узле площадки,
  * поэтому бой с ними носит место провинции-якоря, и проверка «бой на узле» площадку не
@@ -96,7 +103,7 @@ export function forkAnchorAt(state: GameState, edge: FleetEdge): ForkAnchor | nu
  */
 export function forkSiteInBattle(state: GameState, site: Pick<Planet, 'fork' | 'stationHost'> | undefined): boolean {
   if (site?.stationHost) {
-    return Object.values(state.battles).some((battle) => battle.location === site.stationHost);
+    return Object.values(state.battles).some((b) => b.location === site.stationHost && !isRoadBattle(state, b));
   }
   if (!site?.fork) return false;
   if (!forkPoint(state, site.fork)) return false;

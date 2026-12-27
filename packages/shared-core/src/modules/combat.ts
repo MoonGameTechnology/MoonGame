@@ -1080,7 +1080,7 @@ export const combatModule: GameModule = {
   // (резолюция владельца 2026-11-18, `util/battleLine.ts`).
   // 4.3.0: линия флотов вместо линии кораблей — N снова по кораблям флота, а сверх пяти
   // флотов державы каждый бьёт на 5/M (резолюция владельца 2026-11-19, MSB-13).
-  version: '4.6.3',
+  version: '4.6.4',
   setup(api) {
     // Заряд флота разряжается, как только перед ним появился враг: бой начался или флот в
     // него вступил. Раньше первого залпа — это хвост прошлого выстрела, а не новый.
@@ -1442,6 +1442,7 @@ export const combatModule: GameModule = {
         const toll = Number.isFinite(hooked)
           ? Math.min(RETREAT_TOLL_MAX, Math.max(RETREAT_TOLL, hooked)) : RETREAT_TOLL;
         applyRetreatToll(f, h.ctx.data, toll);
+        f.lastDamagedAt = h.ctx.now;
         f.lastCombatExitAt = h.ctx.now;
         f.battleId = null;
         delete f.resume;

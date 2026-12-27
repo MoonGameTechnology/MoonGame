@@ -29,7 +29,7 @@
     "packages/shared-core/src/modules/combat.ts::combatModule.setup": 489,
     "game-client/src/mapWorlds.ts::drawWorlds": 571,
     "game-client/netserver.ts::createHostedMatch": 540,
-    "packages/shared-core/src/modules/fleetOps.ts::fleetOpsModule.setup": 518,
+    "packages/shared-core/src/modules/fleetOps.ts::fleetOpsModule.setup": 418,
     "packages/shared-core/src/modules/espionage.ts::espionageModule.setup": 407,
     "packages/shared-core/src/state/visibility.ts::project": 308,
     "scripts/generate-ffa.mjs::generate": 445,
