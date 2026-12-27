@@ -1365,6 +1365,19 @@ describe('REFM-225 — окно деления', () => {
     expect(sp.splitAwait).toBeNull();
   });
 
+  it('при разделении учитывает погрузку и оставляет на месте высаживаемый отряд', async () => {
+    const { sp, page, home, put, inter } = await opened();
+    const timer = { startAt: 0, doneAt: 3600000 };
+    put(ship('S', home.id, {
+      landing: [{ unit: 'militia', count: 2 }],
+      loading: [{ unit: 'militia', count: 3, from: home.id, ...timer }],
+      unloading: [{ unit: 'militia', count: 2, to: home.id, ...timer }],
+    }));
+    sp.renderSplitDialog();
+    expect(page.splitdlg.innerHTML).toContain('<b>5/');
+    expect(Object.keys(inter.splitState!.take).some(key => key.startsWith('landing:'))).toBe(false);
+  });
+
   it('отказ ядра снимает ожидание раскола', async () => {
     const { sp, env, sx, click } = await opened();
     env.refuse = true;

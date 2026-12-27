@@ -11,6 +11,7 @@ import type { GameData } from '../data/schemas';
 import { hoursToMs } from '../action/types';
 import { MS_PER_HOUR } from '../util/time';
 import { requireOwnedIdleFleet } from '../util/fleet';
+import { splitStackAt } from '../util/stacks';
 import { effectiveStats } from '../util/loadout';
 import { peekValues } from '../util/draft';
 import { isCapturable, requiresAssaultLanding } from '../state/sectorKind';
@@ -586,11 +587,12 @@ function splitClaimed(
   for (const s of landing) {
     if (!(s.count > 0)) continue;
     const take = claimed ? Math.min(s.count, Math.max(0, left[s.unit] ?? 0)) : s.count;
-    if (take > 0) {
-      ashore.push({ ...s, count: take });
+    const [landed, rest] = splitStackAt(s, take);
+    if (landed) {
+      ashore.push(landed);
       left[s.unit] = (left[s.unit] ?? 0) - take;
     }
-    if (s.count - take > 0) aboard.push({ ...s, count: s.count - take });
+    if (rest) aboard.push(rest);
   }
   return { ashore, aboard };
 }
@@ -647,8 +649,9 @@ function boardOwnFleets(h: HandlerContext, at: string, owner: string, units: Uni
       // ВЫРАСТАЛ — союзник получал гарнизон больше, чем было на берегу (замечание Codex на #1409).
       const free = Math.max(0, fleetHoldFree(h.state, f, h.ctx.data));
       const fit = size > 0 ? Math.min(s.count, Math.floor(free / size)) : s.count;
-      if (fit > 0) (f.landing ??= []).push({ ...s, count: fit });
-      if (s.count - fit > 0) next.push({ ...s, count: s.count - fit });
+      const [boarded, left] = splitStackAt(s, fit);
+      if (boarded) (f.landing ??= []).push(boarded);
+      if (left) next.push(left);
     }
     rest = next;
     if (rest.length === 0) break;
@@ -1077,7 +1080,7 @@ export const combatModule: GameModule = {
   // (резолюция владельца 2026-11-18, `util/battleLine.ts`).
   // 4.3.0: линия флотов вместо линии кораблей — N снова по кораблям флота, а сверх пяти
   // флотов державы каждый бьёт на 5/M (резолюция владельца 2026-11-19, MSB-13).
-  version: '4.6.0',
+  version: '4.6.1',
   setup(api) {
     // Заряд флота разряжается, как только перед ним появился враг: бой начался или флот в
     // него вступил. Раньше первого залпа — это хвост прошлого выстрела, а не новый.

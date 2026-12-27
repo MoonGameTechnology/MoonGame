@@ -100,12 +100,14 @@ export function planetBase(planet: Planet, data: GameData): BaseView {
   };
 }
 
-export function fleetBase(fleet: Fleet, state: GameState, data: GameData, now: number): BaseView {
+export function fleetBase(
+  fleet: Fleet, state: GameState, data: GameData, now: number, bay = fleetShuttleBay(fleet, data),
+): BaseView {
   return {
     ref: { kind: 'fleet', id: fleet.id },
     owner: fleet.owner,
     position: fleetPositionAt(state, fleet, now),
-    bay: fleetShuttleBay(fleet, data),
+    bay,
     disabled: false,
     hangar: fleet.hangar ?? [],
     setHangar: (next) => {
