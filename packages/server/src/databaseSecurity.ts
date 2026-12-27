@@ -1,3 +1,4 @@
+import { assertGuardPolicy } from './guardPolicy';
 import { adoptRulesetFunction } from './rulesets/schema';
 import type { Pool, PoolClient } from 'pg';
 import { createHash, createHmac, pbkdf2Sync, randomBytes } from 'node:crypto';
@@ -29,6 +30,7 @@ export const APP_TABLES = [
   'announcements',
   'medals',
   'arsenal',
+  'admin_operations',
   'corp_arsenal_rent',
   'corp_return_audit',
   'meta_wallets',
@@ -66,7 +68,7 @@ export const APP_TABLES = [
 export const APPEND_ONLY_TABLES: readonly (typeof APP_TABLES)[number][] = [
   'meta_market_ledger', 'meta_market_receipts', 'meta_economy_receipts',
   'commander_credits', 'profile_credits', 'profile_career_credits',
-  'corp_audit', 'ava_results', 'bot_roster_results',
+  'corp_audit', 'ava_results', 'bot_roster_results', 'drop_claims', 'admin_operations',
 ];
 const OWNER = 'vd_schema';
 const DML = 'vd_runtime';
@@ -156,6 +158,7 @@ export async function prepareRuntimeDatabase(pool: Pool, env: NodeJS.ProcessEnv)
         'SELECT fingerprint FROM public.vd_schema_revision WHERE id=1',
       );
       if (revision[0]?.fingerprint !== schemaFingerprint()) throw new Error('E_DB_SCHEMA_REVISION');
+      await assertGuardPolicy(pool);
       // A column grant can exist without a table grant. Check effective access,
       // including grants inherited from roles, PUBLIC or the login itself.
       const { rows: history } = await pool.query<{ ok: boolean }>(

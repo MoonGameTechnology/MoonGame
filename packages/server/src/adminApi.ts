@@ -1,3 +1,4 @@
+import { withAdminHistory } from './adminHistory';
 import { compensationSchema, sendCompensation } from './accountMail';
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -177,6 +178,7 @@ export function registerAdminApi(app: FastifyInstance, deps: AdminApiDeps): void
   // Lets the admin client tell «wrong password» from «this account has no authority»
   // without guessing from a failed roster read.
   const mailbox = deps.mailbox;
+  const history = mailbox?.adminHistory;
   if (mailbox) app.post('/admin/mailbox/compensation', { bodyLimit: 2048 }, async (request, reply) => {
     const who = await commander(request, reply);
     if (!who) return reply;
@@ -184,7 +186,8 @@ export function registerAdminApi(app: FastifyInstance, deps: AdminApiDeps): void
     if (!draft.success) return reply.code(400).send({ error: 'E_BAD_REQUEST' });
     const recipient = await deps.users.findUser(draft.data.login);
     if (!recipient) return reply.code(404).send({ error: 'E_NO_USER' });
-    const sent = await sendCompensation(mailbox, recipient.userId, who.accountId, draft.data, (deps.now ?? Date.now)());
+    const { ok: sent } = await withAdminHistory(history, 'compensation', who.accountId, recipient.userId,
+      async () => ({ ok: await sendCompensation(mailbox, recipient.userId, who.accountId, draft.data, (deps.now ?? Date.now)()) }));
     return sent ? { ok: true } : reply.code(409).send({ error: 'E_IDEMPOTENCY_CONFLICT' });
   });
 
@@ -215,15 +218,12 @@ export function registerAdminApi(app: FastifyInstance, deps: AdminApiDeps): void
       void reply.code(400);
       return { error: 'E_BAD_REQUEST' as const };
     }
-    const result = await deps.kick(id, nick.trim());
+    const result = await withAdminHistory(history, 'kick', who.accountId, JSON.stringify([id,nick.trim()]),
+      () => deps.kick(id, nick.trim()));
     if (!result.ok) {
       void reply.code(KICK_STATUS[result.code]);
       return { error: result.code };
     }
-    // Attributable by construction (decision 1): the log names who did it to whom.
-    process.stderr.write(
-      `[admin] ${who.login} kicked ${nick.trim()} from match ${id} (seat ${result.playerId})\n`,
-    );
     return { ok: true as const, playerId: result.playerId, closed: result.closed };
   });
 
@@ -249,8 +249,10 @@ export function registerAdminApi(app: FastifyInstance, deps: AdminApiDeps): void
       return { error: 'E_BAD_NEWS' as const };
     }
     const announcement: NewsAnnouncement = { id: randomUUID(), at, ...draft };
-    await announcements.add(announcement);
-    process.stderr.write(`[admin] ${who.login} published announcement ${announcement.id}\n`);
+    await withAdminHistory(history, 'publish', who.accountId, announcement.id, async () => {
+      await announcements.add(announcement);
+      return {ok:true};
+    });
     void reply.code(201);
     return { ok: true as const, announcement };
   });
@@ -259,11 +261,12 @@ export function registerAdminApi(app: FastifyInstance, deps: AdminApiDeps): void
     const who = await commander(request, reply);
     if (!who) return reply;
     const { id } = request.params as { id: string };
-    if (!(await announcements.remove(id, now()))) {
+    const result = await withAdminHistory(history, 'remove', who.accountId, id,
+      async () => ({ok:await announcements.remove(id, now())}));
+    if (!result.ok) {
       void reply.code(404);
       return { error: 'E_NO_NEWS' as const };
     }
-    process.stderr.write(`[admin] ${who.login} removed announcement ${id}\n`);
     return { ok: true as const };
   });
 }

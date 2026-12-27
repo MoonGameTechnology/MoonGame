@@ -1,3 +1,4 @@
+import { setScope } from './rowScope';
 import type { Pool, PoolClient } from 'pg';
 import {
   defaultAppearance,
@@ -102,6 +103,7 @@ export class PostgresRegistrationRewardStore implements RegistrationRewardStore 
   }
 
   private async grant(client: PoolClient, id: string): Promise<RegistrationReward | null> {
+    await setScope(client, { account: id });
     // Shared serialization point for grant and acknowledgement, even across processes.
     const eligible = await client.query<{ registration_reward: boolean }>(
       'SELECT registration_reward FROM users WHERE id = $1 FOR UPDATE',

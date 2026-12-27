@@ -55,6 +55,20 @@ case "${1:-}" in
     # Последние выкатки и откаты (ZTP-1.3). Полный файл — $STATE_DIR/deploy-history.
     as_service tail -n "${2:-20}" "$STATE_DIR/deploy-history"
     ;;
+  integrity)
+    if systemctl is-active --quiet averion-witness.timer &&
+       systemctl show averion-witness.service -p Result --value | grep -qx success &&
+       awk -v now="$(date +%s)" '
+          $1=="moongame_history_verified" && $2=="1" { ok++ }
+          $1=="moongame_history_checked_seconds" && $2~/^[0-9]+$/ && now>=$2 && now-$2<=360 { recent++ }
+          END { exit !(NR==2 && ok==1 && recent==1) }
+       ' /run/averion-witness/history.prom; then
+      echo 'Проверка истории и подписей пройдена.'
+    else
+      echo 'Нет актуального подтверждения. Проверьте журнал averion-witness и averion-seal.' >&2
+      exit 1
+    fi
+    ;;
   security)
     shift
     as_service /usr/bin/node "$HERE/security/control.mjs" "$@"
@@ -79,6 +93,7 @@ case "${1:-}" in
     echo "  journal     — журнал юнитов сервера и автообновления"
     echo "  update      — выкатить свежую подписанную сборку сейчас, мимо окна"
     echo "  cleanup-images [--dry-run] — очистить старые образы или показать план"
+    echo "  integrity   — состояние проверки истории и подписей"
     echo "  roles       — выдача и отзыв прав на создание"
     echo "  history [N] — последние выкатки и откаты"
     echo "  security status | incidents | events — аудит и расследование (оператор)"

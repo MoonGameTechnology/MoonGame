@@ -1,3 +1,4 @@
+import { scoped, setScope } from './rowScope';
 import { isPrivateMatch } from '@void/protocol';
 import type { HeroSkillPresets } from '@void/shared-core';
 import type { Pool } from 'pg';
@@ -84,10 +85,10 @@ export class MemoryProfileStore implements ProfileStore {
 export class PostgresProfileStore implements ProfileStore {
   constructor(private readonly pool: Pool) {}
   async career(id: string): Promise<PlayerCareer | null> {
-    const result = await this.pool.query<{ career: PlayerCareer }>(
+    const result = await scoped(this.pool, { account: id }, db => db.query<{ career: PlayerCareer }>(
       'SELECT career FROM profile_career WHERE account_id=$1',
       [id],
-    );
+    ));
     return result.rows[0]?.career ?? null;
   }
   async creditCareer(snapshot: MatchSnapshot): Promise<void> {
@@ -99,6 +100,7 @@ export class PostgresProfileStore implements ProfileStore {
     try {
       await client.query('BEGIN');
       for (const row of rows) {
+        await setScope(client, { match: snapshot.matchId, account: row.accountId });
         const claimed = await client.query(
           'INSERT INTO profile_career_credits(match_id,account_id) VALUES($1,$2) ON CONFLICT DO NOTHING',
           [snapshot.matchId, row.accountId],
@@ -159,10 +161,10 @@ export class PostgresProfileStore implements ProfileStore {
     );
   }
   async progress(id: string): Promise<ProfileProgress> {
-    const r = await this.pool.query<{ metric: ProfileMetric; value: string }>(
+    const r = await scoped(this.pool, { account: id }, db => db.query<{ metric: ProfileMetric; value: string }>(
       'SELECT metric, value FROM profile_progress WHERE account_id = $1',
       [id],
-    );
+    ));
     return Object.fromEntries(r.rows.map((r) => [r.metric, Number(r.value)]));
   }
   async credit(match: string, rows: readonly ProfileCredit[]): Promise<void> {
@@ -171,6 +173,7 @@ export class PostgresProfileStore implements ProfileStore {
       await client.query('BEGIN');
       // Stable lock order also permits two matches for the same accounts to settle concurrently.
       for (const row of [...rows].sort((a, b) => a.accountId.localeCompare(b.accountId))) {
+        await setScope(client, { match: match, account: row.accountId });
         const claim = await client.query(
           'INSERT INTO profile_credits (match_id, account_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
           [match, row.accountId],

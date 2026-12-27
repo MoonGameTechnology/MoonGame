@@ -1,0 +1,11 @@
+[Unit]
+Description=Periodically check and sign the Averion database history
+
+[Timer]
+OnBootSec=90s
+OnUnitInactiveSec=2min
+AccuracySec=5s
+Unit=averion-witness.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,36 @@
+[Unit]
+Description=Averion private history signer
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+User=averion-witness
+StateDirectory=averion-witness
+StateDirectoryMode=0700
+LoadCredential=signing:/etc/averion-witness/signing.pem
+LoadCredential=verifier:/etc/averion-witness/public.pem
+ExecStart=/usr/bin/node --max-old-space-size=96 /run/averion-code/run.mjs
+BindReadOnlyPaths=/usr/local/lib/averion-witness:/run/averion-code
+BindReadOnlyPaths=/run/averion-witness/events.json:/run/averion-input/events.json
+BindReadOnlyPaths=/etc/averion-witness/bootstrap:/run/averion-input/bootstrap
+InaccessiblePaths=-/run/docker.sock -/var/lib/docker -/var/lib/moongame -/etc/averion-witness
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+PrivateNetwork=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+UMask=0077
+LimitCORE=0
+MemoryMax=180M
+CPUQuota=30%
+TasksMax=32
+TimeoutStartSec=25

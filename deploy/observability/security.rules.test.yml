@@ -96,3 +96,27 @@ tests:
             exp_annotations:
               summary: 'Подозрительная последовательность: edge-denials'
               description: 'Это основание для расследования, не доказательство атаки. Используйте moongame security incidents/events; автоматические санкции не выполняются.'
+  - name: signed history failure or stale check
+    interval: 15s
+    input_series:
+      - series: 'moongame_history_verified{instance="a",environment="playtest"}'
+        values: '1 0 1+0x30'
+      - series: 'moongame_history_checked_seconds{instance="a",environment="playtest"}'
+        values: '0+0x33'
+    alert_rule_test:
+      - eval_time: 15s
+        alertname: MoonGameHistoryIntegrity
+        exp_alerts: &history_failure
+          - exp_labels:
+              instance: a
+              environment: playtest
+              severity: critical
+            exp_annotations:
+              summary: 'Не подтверждена история экономики и административных действий'
+              description: 'Проверьте moongame integrity и журнал averion-seal.service. Сохраните прежнюю подпись до проверки причин.'
+      - eval_time: 3m
+        alertname: MoonGameHistoryIntegrity
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: MoonGameHistoryIntegrity
+        exp_alerts: *history_failure

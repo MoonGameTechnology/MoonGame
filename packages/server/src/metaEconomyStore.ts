@@ -1,3 +1,5 @@
+import type { AdminWriter } from './adminHistory';
+import { setScope } from './rowScope';
 import type { MetaEconomyAccount, MetaEconomyReceipt } from '@void/protocol';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
@@ -36,6 +38,7 @@ export interface MetaEconomyTransaction {
 }
 
 export interface MetaEconomyStore {
+  readonly adminHistory?: AdminWriter;
   pendingCorpMaterials(limit: number, after?: string): Promise<string[]>;
   transaction<T>(
     accountIds: readonly string[],
@@ -199,6 +202,7 @@ export class MemoryMetaEconomyStore implements MetaEconomyStore {
 class TransactionDrops implements DropStore {
   constructor(private readonly db: PoolClient) {}
   async claim(matchId: string, accountId: string): Promise<boolean> {
+    await setScope(this.db, { account: accountId, match: matchId });
     const result = await this.db.query(
       'INSERT INTO drop_claims(match_id,account_id) VALUES($1,$2) ON CONFLICT DO NOTHING',
       [matchId, accountId],
@@ -249,6 +253,12 @@ class TransactionDrops implements DropStore {
 }
 
 export class PostgresMetaEconomyStore implements MetaEconomyStore {
+  readonly adminHistory: AdminWriter = async (e) => {
+    await this.pool.query(
+      'INSERT INTO admin_operations(request_id,operation,actor,target,phase) VALUES($1,$2,$3,$4,$5)',
+      [e.request,e.operation,e.actor,e.target,e.phase],
+    );
+  };
   async pendingCorpMaterials(limit: number, after?: string): Promise<string[]> {
     const rows = await this.pool.query<{ account_id: string }>("SELECT account_id FROM meta_economy_accounts WHERE account_id LIKE 'corp:%' AND state->'corpMaterials'->'pending' IS NOT NULL AND ($2::text IS NULL OR account_id>$2) ORDER BY account_id LIMIT $1", [limit, after ? `corp:${after}` : null]);
     return rows.rows.map((r) => r.account_id.slice(5));

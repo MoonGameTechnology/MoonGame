@@ -1,3 +1,4 @@
+import { scoped } from '../../rowScope';
 /** Postgres: подписки на push (SLIM-5). */
 import type { Pool } from 'pg';
 import { type AndroidPushSubscription, type PushStore, type PushSubscriptionRecord, PUSH_KINDS } from '../types';
@@ -40,7 +41,7 @@ export class PostgresPushStore implements PushStore {
   }
 
   async save(accountId: string, sub: PushSubscriptionRecord): Promise<void> {
-    await this.pool.query(
+    await scoped(this.pool, { account: accountId }, db => db.query(
       `INSERT INTO push_subscriptions (account_id, endpoint, p256dh, auth, kinds)
        VALUES ($1, $2, $3, $4, $5)
        ON CONFLICT (account_id) DO UPDATE
@@ -52,22 +53,22 @@ export class PostgresPushStore implements PushStore {
         sub.keys.auth,
         sub.kinds ? sub.kinds.join(',') : null,
       ],
-    );
+    ));
   }
 
   async remove(accountId: string): Promise<void> {
-    await this.pool.query(`DELETE FROM push_subscriptions WHERE account_id = $1`, [accountId]);
+    await scoped(this.pool, { account: accountId }, db => db.query(`DELETE FROM push_subscriptions WHERE account_id = $1`, [accountId]));
   }
 
   async of(accountId: string): Promise<PushSubscriptionRecord | undefined> {
-    const r = await this.pool.query<{
+    const r = await scoped(this.pool, { account: accountId }, db => db.query<{
       endpoint: string;
       p256dh: string;
       auth: string;
       kinds: string | null;
     }>(`SELECT endpoint, p256dh, auth, kinds FROM push_subscriptions WHERE account_id = $1`, [
       accountId,
-    ]);
+    ]));
     const row = r.rows[0];
     if (!row) return undefined;
     const kinds =

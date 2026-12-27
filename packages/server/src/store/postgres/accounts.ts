@@ -1,3 +1,4 @@
+import { scoped, setScope } from '../../rowScope';
 /** Postgres: аккаунты, командиры и учётки игроков (SLIM-5). */
 import { PostgresLeaderboard } from '../../leaderboardData';
 import { createIdentity } from '../loginIdentity';
@@ -158,7 +159,7 @@ export class PostgresCommanderStore implements CommanderStore {
   }
 
   async hasCredit(matchId: string): Promise<boolean> {
-    return !!(await this.pool.query('SELECT 1 FROM commander_credits WHERE match_id = $1', [matchId])).rowCount;
+    return !!(await scoped(this.pool, { match: matchId }, db => db.query('SELECT 1 FROM commander_credits WHERE match_id = $1', [matchId]))).rowCount;
   }
 
   async creditMatch(
@@ -168,6 +169,7 @@ export class PostgresCommanderStore implements CommanderStore {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
+      await setScope(client, { match: matchId });
       const claim = await client.query(
         `INSERT INTO commander_credits (match_id) VALUES ($1) ON CONFLICT DO NOTHING`,
         [matchId],

@@ -1,3 +1,11 @@
+import { MetaEconomy } from './metaEconomy';
+import { loadMetaEconomyCatalog } from './metaEconomyCatalog';
+import { loadDropTables, loadShippedData } from './scenario';
+import { PostgresMetaMarket } from './metaMarket';
+import { scoped } from './rowScope';
+import { withAdminHistory } from './adminHistory';
+import { PostgresProfileStore } from './profileStore';
+import { PostgresArsenalStore, PostgresCommanderStore, PostgresPushStore, PostgresFriendStore, PostgresReceiptStore } from './store/postgres';
 import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
@@ -213,6 +221,126 @@ describe.skipIf(!base)('least privilege and expand/contract rotation on real Pos
     await expect(runtime.query('UPDATE account_deletions SET completed_at=now()')).rejects.toMatchObject({ code: '42501' });
   });
 
+  it('scopes profile, notification, claim and action rows to one transaction and pins evidence', async () => {
+    await admin.query(readFileSync('deploy/guard/install.sql','utf8'));
+    const runtime = connect(app, pass);
+    await admin.query(readFileSync('deploy/guard/reader.sql','utf8'));
+    const friends = new PostgresFriendStore(runtime);
+    await friends.setHidesMatches('alice', true);
+    expect(await friends.hidesMatches('alice')).toBe(true);
+    expect(await friends.hidesMatches('bob')).toBe(false);
+    const pushes = new PostgresPushStore(runtime);
+    await pushes.save('alice',{endpoint:'https://example.test',keys:{auth:'a',p256dh:'b'}});
+    expect(await pushes.of('alice')).toBeDefined();
+    expect((await runtime.query('SELECT * FROM push_subscriptions')).rows).toHaveLength(0);
+    const profiles = new PostgresProfileStore(runtime);
+    const rows = [{accountId:'alice',progress:{registered:1}},{accountId:'bob',progress:{registered:1}}];
+    await profiles.credit('game',rows);
+    await profiles.credit('game',rows);
+    expect((await profiles.progress('bob')).registered).toBe(1);
+    const receipts = new PostgresReceiptStore(runtime);
+    await receipts.save('game',{actionId:'1',playerId:'p1',seq:1,ok:true});
+    expect(await receipts.loadAll('game')).toHaveLength(1);
+    const commanders = new PostgresCommanderStore(runtime);
+    await commanders.creditMatch('game',[]);
+    expect(await commanders.hasCredit('game')).toBe(true);
+    expect(await commanders.hasCredit('else')).toBe(false);
+    await scoped(runtime,{account:'alice',match:'else'},async db=>{
+      expect((await db.query('SELECT * FROM receipts')).rowCount).toBe(0);
+      expect((await db.query('SELECT * FROM profile_credits')).rowCount).toBe(0);
+      expect((await db.query('SELECT * FROM profile_progress')).rowCount).toBe(1);
+      expect((await db.query("DELETE FROM profile_progress WHERE account_id='bob'")).rowCount).toBe(0);
+    });
+    await expect(scoped(runtime,{account:'bob'},db=>db.query("INSERT INTO friend_privacy VALUES('other',true)"))).rejects.toMatchObject({code:'42501'});
+    expect((await runtime.query('SELECT * FROM friend_privacy')).rowCount).toBe(0);
+    await expect(runtime.query('DELETE FROM vd_guard.events')).rejects.toMatchObject({code:'42501'});
+    await expect(runtime.query('DELETE FROM admin_operations')).rejects.toMatchObject({code:'42501'});
+    await expect(runtime.query('DELETE FROM drop_claims')).rejects.toMatchObject({code:'42501'});
+    await expect(runtime.query("UPDATE meta_wallets SET warrants=100 WHERE account_id='fixture'")).rejects.toThrow('E_WALLET_LEDGER');
+    const economy = new PostgresMetaEconomyStore(runtime);
+    const arsenal = new PostgresArsenalStore(runtime);
+    const item = {itemId:'drop:game:alice',accountId:'alice',origin:'drop',kind:'module',form:'blueprint',acquiredAt:1,defId:'sample',soulbound:false} as const;
+    await expect(arsenal.grant(item)).rejects.toThrow('E_GRANT_EVIDENCE');
+    await economy.transaction(['alice'],async tx=>{
+      expect(await tx.drops.claim('game','alice')).toBe(true);
+      await tx.arsenal.grant(item);
+      tx.account('alice').itemSources[item.itemId]={source:'match',sourceId:'settlement'};
+      await tx.saveReceipt('settlement','id',{ok:true,receipt:{kind:'settlement',itemIds:[item.itemId],drop:{kind:'module',defId:'sample'}}});
+      await tx.creditWarrants('alice',10,'reward','game',1);
+    });
+    const market = new PostgresMetaMarket(runtime, () => 10, 500);
+    market.setEconomy(economy);
+    expect(await market.balance('bob')).toBe(500);
+    const listed = await market.list('alice','Alice',item.itemId,100);
+    if (!listed.ok) throw Error('E_LIST');
+    const buy = () => market.buy('bob', listed.listing.id,'test-trade');
+    expect((await buy()).ok).toBe(true);
+    expect((await buy()).ok).toBe(true);
+    expect(await market.balance('alice')).toBe(102);
+    expect(await market.balance('bob')).toBe(400);
+    expect((await runtime.query("SELECT delta FROM meta_market_ledger WHERE account_id='system'")).rows).toEqual([{delta:'8'}]);
+    expect(await arsenal.consume(item.itemId,'bob')).toBe(true);
+    await expect(arsenal.grant(item)).rejects.toThrow('E_DROP_ALREADY_USED');
+    await expect(economy.transaction(['alice'],async tx=>{tx.account('alice').sovereigns=5;})).rejects.toThrow('E_SOVEREIGN_RECEIPT');
+    await economy.transaction(['alice'],async tx=>{
+      await tx.saveReceipt('like-reward:alice','test',{ok:true});
+      tx.account('alice').sovereigns=5;
+    });
+    expect((await economy.read('alice')).sovereigns).toBe(5);
+    await expect(runtime.query(`INSERT INTO admin_operations(request_id,operation,actor,target,phase)
+      VALUES(gen_random_uuid(),'kick',repeat('a',64),repeat('b',64),'ok')`)).rejects.toThrow('E_ADMIN_INTENT');
+    await withAdminHistory(economy.adminHistory,'kick','admin','nick',async()=>({ok:true}));
+    const row=(await admin.query('SELECT * FROM vd_guard.witness')).rows[0];
+    expect(row).toMatchObject({projections:true,balances:true,admins:true,privileges:true,policy:expect.stringMatching(/^[a-f0-9]{64}$/)});
+    expect(row.events.length).toBeGreaterThan(7);
+    await admin.query("ALTER TABLE friend_privacy DISABLE ROW LEVEL SECURITY");
+    expect((await admin.query('SELECT policy FROM vd_guard.witness')).rows[0].policy).not.toBe(row.policy);
+    await admin.query("ALTER TABLE friend_privacy ENABLE ROW LEVEL SECURITY");
+    expect((await admin.query("SELECT reason FROM vd_guard.events WHERE entity='admin_operations' ORDER BY seq")).rows)
+      .toEqual([{reason:'kick.started'},{reason:'kick.ok'}]);
+    expect((await admin.query("SELECT reason FROM vd_guard.events WHERE entity='arsenal' AND reason<>'opening' ORDER BY seq")).rows)
+      .toEqual([{reason:'grant.drop'},{reason:'transfer'},{reason:'DELETE'}]);
+    const corpItem = {...item,origin:'craft',itemId:'corp-craft:3:sample',accountId:'team',form:'instance',durability:3,soulbound:true} as const;
+    await expect(arsenal.grant(corpItem)).rejects.toThrow('E_GRANT_EVIDENCE');
+    await economy.transaction(['corp:team'],async tx=>{
+      await tx.arsenal.grant(corpItem);
+      await tx.saveReceipt('corp-arsenal:sample','test',{ok:true,itemIds:[corpItem.itemId]});
+    });
+    const sql = readFileSync('deploy/guard/collect.sh','utf8').split("<<'SQL'\n")[1]!.split('\nSQL')[0]!;
+    const results = await admin.query(sql) as unknown as {command:string;rows:{row_to_json:unknown}[]}[];
+    expect(results.find(r=>r.command==='SELECT')?.rows[0]?.row_to_json).toMatchObject({
+      projections:true,balances:true,admins:true,privileges:true,policy:row.policy,
+    });
+  },30000);
+
+  it('settles actual matches under the guard, once per grant, and spends the materials on a craft', async () => {
+    const runtime = connect(app, pass);
+    const data = loadShippedData();
+    const catalog = loadMetaEconomyCatalog(data);
+    const at = catalog.seasons[0]!.startsAt + 86_400_000;
+    const dropTables = loadDropTables(data);
+    dropTables.byPlace = [{ maxPlace: 999, chance: 1 }];
+    const service = new MetaEconomy({
+      store: new PostgresMetaEconomyStore(runtime), catalog, dropTables, now: () => at,
+    });
+    const accountId = 'collector';
+    for (const matchId of ['first', 'second']) {
+      const facts = { matchId, accountId, occurredAt: at, participation: true, place: 4, kind: 'final' as const };
+      const result = await service.settle(facts);
+      expect(result.ok).toBe(true);
+      expect(await service.settle(facts)).toEqual(result);
+    }
+    const order = { requestId: 'made', recipeId: 'shield_booster', allowSoulbound: false };
+    const made = await service.craft(accountId, order);
+    expect(made.ok).toBe(true);
+    expect(await service.craft(accountId, order)).toEqual(made);
+    const items = await new PostgresArsenalStore(runtime).listOf(accountId);
+    expect(items.filter(i => i.origin === 'craft')).toHaveLength(1);
+    expect(items.filter(i => i.origin === 'drop')).toHaveLength(2);
+    expect((await admin.query('SELECT projections, balances FROM vd_guard.witness')).rows[0])
+      .toEqual({ projections: true, balances: true });
+  }, 30000);
+
   it('backup/restore retains data and runtime DML while refusing schema ownership', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'restore-acl-'));
     const run = promisify(execFile);
@@ -231,7 +359,12 @@ describe.skipIf(!base)('least privilege and expand/contract rotation on real Pos
       await prepareRuntimeDatabase(runtime, { DB_AUTO_MIGRATE: '0', DB_REQUIRE_LEAST_PRIVILEGE: '1' });
       await expect(runtime.query('UPDATE meta_market_receipts SET result=NULL')).rejects.toMatchObject({ code: '42501' });
       await expect(runtime.query('DELETE FROM profile_credits')).rejects.toMatchObject({ code: '42501' });
-      await runtime.query("INSERT INTO profile_credits(match_id,account_id) VALUES('fixture','member') ON CONFLICT DO NOTHING");
+      await scoped(runtime,{account:'member',match:'fixture'},db=>db.query("INSERT INTO profile_credits(match_id,account_id) VALUES('fixture','member') ON CONFLICT DO NOTHING"));
+      expect((await runtime.query('SELECT * FROM profile_credits')).rowCount).toBe(0);
+      expect((await admin.query("SELECT pg_get_userbyid(proowner) AS owner FROM pg_proc WHERE oid='vd_guard.capture()'::regprocedure")).rows[0].owner).toBe('vd_schema');
+      expect((await admin.query('SELECT projections FROM vd_guard.witness')).rows[0].projections).toBe(true);
+      await expect(runtime.query('SELECT * FROM vd_guard.events')).rejects.toMatchObject({code:'42501'});
+      await expect(runtime.query("UPDATE meta_wallets SET warrants=111 WHERE account_id='fixture'")).rejects.toThrow('E_WALLET_LEDGER');
       expect(await new PostgresUserStore(runtime).findUser('existing')).toMatchObject({ passHash: 'hash' });
       await expect(runtime.query('UPDATE account_erasure_guard SET required=false')).rejects.toMatchObject({ code: '42501' });
       await expect(runtime.query('DELETE FROM account_deletions')).rejects.toMatchObject({ code: '42501' });

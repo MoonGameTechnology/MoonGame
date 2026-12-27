@@ -384,6 +384,17 @@ const SCHEMA_SQL = `
     );
     CREATE INDEX IF NOT EXISTS medals_account_idx ON medals (account_id, at DESC);
 
+    CREATE TABLE IF NOT EXISTS admin_operations (
+      request_id uuid NOT NULL,
+      operation text NOT NULL CHECK(operation IN ('compensation','publish','remove','kick','role_grant','role_revoke','role_reset')),
+      actor text NOT NULL CHECK(actor ~ '^[0-9a-f]{64}$'),
+      target text NOT NULL CHECK(target ~ '^[0-9a-f]{64}$'),
+      phase text NOT NULL CHECK(phase IN ('started','ok','refused','error')),
+      recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+      PRIMARY KEY(request_id,phase)
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS admin_one_result ON admin_operations(request_id) WHERE phase <> 'started';
+
     -- Personal arsenal (ARS-2): what an account owns between sessions. item_id PK is
     -- the idempotent-grant invariant (first write wins); transfer/consume are
     -- owner-guarded conditional writes (double-sell impossible, soulbound never moves).

@@ -2,11 +2,11 @@
 -- Roles/passwords are cluster state: provision them first on a replacement cluster.
 DO $restore_acl$
 DECLARE
-  app_tables text[] := ARRAY['matches', 'match_chat', 'report_measures', 'ffa_rotation', 'seats', 'receipts', 'users', 'player_activity_channels', 'player_activity_days', 'player_activity_state','account_deletions','account_erasure_guard', 'corps', 'corp_members', 'corp_build_payments', 'corp_audit', 'corp_gateway_nonces', 'corp_ready', 'player_ready', 'ava_challenges', 'ava_roster', 'ava_results', 'ava_sessions', 'ava_result_delivery', 'ava_feed', 'announcements', 'medals', 'arsenal', 'corp_arsenal_rent', 'corp_return_audit', 'meta_wallets', 'meta_market_listings', 'meta_market_ledger', 'meta_economy_accounts', 'meta_economy_receipts', 'meta_material_listings', 'meta_market_receipts', 'meta_market_orders', 'meta_entitlement_nonces', 'drop_claims', 'drop_meta', 'commander_xp', 'leaderboard_daily', 'commander_credits', 'player_profiles', 'player_medal_news', 'profile_progress', 'profile_career', 'profile_career_credits', 'profile_credits', 'bot_roster_identities', 'bot_roster_matches', 'bot_roster_assignments', 'bot_roster_results', 'registration_rewards', 'push_subscriptions', 'android_push_subscriptions', 'friend_edges', 'friend_privacy', 'match_likes'];
+  app_tables text[] := ARRAY['matches', 'match_chat', 'report_measures', 'ffa_rotation', 'seats', 'receipts', 'users', 'player_activity_channels', 'player_activity_days', 'player_activity_state','account_deletions','account_erasure_guard', 'corps', 'corp_members', 'corp_build_payments', 'corp_audit', 'corp_gateway_nonces', 'corp_ready', 'player_ready', 'ava_challenges', 'ava_roster', 'ava_results', 'ava_sessions', 'ava_result_delivery', 'ava_feed', 'announcements', 'medals', 'arsenal', 'admin_operations', 'corp_arsenal_rent', 'corp_return_audit', 'meta_wallets', 'meta_market_listings', 'meta_market_ledger', 'meta_economy_accounts', 'meta_economy_receipts', 'meta_material_listings', 'meta_market_receipts', 'meta_market_orders', 'meta_entitlement_nonces', 'drop_claims', 'drop_meta', 'commander_xp', 'leaderboard_daily', 'commander_credits', 'player_profiles', 'player_medal_news', 'profile_progress', 'profile_career', 'profile_career_credits', 'profile_credits', 'bot_roster_identities', 'bot_roster_matches', 'bot_roster_assignments', 'bot_roster_results', 'registration_rewards', 'push_subscriptions', 'android_push_subscriptions', 'friend_edges', 'friend_privacy', 'match_likes'];
   append_only text[] := ARRAY[
     'meta_market_ledger', 'meta_market_receipts', 'meta_economy_receipts',
     'commander_credits', 'profile_credits', 'profile_career_credits',
-    'corp_audit', 'ava_results', 'bot_roster_results'
+    'corp_audit', 'ava_results', 'bot_roster_results', 'drop_claims', 'admin_operations'
   ];
   item record;
 BEGIN
@@ -61,3 +61,36 @@ BEGIN
   END LOOP;
 END
 $restore_acl$;
+
+-- An optional post-rollout guard is dumped with --no-owner --no-acl.
+-- Never leave its SECURITY DEFINER functions owned by the restore operator.
+DO $guard$
+BEGIN
+ IF to_regnamespace('vd_guard') IS NOT NULL THEN
+   ALTER SCHEMA vd_guard OWNER TO vd_schema;
+   ALTER TABLE vd_guard.events OWNER TO vd_schema;
+   ALTER VIEW vd_guard.imbalances OWNER TO vd_schema;
+   ALTER VIEW vd_guard.current_rows OWNER TO vd_schema;
+   ALTER VIEW vd_guard.witness OWNER TO vd_schema;
+   ALTER FUNCTION vd_guard.digest(text) OWNER TO vd_schema;
+   ALTER FUNCTION vd_guard.capture() OWNER TO vd_schema;
+   ALTER FUNCTION vd_guard.reconcile() OWNER TO vd_schema;
+   ALTER FUNCTION vd_guard.prove_grant() OWNER TO vd_schema;
+   REVOKE ALL ON SCHEMA vd_guard FROM PUBLIC,vd_runtime;
+   REVOKE ALL ON ALL TABLES IN SCHEMA vd_guard FROM PUBLIC,vd_runtime;
+   REVOKE ALL ON ALL FUNCTIONS IN SCHEMA vd_guard FROM PUBLIC,vd_runtime;
+   -- Restore only a previously provisioned, non-login reader. On a new cluster
+   -- run guard/reader.sql explicitly before resuming the witness timer.
+   IF EXISTS (SELECT FROM pg_roles WHERE rolname='vd_witness') THEN
+     IF EXISTS (SELECT FROM pg_roles WHERE rolname='vd_witness' AND
+       (rolcanlogin OR rolinherit OR rolcreaterole OR rolcreatedb OR rolbypassrls OR rolreplication OR rolsuper
+        OR oid IN (SELECT member FROM pg_auth_members) OR oid IN (SELECT roleid FROM pg_auth_members))) THEN
+       RAISE EXCEPTION 'E_WITNESS_ROLE';
+     END IF;
+     GRANT USAGE ON SCHEMA vd_guard TO vd_witness;
+     GRANT SELECT ON vd_guard.witness TO vd_witness;
+     GRANT EXECUTE ON FUNCTION vd_guard.digest(text) TO vd_witness;
+   END IF;
+ END IF;
+END
+$guard$;

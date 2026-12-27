@@ -39,15 +39,34 @@ fi
 install -d -m 0755 "$STATE_DIR/account-roles"
 exec 9>"$STATE_DIR/account-roles.lock"
 flock -x 9
-python3 - "$STATE_DIR/account-roles" "$account" "$action" "$role" <<'PY'
+python3 - "$STATE_DIR/account-roles" "$account" "$action" "$role" "$HERE/stack.sh" <<'PY'
+import hashlib
 import json
+import uuid
 import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 
-directory, account, action, role = sys.argv[1:]
+directory, account, action, role, stack = sys.argv[1:]
+request = str(uuid.uuid4())
+
+def digest(value):
+    return hashlib.sha256(("averion/admin/v1\0" + value).encode()).hexdigest()
+
+def record(phase):
+    sql = """INSERT INTO admin_operations(request_id,operation,actor,target,phase)
+        VALUES(:'request', :'op', :'actor', :'target', :'phase');"""
+    args = ["request="+request, "op=role_"+action, "actor="+digest("uid:"+os.environ.get("SUDO_UID", "0")),
+            "target="+digest(account+":"+role), "phase="+phase]
+    command = ["bash",stack,"exec","-T","postgres","sh","-ec",
+               'exec psql -X -qAt -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"', "sh"]
+    for arg in args:
+        command.extend(["-v", arg])
+    subprocess.run(command, input=sql.encode(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                   check=True, timeout=20)
+
 directory = Path(directory)
 path = directory / (account + ".json")
 try:
@@ -66,6 +85,10 @@ if action == "reset":
 elif action in {"grant", "revoke"}:
     decisions[role] = action == "grant"
 if action != "show" and decisions != previous:
+    try:
+        record("started")
+    except (OSError, subprocess.SubprocessError):
+        raise SystemExit("E_ADMIN_HISTORY")
     with tempfile.NamedTemporaryFile(mode="w", dir=directory, delete=False) as staged:
         try:
             json.dump(decisions, staged)
@@ -80,6 +103,15 @@ if action != "show" and decisions != previous:
                 check=True,
             )
             os.replace(staged.name, path)
+            descriptor = os.open(directory, os.O_DIRECTORY)
+            try:
+                os.fsync(descriptor)
+            finally:
+                os.close(descriptor)
+            try:
+                record("ok")
+            except (OSError, subprocess.SubprocessError):
+                print("E_ADMIN_HISTORY_INCOMPLETE", file=sys.stderr)
         finally:
             Path(staged.name).unlink(missing_ok=True)
 print(json.dumps({"accountId": account, "overrides": decisions}, indent=2))

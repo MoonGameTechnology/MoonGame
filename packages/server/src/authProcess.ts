@@ -1,3 +1,4 @@
+import { assertAuthBoundaries } from './authBoundaries';
 import { CredentialStore } from './credentialStore';
 import { listenAuth } from './authTransport';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -50,11 +51,7 @@ export async function serveAuth(mount: (app: ReturnType<typeof Fastify>, users: 
   }
 
   if (vault) {
-    const probe = async () => {
-      const game = await pool.query("SELECT current_user='vd_identity' AND NOT has_table_privilege('matches','SELECT') AS ok");
-      const db = await vault.query("SELECT current_user='vd_credentials' AND has_table_privilege('credentials','SELECT') AS ok");
-      if (!game.rows[0]?.ok || !db.rows[0]?.ok) throw Error('E_AUTH_ROLE');
-    };
+    const probe = () => assertAuthBoundaries(pool, vault);
     await probe();
     const server = await listenAuth(dispatch, probe);
     process.once('SIGTERM', () => {
