@@ -79,7 +79,11 @@ describe('AvA battle end to end (CORP-4)', () => {
     wall += DAY; // the roster window closes
     expect(await ava.sweepRosters()).toEqual({ locked: 1, cancelled: 0 });
 
-    const load = createMatchLoader({ unversionedTestHost: true, stores, data, now });
+    const rewardSource = vi.fn(async (id: string) => (await stores.store.load(id))?.status);
+    const load = createMatchLoader({
+      unversionedTestHost: true, stores, data, now,
+      matchExtras: async (id) => ({ onEnd: () => { void rewardSource(id); } }),
+    });
     let live: LoadedMatch | null = null;
     const maps = structuredClone(avaMaps.retired);
     const arena = maps.find((map) => map.id === 'ava-2v2-1')!;
@@ -182,7 +186,11 @@ describe('AvA battle end to end (CORP-4)', () => {
 
     // The ended snapshot is the settlement outbox the host drains (`deliverAvaResults`):
     // corp A wins the matchup and its influence.
+    // A timeout can be observed before the last snapshot is written.
+    expect(rewardSource).not.toHaveBeenCalled();
     await live!.dispose();
+    expect(rewardSource).toHaveBeenCalledTimes(1);
+    await expect(rewardSource.mock.results[0]!.value).resolves.toBe('ended');
     const pending = await stores.sessionStore.pendingResults!();
     expect(pending).toEqual([{ matchId, matchupId: ch.id, winner: 'slot_a1' }]);
     for (const result of pending) await orch.onMatchEnded(result.matchId, result.winner);

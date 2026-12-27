@@ -64,7 +64,7 @@ Void Dominion (`@void/*`); основная игра называется Averio
 стенд ботов, приложения под своим UID), [права БД](security/zero-trust-rollout.md) (11 таблиц только для чтения и добавления),
 [transport-профиль](../deploy/transport/README.md) (HTTPS до приложения, PostgreSQL
 `verify-full`), [ресурсы](../deploy/resources/README.md) (лимиты, root guard диска),
-[аудит](../deploy/security/README.md), [RLS на 10 таблицах и локальная подпись истории](../deploy/guard/README.md), проверка [предметов](../deploy/guard/assets/README.md) и [валют и навыков](../deploy/guard/values/README.md) (отдельное включение),
+[аудит](../deploy/security/README.md), [RLS на 10 таблицах и локальная подпись истории](../deploy/guard/README.md), проверка [предметов](../deploy/guard/assets/README.md), [валют и навыков](../deploy/guard/values/README.md), [источников наград, прав, профиля и казны](../deploy/guard/origins/README.md) (отдельное включение),
 [пины образов](security/image-pinning.md); мониторинг читает отдельный
 `METRICS_READER_TOKEN` ([проверка границ](security/colluding-attackers-2026-10-25.md)).
 

@@ -172,3 +172,43 @@ BEGIN
  END IF;
 END
 $values$;
+
+-- On a restored database the private projections stay unavailable until
+-- the independent verifier publishes a fresh checkpoint for this history.
+DO $origins$
+DECLARE item record;
+BEGIN
+ IF to_regprocedure('public.vd_profile_value(text,text,jsonb)') IS NOT NULL THEN
+   ALTER FUNCTION public.vd_profile_value(text,text,jsonb) OWNER TO vd_schema;
+ END IF;
+ IF to_regclass('public.meta_economy_accounts') IS NOT NULL AND
+    to_regprocedure('public.vd_privileges_allowed(public.meta_economy_accounts)') IS NOT NULL THEN
+   ALTER FUNCTION public.vd_privileges_allowed(public.meta_economy_accounts) OWNER TO vd_schema;
+ END IF;
+ IF to_regnamespace('vd_origins') IS NOT NULL THEN
+   ALTER SCHEMA vd_origins OWNER TO vd_schema;
+   REVOKE ALL ON SCHEMA vd_origins FROM PUBLIC,vd_runtime;
+   FOR item IN SELECT relname,relkind FROM pg_catalog.pg_class WHERE relnamespace='vd_origins'::regnamespace
+     AND relkind IN ('r','v') LOOP
+     EXECUTE format('ALTER %s vd_origins.%I OWNER TO vd_schema',
+       CASE WHEN item.relkind='v' THEN 'VIEW' ELSE 'TABLE' END,item.relname);
+   END LOOP;
+   FOR item IN SELECT oid::regprocedure AS signature FROM pg_catalog.pg_proc
+     WHERE pronamespace='vd_origins'::regnamespace LOOP
+     EXECUTE format('ALTER FUNCTION %s OWNER TO vd_schema',item.signature);
+   END LOOP;
+   REVOKE ALL ON ALL TABLES IN SCHEMA vd_origins FROM PUBLIC,vd_runtime;
+   REVOKE ALL ON ALL FUNCTIONS IN SCHEMA vd_origins FROM PUBLIC,vd_runtime;
+   REVOKE ALL ON FUNCTION public.vd_profile_value(text,text,jsonb),
+     public.vd_privileges_allowed(public.meta_economy_accounts) FROM PUBLIC;
+   GRANT EXECUTE ON FUNCTION public.vd_profile_value(text,text,jsonb),
+     public.vd_privileges_allowed(public.meta_economy_accounts) TO vd_runtime;
+   GRANT USAGE ON SCHEMA vd_origins TO vd_attestor;
+   GRANT SELECT ON vd_origins.waiting TO vd_attestor;
+   UPDATE vd_origins.inventory SET available=vd_origins.stock(NULL),approved=NULL,pending=true;
+   UPDATE vd_origins.heads SET pending=true;
+   DELETE FROM vd_origins.corp_budget;
+   DELETE FROM vd_origins.profile_previous;
+ END IF;
+END
+$origins$;

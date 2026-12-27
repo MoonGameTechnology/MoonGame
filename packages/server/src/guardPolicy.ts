@@ -11,7 +11,9 @@ export async function assertGuardPolicy(pool: Pool) {
       to_regnamespace('vd_assets') IS NOT NULL AS assets,
       coalesce((to_jsonb(r)->>'assets_enabled')::boolean,false) AS enforced,
       to_regnamespace('vd_values') IS NOT NULL AS value_gate,
-      coalesce((to_jsonb(r)->>'values_enabled')::boolean,false) AS values_required
+      coalesce((to_jsonb(r)->>'values_enabled')::boolean,false) AS values_required,
+      to_regnamespace('vd_origins') IS NOT NULL AS origins,
+      coalesce((to_jsonb(r)->>'origins_enabled')::boolean,false) AS origins_required
     FROM public.vd_schema_revision r WHERE id=1`);
   if (!marker || marker.installed !== marker.required) throw Error('E_GUARD_STATE');
   if (marker.assets !== marker.enforced || (marker.assets && !marker.required))
@@ -49,6 +51,26 @@ export async function assertGuardPolicy(pool: Pool) {
              AND t.tgname IN ('value_account','value_wallet','value_ledger','value_publish','value_order','value_reserve'))
         AS ok`);
     if (!rows[0]?.ok) throw Error('E_VALUE_GATE');
+  }
+  if (marker.origins !== marker.origins_required || (marker.origins && !marker.value_gate))
+    throw Error('E_ORIGIN_GATE');
+  if (marker.origins) {
+    const { rows } = await pool.query(`
+      SELECT NOT has_schema_privilege('vd_origins','USAGE,CREATE') AND
+        (SELECT count(*)=2 AND bool_and(prosecdef AND proowner='vd_schema'::regrole
+           AND has_function_privilege(oid,'EXECUTE')) FROM pg_proc WHERE oid IN (
+             'public.vd_privileges_allowed(public.meta_economy_accounts)'::regprocedure,
+             'public.vd_profile_value(text,text,jsonb)'::regprocedure))
+        AND (SELECT count(*)=24 AND bool_and(t.tgenabled IN ('O','A')
+             AND p.prosecdef=(t.tgname<>'origin_reserved') AND p.proowner='vd_schema'::regrole)
+           FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid
+           WHERE p.pronamespace='vd_origins'::regnamespace
+             AND t.tgname IN ('origin_reserved','origin_provider','origin_registration','origin_xp',
+              'origin_progress','origin_career','origin_medal','origin_medal_rewards','origin_hull',
+              'corporation_balanced','origin_influence','origin_influence_log','origin_stake','origin_result',
+              'origin_corp_craft','origin_treasury','origin_corp_credit','origin_handoff','origin_reserve',
+              'origin_account','origin_publish','origin_match','origin_day','origin_bonus')) AS ok`);
+    if (!rows[0]?.ok) throw Error('E_ORIGIN_GATE');
   }
   if (!marker.required) return;
   const {

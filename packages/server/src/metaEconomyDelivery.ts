@@ -102,7 +102,7 @@ export interface MetaRewardDeliveryDeps {
   career?(snapshot: MatchSnapshot): Promise<void>;
   participation?: Participation;
   /** Season XP for one UTC day of the account's own orders (idempotent per account+day). */
-  activeDay?(accountId: string, day: number): Promise<{ ok: boolean; code?: string }>;
+  activeDay?(accountId: string, day: number, matchId: string): Promise<{ ok: boolean; code?: string }>;
   now?: () => number;
   onError(error: unknown): void;
 }
@@ -318,7 +318,7 @@ export function createMetaRewardDelivery(deps: MetaRewardDeliveryDeps): {
       for (const day of (utcDays ?? []).map(Number).filter(Number.isSafeInteger)) {
         const credited = JSON.stringify([accountId, day]);
         if (creditedDays.has(credited)) continue;
-        const result = await deps.activeDay(accountId, day);
+        const result = await deps.activeDay(accountId, day, snapshot.matchId);
         if (!result.ok) throw new Error(result.code ?? 'E_META_SETTLEMENT');
         if (creditedDays.size >= 100_000) creditedDays.clear();
         creditedDays.add(credited);

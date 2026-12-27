@@ -19,7 +19,10 @@ export class PostgresLeaderboard {
       login: string;
     }>(
       `SELECT x.*, u.login FROM
-        (SELECT account_id,xp,rank() OVER (ORDER BY xp DESC) AS place FROM commander_xp) x
+        (SELECT account_id,xp,rank() OVER (ORDER BY xp DESC) AS place FROM (
+          SELECT account_id,vd_profile_value('commander_xp',account_id,to_jsonb(xp))::bigint AS xp
+          FROM commander_xp
+        ) v WHERE xp IS NOT NULL) x
         JOIN users u ON u.id=x.account_id
         WHERE u.deletion_requested_at IS NULL AND strpos(lower(u.login),lower($1))>0
         ORDER BY (lower(u.login)=lower($1)) DESC, x.xp DESC,x.account_id LIMIT $2`,
@@ -66,7 +69,10 @@ export class PostgresLeaderboard {
        )
        INSERT INTO leaderboard_daily
        SELECT claim.day,'players',account_id,rank() OVER (ORDER BY xp DESC)
-       FROM commander_xp CROSS JOIN claim`,
+       FROM (
+         SELECT account_id,vd_profile_value('commander_xp',account_id,to_jsonb(xp))::bigint AS xp
+         FROM commander_xp
+       ) v CROSS JOIN claim WHERE xp IS NOT NULL`,
         [day],
       );
     if (!done.has('corps')) {
