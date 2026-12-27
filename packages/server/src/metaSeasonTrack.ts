@@ -5,6 +5,7 @@
  */
 import type { MetaEconomyAccount, MetaSeasonState, MetaSeasonView } from '@void/protocol';
 import type { MetaEconomyCatalog, MetaSeasonDefinition } from './metaEconomyCatalog';
+import { metaEconomyFingerprint } from './metaEconomyIdentity';
 import type { MetaEconomyTransaction } from './metaEconomyStore';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -93,6 +94,8 @@ export async function grantSeasonMedal(
   const pay = medals.grades[grade];
   account.sovereigns = safeAdd(account.sovereigns ?? 0, pay.sovereigns);
   if (pay.warrants > 0) await tx.creditWarrants(accountId, pay.warrants, 'medal_reward', counter, at);
+  const key = metaEconomyFingerprint([accountId, counter]);
+  await tx.saveReceipt('value:medal:' + key, key, { counter, ...pay });
   const look = `medal:${seasonId}:${grade}`;
   if (!account.cosmetics.includes(look)) account.cosmetics.push(look);
 }

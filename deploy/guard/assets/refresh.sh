@@ -7,7 +7,12 @@ pending=$(docker exec -i deploy-postgres-1 sh -ec '
 BEGIN READ ONLY;
 SET LOCAL ROLE vd_attestor;
 SET LOCAL statement_timeout='2s';
+SELECT to_regnamespace('vd_values') IS NOT NULL AS enabled \gset
+\if :enabled
+SELECT EXISTS (SELECT FROM vd_assets.pending) OR (SELECT waiting FROM vd_values.waiting);
+\else
 SELECT EXISTS (SELECT FROM vd_assets.pending);
+\endif
 COMMIT;
 SQL
 )

@@ -44,7 +44,7 @@ export interface MetaEconomyStore {
     accountIds: readonly string[],
     work: (tx: MetaEconomyTransaction) => Promise<T>,
   ): Promise<T>;
-  read(accountId: string): Promise<MetaEconomyAccount>;
+  read(accountId: string, purpose?: 'match'): Promise<MetaEconomyAccount>;
   receipt(key: string): Promise<MetaEconomyReceipt | null>;
   claimNonce(nonce: string, expiresAt: number): Promise<boolean>;
   recentPlayerMedals(limit: number, before?: number, corpId?: string | null): Promise<PlayerMedalNews[]>;
@@ -282,11 +282,15 @@ export class PostgresMetaEconomyStore implements MetaEconomyStore {
     return result.rowCount === 1;
   }
 
-  async read(accountId: string): Promise<MetaEconomyAccount> {
-    const result = await this.pool.query<{ state: MetaEconomyAccount }>(
-      'SELECT state FROM meta_economy_accounts WHERE account_id=$1',
+  async read(accountId: string, purpose?: 'match'): Promise<MetaEconomyAccount> {
+    const result = await this.pool.query<{ state: MetaEconomyAccount; approved?: boolean }>(
+      purpose === 'match'
+        ? 'SELECT state, vd_skills_allowed(a) AS approved FROM meta_economy_accounts a WHERE account_id=$1'
+        : 'SELECT state FROM meta_economy_accounts WHERE account_id=$1',
       [accountId],
     );
+    if (purpose === 'match' && result.rows[0] && result.rows[0].approved !== true)
+      throw Error('E_UNAVAILABLE');
     return result.rows[0]?.state ?? emptyMetaEconomyAccount();
   }
   async receipt(key: string): Promise<MetaEconomyReceipt | null> {

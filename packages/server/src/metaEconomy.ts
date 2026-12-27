@@ -894,9 +894,10 @@ export class MetaEconomy {
     at: number,
   ): Promise<void> {
     const sourceId = `season:${metaEconomyFingerprint([accountId, season.id, track, level])}`;
+    let collection: ReturnType<typeof grantCollectionReward> | undefined;
     if (track === 'free' && (level === 10 || level === 30)) {
       const pick = Number.parseInt(metaEconomyFingerprint([accountId, season.id, level]).slice(0, 8), 16) / 0x100000000;
-      const collection = grantCollectionReward(account, pick, 50);
+      collection = grantCollectionReward(account, pick, 50);
       deliverMail(account, { id: sourceId, source: 'season', at, claimedAt: at, sovereigns: 0, warrants: 0, collection });
     }
     if (reward.materials)
@@ -931,6 +932,8 @@ export class MetaEconomy {
     }
     if (reward.cosmetic && !account.cosmetics.includes(reward.cosmetic))
       account.cosmetics.push(reward.cosmetic);
+    if (collection || reward.warrants)
+      await tx.saveReceipt('value:' + sourceId, sourceId, { season: season.id, track, level, collection, warrants: reward.warrants });
     if (reward.warrants) await tx.creditWarrants(accountId, reward.warrants, 'season_reward', sourceId, at);
     if (reward.medal) await grantSeasonMedal(tx, accountId, account, this.deps.catalog.medals, season.id, reward.medal, at);
   }
@@ -1375,6 +1378,6 @@ export class MetaEconomy {
         reject('E_NOT_OWNER');
       if (product.premiumSeason) account.season[product.premiumSeason]!.premium = false;
     }
-    await tx.saveReceipt(revocationKey, metaEconomyFingerprint(original), receipt);
+    await tx.saveReceipt(revocationKey, metaEconomyFingerprint(original), { ...receipt, sovereigns });
   }
 }

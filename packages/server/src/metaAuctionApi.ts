@@ -9,7 +9,7 @@ import {
 
 /** Общие для маршрутов аукциона обёртки `registerMetaMarketApi`: бюджет, сессия, fail-secure. */
 export interface AuctionRouteKit {
-  guarded<T>(reply: FastifyReply, run: () => Promise<T>): Promise<T | { error: 'E_INTERNAL' }>;
+  guarded<T>(reply: FastifyReply, run: () => Promise<T>): Promise<T | { error: 'E_INTERNAL' | 'E_UNAVAILABLE' }>;
   writeGate(
     request: FastifyRequest,
     reply: FastifyReply,

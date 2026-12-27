@@ -1,6 +1,7 @@
 import { mergeHeroCopies } from '@void/protocol';
 import { heroCollection, heroEntry, saveHero, scientistCollection, scientistThresholds } from './commanderCollection';
 import { galacticHeroGrade, heroSkillLayout, isHeroCardId, validHeroPreset, type GameData } from '@void/shared-core';
+import { metaEconomyFingerprint } from './metaEconomyIdentity';
 import type { MetaEconomyStore } from './metaEconomyStore';
 import type { HeroPresetStore } from './profileStore';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -59,9 +60,15 @@ export function registerArsenalApi(app: FastifyInstance, deps: ArsenalApiDeps): 
           const account = tx.account(who.accountId);
           const next = mergeHeroCopies(heroEntry(account, id), req.body.from!, ceiling);
           if (!next) return null;
+          const key = metaEconomyFingerprint([who.accountId, id, req.body.from]);
+          await tx.saveReceipt('value:merge:' + key, key, { hero: id, from: req.body.from });
           saveHero(account, id, next);
           return heroCollection(account);
+        }).catch((error: unknown) => {
+          if (error instanceof Error && error.message === 'E_VALUE_UNVERIFIED') return undefined;
+          throw error;
         });
+        if (updated === undefined) return reply.code(503).send({ error: 'E_UNAVAILABLE' });
         return updated ?? reply.code(409).send({ error: 'E_HERO_STAR_UNAVAILABLE' });
       });
     }
@@ -76,7 +83,8 @@ export function registerArsenalApi(app: FastifyInstance, deps: ArsenalApiDeps): 
       const { basePool, innate } = heroSkillLayout(req.params.hero, presets.data);
       const cards = req.body.map((id, slot) => ({ id, slot })).filter(({ id }) => id && !basePool.includes(id));
       if (cards.length) {
-        const account = await economy?.read(who.accountId);
+        const account = await economy?.read(who.accountId, 'match').catch(() => undefined);
+        if (economy && !account) return reply.code(503).send({ error: 'E_UNAVAILABLE' });
         const stars = account ? heroEntry(account, req.params.hero).stars : 0;
         for (const { id, slot } of cards) {
           const rank = id === 'pursuit' ? account?.pursuitRank : isHeroCardId(id) ? account?.skillRanks?.[id] : undefined;
