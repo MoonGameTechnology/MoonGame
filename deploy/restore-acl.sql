@@ -3,6 +3,11 @@
 DO $restore_acl$
 DECLARE
   app_tables text[] := ARRAY['matches', 'match_chat', 'report_measures', 'ffa_rotation', 'seats', 'receipts', 'users', 'player_activity_channels', 'player_activity_days', 'player_activity_state','account_deletions','account_erasure_guard', 'corps', 'corp_members', 'corp_build_payments', 'corp_audit', 'corp_gateway_nonces', 'corp_ready', 'player_ready', 'ava_challenges', 'ava_roster', 'ava_results', 'ava_sessions', 'ava_result_delivery', 'ava_feed', 'announcements', 'medals', 'arsenal', 'corp_arsenal_rent', 'corp_return_audit', 'meta_wallets', 'meta_market_listings', 'meta_market_ledger', 'meta_economy_accounts', 'meta_economy_receipts', 'meta_material_listings', 'meta_market_receipts', 'meta_market_orders', 'meta_entitlement_nonces', 'drop_claims', 'drop_meta', 'commander_xp', 'leaderboard_daily', 'commander_credits', 'player_profiles', 'player_medal_news', 'profile_progress', 'profile_career', 'profile_career_credits', 'profile_credits', 'bot_roster_identities', 'bot_roster_matches', 'bot_roster_assignments', 'bot_roster_results', 'registration_rewards', 'push_subscriptions', 'android_push_subscriptions', 'friend_edges', 'friend_privacy', 'match_likes'];
+  append_only text[] := ARRAY[
+    'meta_market_ledger', 'meta_market_receipts', 'meta_economy_receipts',
+    'commander_credits', 'profile_credits', 'profile_career_credits',
+    'corp_audit', 'ava_results', 'bot_roster_results'
+  ];
   item record;
 BEGIN
   IF to_regclass('public.vd_schema_revision') IS NULL THEN RETURN; END IF;
@@ -22,7 +27,12 @@ BEGIN
       WHERE n.nspname='public' AND c.relkind IN ('r','p') AND c.relname=ANY(app_tables)
   LOOP
     EXECUTE format('ALTER TABLE public.%I OWNER TO vd_schema', item.relname);
-    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO vd_runtime', item.relname);
+    IF item.relname = ANY(append_only) THEN
+      EXECUTE format('REVOKE ALL ON public.%I FROM vd_runtime', item.relname);
+      EXECUTE format('GRANT SELECT, INSERT ON public.%I TO vd_runtime', item.relname);
+    ELSE
+      EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO vd_runtime', item.relname);
+    END IF;
   END LOOP;
   REVOKE ALL ON public.account_erasure_guard FROM vd_runtime;
   GRANT SELECT ON public.account_erasure_guard TO vd_runtime;
