@@ -9,6 +9,19 @@ function enemies(h: HandlerContext, a: BattleSide, b: BattleSide): boolean {
     (a.owner === null || b.owner === null || isHostile(h, a.owner, b.owner));
 }
 
+/** Peace can remove just one participant. Only enemies of the garrison
+ * contest a planet, even if two landing parties are still at war. */
+export function opponentsAfterPeace(h: HandlerContext, battle: Battle): BattleSide[] {
+  const { sides } = battle;
+  const garrison = battle.phase === 'ground' && sides.find(s => s.ref.kind === 'garrison');
+  if (garrison) {
+    const active = sides.filter(s => s === garrison || enemies(h, s, garrison));
+    return active.length > 1 && active.some(attacks) ? active : [];
+  }
+  const active = sides.filter(a => sides.some(b => enemies(h, a, b)));
+  return active.some(attacks) ? active : [];
+}
+
 /** Keep only active opponents on their original fire orders and clocks.
  * The caller releases everyone else and resumes any interrupted marches. */
 export function retainBattleAfterRetreat(
@@ -99,6 +112,18 @@ export function restoreBattleClocks(h: HandlerContext, previous: Battle): void {
         delete side.attackCount;
       }
     }
-    if (restored) scheduleTick(h, battle.id);
+    if (!restored) continue;
+    // The last attacker died. A fresh orbital link opens with its first
+    // fleet if all survivors were previously waiting for return fire.
+    if (battle.phase === 'orbital' && !battle.sides.some(attacks)) {
+      const opener = battle.sides.find(side => side.role === 'attacker');
+      if (opener) {
+        delete opener.stance;
+        opener.nextAttackAt = h.ctx.now;
+        opener.attackStartedAt = h.ctx.now;
+        opener.attackCount = 0;
+      }
+    }
+    scheduleTick(h, battle.id);
   }
 }

@@ -21,7 +21,11 @@ const data = parseGameData({
 const signals: GameModule = {
   id: 'test-signals', version: '1',
   setup(api) {
-    api.onAction('test.diplomacy', (_, h) => h.emit('diplomacy.changed', { a: 'a', b: 'c' }));
+    api.onAction('test.eliminate', (action, h) => {
+      delete h.state.fleets[action.playerId];
+      h.emit('player.eliminated', { playerId: action.playerId, reason: 'no-territory' });
+    });
+    api.onAction('test.diplomacy', (action, h) => h.emit('diplomacy.changed', action.payload));
     api.onAction('test.arrive', (_, h) => {
       h.emit('fleet.arrived', { fleetId: 'd', at: 'P' });
       h.emit('fleet.arrived', { fleetId: 'd', at: 'P' });
@@ -80,6 +84,105 @@ function survivor(state: GameState, owner: string): BattleSide | undefined {
 }
 
 describe('combat lifecycle preserves personal clocks', () => {
+  it('eliminating one duellist frees the survivor even after reloading the match', () => {
+    const s = world();
+    s.battles['battle:0']!.sides.pop();
+    delete s.fleets.c;
+    const result = kernel.applyAction(s, { id: 'out', type: 'test.eliminate', playerId: 'a',
+      issuedAt: 0, payload: {} }, ctx(0));
+    if (!result.ok) throw Error(result.code);
+    const after = advance(JSON.parse(JSON.stringify(result.state)), 2 * HOUR);
+    expect(after.state.battles).toEqual({});
+    expect(after.state.fleets.b!.battleId).toBeNull();
+    expect(after.events.some(e => e.type === 'combat.round')).toBe(false);
+  });
+
+  it('eliminating the earliest attacker keeps the next opponent’s deadline', () => {
+    const result = kernel.applyAction(world(), { id: 'out', type: 'test.eliminate', playerId: 'a',
+      issuedAt: 0, payload: {} }, ctx(0));
+    if (!result.ok) throw Error(result.code);
+    expect(result.state.battles['battle:0']!.nextRoundAt).toBe(1.5 * HOUR);
+    const next = advance(result.state, 1.5 * HOUR);
+    expect(next.events.filter(e => e.type === 'combat.round')).toHaveLength(1);
+    expect(next.state.fleets.b!.units[0]!.hp).toBe(988);
+  });
+
+  it('eliminating the only attacker releases the passive fleets without awarding a win', () => {
+    const s = world();
+    s.battles['battle:0']!.sides[2]!.stance = 'defense';
+    const result = kernel.applyAction(s, { id: 'out', type: 'test.eliminate', playerId: 'a',
+      issuedAt: 0, payload: {} }, ctx(0));
+    if (!result.ok) throw Error(result.code);
+    expect(result.state.battles).toEqual({});
+    for (const id of ['b', 'c']) expect(result.state.fleets[id]!.battleId).toBeNull();
+    expect(result.events.find(e => e.type === 'battle.resolved')?.payload)
+      .toMatchObject({ end: 'ceasefire', winners: [], losers: [] });
+  });
+
+  it.each(['orbit', 'road'])('two surviving enemy defenders get a working next engagement on the %s', where => {
+    const s = world();
+    s.fleets.a!.units[0]!.hp = 1;
+    const sides = s.battles['battle:0']!.sides;
+    for (const side of sides.slice(1)) {
+      side.stance = 'defense';
+      delete side.nextAttackAt;
+      delete side.attackStartedAt;
+    }
+    if (where === 'road') for (const fleet of Object.values(s.fleets)) {
+      fleet.location = null;
+      fleet.edge = { from: 'P', to: 'Q', t: .5 };
+    }
+    const after = advance(s, HOUR);
+    expect(after.state.fleets.a).toBeUndefined();
+    const fight = Object.values(after.state.battles)[0]!;
+    expect(fight.sides.filter(attacks).map(x => x.owner)).toEqual(['b']);
+    expect(fight.nextRoundAt).toBe(2 * HOUR);
+    const next = advance(after.state, 2 * HOUR);
+    expect(next.events.filter(e => e.type === 'combat.round')).toHaveLength(1);
+    const forecast = previewSides(sides.map(side => ({
+      units: s.fleets[side.owner!]!.units, owner: side.owner, role: side.role,
+      key: side.owner!, nextAttackAt: side.nextAttackAt, attackOrdered: attacks(side),
+    })), data);
+    const final = advance(s, 242 * HOUR).state;
+    for (const [i, id] of ['a', 'b', 'c'].entries()) {
+      expect(forecast.sides[i]!.survivors.map(stack => stack.hp))
+        .toEqual((final.fleets[id]?.units ?? []).map(stack => stack.hp));
+    }
+  });
+
+  it.each(['diplomacy', 'tick'])('a landing that made peace cannot claim its ally’s conquest (%s)', via => {
+    const s = world(true);
+    s.planets.P!.garrison[0]!.hp = 1;
+    setStance(s, 'a', 'b', 'peace');
+    const start = via === 'tick' ? { ok: true as const, state: s }
+      : kernel.applyAction(s, { id: 'peace', type: 'test.diplomacy', playerId: 'a',
+        issuedAt: 0, payload: { a: 'a', b: 'b' } }, ctx(0));
+    if (!start.ok) throw Error(start.code);
+    if (via === 'diplomacy') expect(survivor(start.state, 'a')).toBeUndefined();
+    const result = advance(start.state, 1.5 * HOUR);
+    expect(result.state.planets.P!.owner).toBe('c');
+    expect(result.events.find(e => e.type === 'battle.resolved')?.payload)
+      .toMatchObject({ winners: ['c'], losers: ['b'] });
+  });
+
+  it('a third-party war does not keep a peaceful landing in the siege or its forecast', () => {
+    const s = world(true);
+    setStance(s, 'a', 'b', 'peace');
+    setStance(s, 'a', 'c', 'war');
+    const p = s.planets.P!;
+    p.beachheads![1]!.units[0]!.hp = 1;
+    const forecast = previewSides(s.battles['battle:0']!.sides.map(side => ({
+      units: side.owner === 'b' ? p.garrison : p.beachheads!.find(x => x.owner === side.owner)!.units,
+      owner: side.owner, role: side.role, holds: side.owner === 'b', nextAttackAt: side.nextAttackAt,
+    })), data, (a, b) => !!a && !!b && getStance(s, a, b) === 'war');
+    // The garrison outlasts this single weakened assailant.
+    const after = advance(s, 242 * HOUR).state;
+    expect(after.planets.P!.owner).toBe('b');
+    expect(after.planets.P!.beachheads).toEqual([p.beachheads![0]]);
+    expect(forecast.sides[0]!.survivors).toEqual(p.beachheads![0]!.units);
+    expect(forecast.sides[1]!.survivors[0]?.hp).toBe(after.planets.P!.garrison[0]!.hp);
+  });
+
   it('a fleet whose only enemy retreated is released, while the other duel keeps its clocks', () => {
     const s = world();
     s.fleets.d = { ...s.fleets.a!, id: 'd', owner: 'd' };
@@ -311,14 +414,17 @@ describe('combat lifecycle preserves personal clocks', () => {
     setStance(state, 'a', 'c', 'peace');
     setStance(state, 'b', 'c', 'war');
     const changed = kernel.applyAction(state, { id: 'peace', type: 'test.diplomacy', playerId: 'a',
-      issuedAt: 0, payload: {} }, ctx(0));
+      issuedAt: 0, payload: { a: 'a', b: 'c' } }, ctx(0));
     if (!changed.ok) throw Error(changed.code);
     expect(Object.keys(changed.state.battles)).toHaveLength(1);
-    const forecast = previewSides(changed.state.battles['battle:0']!.sides.map(side => ({
+    const forecast = previewSides(state.battles['battle:0']!.sides.map(side => ({
       units: changed.state.fleets[side.owner!]!.units, owner: side.owner, role: side.role,
       key: side.owner!, nextAttackAt: side.nextAttackAt,
     })), data, (a, b) => a !== b && a != null && b != null && getStance(changed.state, a, b) === 'war');
     const result = advance(changed.state, 2 * HOUR);
+    expect(changed.state.fleets.a!.battleId).toBeNull();
+    expect(changed.state.battles['battle:0']!.nextRoundAt).toBe(1.5 * HOUR);
+    expect(result.events.filter(e => e.type === 'combat.round')).toHaveLength(1);
     expect(result.state.fleets.b).toBeUndefined();
     for (const [i, owner] of ['a', 'b', 'c'].entries()) {
       expect(forecast.sides[i]!.survivors.map(({ unit, count, hp }) => ({ unit, count, hp })))
@@ -363,7 +469,7 @@ describe('combat lifecycle preserves personal clocks', () => {
     state.battles['battle:0']!.sides[1]!.owner = null;
     const result = source === 'tick' ? advance(state, HOUR)
       : kernel.applyAction(state, { id: 'peace', type: 'test.diplomacy', playerId: 'a',
-        issuedAt: 0, payload: {} }, ctx(0));
+        issuedAt: 0, payload: { a: 'a', b: 'c' } }, ctx(0));
     if (!result.ok) throw Error(result.code);
     expect(result.events.some(e => e.type === 'battle.resolved')).toBe(false);
     expect(Object.keys(result.state.battles)).toHaveLength(1);
