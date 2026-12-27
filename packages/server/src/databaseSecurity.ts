@@ -61,6 +61,13 @@ export const APP_TABLES = [
   'friend_privacy',
   'match_likes',
 ] as const;
+// The game appends history. Only offline maintenance (including erasure) may
+// change existing rows. Match receipts have a separate, live retention policy.
+export const APPEND_ONLY_TABLES: readonly (typeof APP_TABLES)[number][] = [
+  'meta_market_ledger', 'meta_market_receipts', 'meta_economy_receipts',
+  'commander_credits', 'profile_credits', 'profile_career_credits',
+  'corp_audit', 'ava_results', 'bot_roster_results',
+];
 const OWNER = 'vd_schema';
 const DML = 'vd_runtime';
 
@@ -149,7 +156,20 @@ export async function prepareRuntimeDatabase(pool: Pool, env: NodeJS.ProcessEnv)
         'SELECT fingerprint FROM public.vd_schema_revision WHERE id=1',
       );
       if (revision[0]?.fingerprint !== schemaFingerprint()) throw new Error('E_DB_SCHEMA_REVISION');
+      // A column grant can exist without a table grant. Check effective access,
+      // including grants inherited from roles, PUBLIC or the login itself.
+      const { rows: history } = await pool.query<{ ok: boolean }>(
+        `SELECT bool_and(
+           has_table_privilege(current_user, rel, 'SELECT')
+           AND has_table_privilege(current_user, rel, 'INSERT')
+           AND NOT has_table_privilege(current_user, rel, 'DELETE,TRUNCATE,TRIGGER')
+           AND NOT has_any_column_privilege(current_user, rel, 'UPDATE,REFERENCES')
+         ) AS ok FROM unnest($1::text[]) AS history(rel)`,
+        [APPEND_ONLY_TABLES.map((table) => `public.${table}`)],
+      );
+      if (!history[0]?.ok) throw new Error('E_DB_RUNTIME_ROLE');
       for (const table of APP_TABLES) {
+        if (APPEND_ONLY_TABLES.includes(table)) continue;
         const restricted = isolated && (table === 'users' || table === 'account_deletions');
         const maintenance = restricted || table === 'account_erasure_guard' || table === 'account_deletions';
         const required =
@@ -219,6 +239,12 @@ async function recordSchema(client: PoolClient): Promise<void> {
 
 async function grantData(client: PoolClient): Promise<void> {
   for (const table of APP_TABLES) {
+    if (APPEND_ONLY_TABLES.includes(table)) {
+      // Upgrades must also remove the grants of the previous image.
+      await executeDdl(client, 'REVOKE ALL ON public.%I FROM %I', [table, DML]);
+      await executeDdl(client, 'GRANT SELECT, INSERT ON public.%I TO %I', [table, DML]);
+      continue;
+    }
     await executeDdl(client, 'GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO %I', [
       table,
       DML,

@@ -61,7 +61,7 @@ Void Dominion (`@void/*`); основная игра называется Averio
 Правка только `main.ts` игроков не меняет.
 
 **Эксплуатация** — ранбуки: [развёртывание](../deploy/README.md) (автодеплой раз в 5 минут,
-стенд ботов, root-юниты управляют Docker, приложения — под своим UID),
+стенд ботов, приложения под своим UID), [права БД](security/zero-trust-rollout.md) (в девяти таблицах игра только читает и добавляет записи),
 [transport-профиль](../deploy/transport/README.md) (HTTPS до приложения, PostgreSQL
 `verify-full`), [ресурсы](../deploy/resources/README.md) (лимиты, root guard диска),
 [аудит безопасности](../deploy/security/README.md) (локальный, без защиты от захвата VPS),

@@ -10,12 +10,14 @@ import { createInitialState } from '@void/shared-core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   APP_TABLES,
+  APPEND_ONLY_TABLES,
   migrateDatabase,
   prepareRuntimeDatabase,
   provisionDatabase,
   retireDatabaseLogin,
 } from './databaseSecurity';
 import { migrate, PostgresUserStore, PostgresMatchStore, PostgresAccountStore } from './store/postgres';
+import { PostgresMetaEconomyStore } from './metaEconomyStore';
 import { PostgresBotRosterStore, SYSTEM_BOT_ROSTER } from './botRoster';
 
 it('requires an explicit DML grant decision when a migration introduces a table', () => {
@@ -28,6 +30,8 @@ it('restore ACL allowlist tracks the application tables', () => {
   const sql = readFileSync('deploy/restore-acl.sql', 'utf8');
   const list = sql.match(/app_tables text\[\] := ARRAY\[([^\]]+)\]/)![1]!;
   expect([...list.matchAll(/'([^']+)'/g)].map((m) => m[1]).sort()).toEqual([...APP_TABLES].sort());
+  const history = sql.match(/append_only text\[\] := ARRAY\[([^\]]+)\]/)![1]!;
+  expect([...history.matchAll(/'([^']+)'/g)].map((m) => m[1]).sort()).toEqual([...APPEND_ONLY_TABLES].sort());
 });
 
 it('rejects injectable role names and non-hex credentials before connecting', async () => {
@@ -132,6 +136,53 @@ describe.skipIf(!base)('least privilege and expand/contract rotation on real Pos
     await root.end();
   });
 
+  it('can post a reward once but cannot rewrite its receipt or ledger', async () => {
+    const runtime = connect(app, pass);
+    const economy = new PostgresMetaEconomyStore(runtime);
+    const post = () => economy.transaction(['fixture'], async (tx) => {
+      if (await tx.receipt('reward-1')) return;
+      const balance = await tx.creditWarrants('fixture', 5, 'reward', 'source', 1);
+      await tx.saveReceipt('reward-1', 'fingerprint', { balance });
+    });
+    await post();
+    await post();
+    await expect(runtime.query('UPDATE meta_market_ledger SET delta=0')).rejects.toMatchObject({ code: '42501' });
+    await expect(runtime.query('DELETE FROM meta_economy_receipts')).rejects.toMatchObject({ code: '42501' });
+    expect((await runtime.query('SELECT delta FROM meta_market_ledger')).rows).toEqual([{ delta: '5' }]);
+    expect(await economy.receipt('reward-1')).toEqual({ fingerprint: 'fingerprint', response: { balance: 5 } });
+  });
+
+  it('contracts old history grants, catches column grants and keeps offline maintenance available', async () => {
+    const env = { DB_AUTO_MIGRATE: '0', DB_REQUIRE_LEAST_PRIVILEGE: '1' };
+    const migration = connect(migrator, migrationPass);
+    const refuseBoot = async () => {
+      const probe = new Pool({ connectionString: url(app, pass) });
+      try {
+        await expect(prepareRuntimeDatabase(probe, env)).rejects.toThrow('E_DB_BOOT');
+      } finally {
+        if (!probe.ended) await probe.end();
+      }
+    };
+    // Previous releases granted broad DML to the group. Reconcile existing
+    // grants as well as clean installs, including a login with a live pool.
+    const runtime = connect(app, pass);
+    await runtime.query('SELECT 1');
+    await migration.query('GRANT UPDATE, DELETE ON corp_audit TO vd_runtime');
+    await refuseBoot();
+    await migrateDatabase(migration);
+    await prepareRuntimeDatabase(runtime, env);
+    await runtime.query("INSERT INTO corp_audit(corp_id,at,actor,action) VALUES('fixture',1,'member','join')");
+    await expect(runtime.query('DELETE FROM corp_audit')).rejects.toMatchObject({ code: '42501' });
+    expect((await migration.query("UPDATE corp_audit SET actor='erased' WHERE actor='member'")).rowCount).toBe(1);
+    try {
+      await admin.query(`GRANT UPDATE(delta) ON meta_market_ledger TO "${app}"`);
+      await refuseBoot();
+    } finally {
+      await admin.query(`REVOKE UPDATE(delta) ON meta_market_ledger FROM "${app}"`);
+    }
+    await prepareRuntimeDatabase(runtime, env);
+  });
+
   it('migrates bot handles at startup with runtime DML while keeping the deletion ledger protected', async () => {
     const runtime = connect(app, pass);
     await prepareRuntimeDatabase(runtime, { DB_AUTO_MIGRATE: '0', DB_REQUIRE_LEAST_PRIVILEGE: '1' });
@@ -178,6 +229,9 @@ describe.skipIf(!base)('least privilege and expand/contract rotation on real Pos
       await admin.query('UPDATE account_erasure_guard SET required=false WHERE id=1');
       const runtime = connect(app, pass);
       await prepareRuntimeDatabase(runtime, { DB_AUTO_MIGRATE: '0', DB_REQUIRE_LEAST_PRIVILEGE: '1' });
+      await expect(runtime.query('UPDATE meta_market_receipts SET result=NULL')).rejects.toMatchObject({ code: '42501' });
+      await expect(runtime.query('DELETE FROM profile_credits')).rejects.toMatchObject({ code: '42501' });
+      await runtime.query("INSERT INTO profile_credits(match_id,account_id) VALUES('fixture','member') ON CONFLICT DO NOTHING");
       expect(await new PostgresUserStore(runtime).findUser('existing')).toMatchObject({ passHash: 'hash' });
       await expect(runtime.query('UPDATE account_erasure_guard SET required=false')).rejects.toMatchObject({ code: '42501' });
       await expect(runtime.query('DELETE FROM account_deletions')).rejects.toMatchObject({ code: '42501' });
