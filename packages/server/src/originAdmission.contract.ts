@@ -1,4 +1,4 @@
-import { eraseAccountDatabase } from './accountErasure';
+import { eraseAccountDatabase, requireOfflineDatabase } from './accountErasure';
 import { PostgresMetaMarket } from './metaMarket';
 import { MatchSovereignLedger } from './matchSovereigns';
 import { execFileSync } from 'node:child_process';
@@ -9,7 +9,7 @@ import { testProfile } from './originProfile.contract';
 import { seedCorporations, testCorporations } from './originCorporations.contract';
 import type { Pool } from 'pg';
 import { readFileSync } from 'node:fs';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import { prepareRuntimeDatabase } from './databaseSecurity';
 import { hashEntitlementCommand } from './commerceTransport';
 import { MetaEconomy } from './metaEconomy';
@@ -246,6 +246,14 @@ export async function testOrigins(
   // several lots in one transaction and no fresh signature after a restore.
   expect(pools[0]).toBe(admin);
   await Promise.all(pools.splice(1).map((pool) => pool.end()));
+  // Closing a pool can finish before PostgreSQL retires its last backend.
+  // Wait for the worker's actual precondition without retrying any mutation.
+  const maintenance = await admin.connect();
+  try {
+    await vi.waitFor(() => requireOfflineDatabase(maintenance), { timeout: 5000 });
+  } finally {
+    maintenance.release();
+  }
   await admin.query('DELETE FROM vd_assets.checkpoint');
   const subject = {
     accountId: departing,
