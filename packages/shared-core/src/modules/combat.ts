@@ -546,19 +546,22 @@ function landAssault(h: HandlerContext, fleet: Fleet): void {
   const own = (planet.beachheads ?? []).find((b) => b.owner === fleet.owner);
   if (own) own.units.push(...troops);
   if (!defended && !fighting) {
-    // Уцелевшие на своём плацдарме после перемирия тоже остаются в новом гарнизоне.
-    capturePlanetByBeachhead(h, planet, own ?? { owner: fleet.owner, units: troops }, planet.owner);
-    // Чужие берега, оставшиеся на этой земле без боя (перемирие, ничья), решаются так же,
-    // как после захвата в бою: враг нового хозяина продолжает штурм, остальные уходят.
-    for (const next of settleBeachheads(h, planet, fleet.owner)) {
-      h.emit('beachhead.landed', { planetId: planet.id, owner: next });
-    }
+    occupyUndefended(h, planet, own ?? { owner: fleet.owner, units: troops });
   } else {
     if (!own) (planet.beachheads ??= []).push({ owner: fleet.owner, units: troops });
     h.emit('beachhead.landed', { planetId: planet.id, owner: fleet.owner });
   }
   // Флот без кораблей держался только десантом в трюме; десант сошёл — флота больше нет.
   removeIfWiped(h, fleet.id);
+}
+
+/** После перемирия на пустой планете могут оставаться десанты. За сам захват
+ * стаж не начисляется. Бой продолжают только враги нового владельца. */
+function occupyUndefended(h: HandlerContext, planet: Planet, force: { owner: string; units: UnitStack[] }): void {
+  capturePlanetByBeachhead(h, planet, force, planet.owner);
+  for (const owner of settleBeachheads(h, planet, force.owner)) {
+    h.emit('beachhead.landed', { planetId: planet.id, owner });
+  }
 }
 
 /**
@@ -845,27 +848,24 @@ function finishBattle(h: HandlerContext, battle: Battle, end: BattleEnd = 'decid
   if (battle.phase === 'ground' && battle.sides.some((x) => x.ref.kind === 'beachhead')) {
     const planet = h.state.planets[battle.location];
     if (planet) {
-      // МИР ПОЛУЧАЕТ ВЛАДЕЛЕЦ САМОГО РАННЕГО ВЫЖИВШЕГО ПЛАЦДАРМА (MSB-4, решение
-      // владельца §0.0 №4 «тому, кто начал штурм»). Порядок списка — порядок высадки,
-      // поэтому «первый» читается прямо из состояния, без счёта вклада и без новых
-      // полей. «ВЫЖИВШЕГО» — это край, которого вопрос не покрывал и который назван
-      // допущением в §0.0 №4: если первый берег выбит, а мир дожал второй, отдавать
-      // мир мёртвому значило бы отдать его тому, кого на земле уже нет.
+      // MSB-4. Приоритет задаёт порядок вступления в текущий штурм. Старый плацдарм
+      // переживает перемирие, но вернувшийся в бой десант заново встаёт в очередь.
       const alive = (planet.beachheads ?? []).filter((b) => b.units.some((st) => st.count > 0));
-      // «Плацдарм» — ЭТОГО боя. На земле могут стоять берега, оставшиеся без боя после
-      // перемирия или ничьей: они в этом бою не дрались, поэтому мир не получают и штурм не
-      // продолжают — хотя и не стираются (замечание Codex на #1409: прежде мир уходил
-      // первому берегу списка, даже простоявшему весь бой в стороне).
-      const fought = alive.filter((b) =>
-        battle.sides.some((x) => x.ref.kind === 'beachhead' && x.ref.owner === b.owner),
-      );
-      const idle = alive.filter((b) => !fought.includes(b));
+      const byOwner = new Map(alive.map(b => [b.owner, b]));
+      const fought: typeof alive = [];
+      for (const { ref } of battle.sides) {
+        if (ref.kind !== 'beachhead') continue;
+        const force = byOwner.get(ref.owner);
+        if (force) fought.push(force);
+        byOwner.delete(ref.owner);
+      }
+      const idle = [...byOwner.values()];
       if (!stalemate && !dAlive && fought[0] && planet.owner === defender.owner) {
         const first = fought[0];
         capturePlanetByBeachhead(h, planet, first, defender.owner);
         // Остальные выжившие берега не стираются (замечание Codex на #1392): враг нового
         // хозяина продолжает штурм, остальные уходят на борт или остаются у союзника.
-        planet.beachheads = alive.filter((b) => b !== first);
+        planet.beachheads = [...fought.slice(1), ...idle];
         resumeAssaultFor = settleBeachheads(h, planet, first.owner);
       } else if (!dAlive || fought.length === 0) {
         // Берега этого боя выбиты — их поля после боя не остаётся. Иначе на карте завелись
@@ -1080,7 +1080,7 @@ export const combatModule: GameModule = {
   // (резолюция владельца 2026-11-18, `util/battleLine.ts`).
   // 4.3.0: линия флотов вместо линии кораблей — N снова по кораблям флота, а сверх пяти
   // флотов державы каждый бьёт на 5/M (резолюция владельца 2026-11-19, MSB-13).
-  version: '4.6.4',
+  version: '4.6.5',
   setup(api) {
     // Заряд флота разряжается, как только перед ним появился враг: бой начался или флот в
     // него вступил. Раньше первого залпа — это хвост прошлого выстрела, а не новый.
@@ -1326,13 +1326,10 @@ export const combatModule: GameModule = {
       const planet = h.state.planets[planetId];
       if (!planet || typeof owner !== 'string') return;
       const force = (planet.beachheads ?? []).find((b) => b.owner === owner);
-      if (!force) return;
+      if (!force?.units.some(s => s.count > 0) || !isCapturable(h.ctx.data, planet)) return;
+      if (planet.owner !== null && !isHostile(h, owner, planet.owner)) return;
       const ref: CombatantRef = { kind: 'beachhead', planetId, owner };
-      // MSB-4: один наземный бой на гарнизон — ПО-ПРЕЖНЕМУ один (две ссылки на один
-      // гарнизон дали бы двойной ответный огонь и два захвата подряд). Но второй десант
-      // теперь не отбивается, а ВСТУПАЕТ в этот бой своей стороной — решение владельца
-      // §0.0 №3 «свой плацдарм у каждого». Роль та же, что у всех вступающих (MSB-3):
-      // атакующий.
+      // MSB-4: один бой на гарнизон. Следующий десант вступает в него своей стороной.
       for (const id of Object.keys(h.state.battles).sort()) {
         const b = h.state.battles[id];
         if (!b || b.phase !== 'ground' || b.location !== planetId) continue;
@@ -1343,6 +1340,7 @@ export const combatModule: GameModule = {
         }
         return;
       }
+      if (!planet.garrison.some(s => s.count > 0)) return occupyUndefended(h, planet, force);
       startBattle(h, {
         id: `battle:${h.state.battleSeq++}`,
         location: planetId,

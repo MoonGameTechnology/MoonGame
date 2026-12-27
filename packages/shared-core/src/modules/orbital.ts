@@ -448,8 +448,21 @@ export const orbitalModule: GameModule = {
   //        залп на конце отрезка ложится на `time.stopped`, когда ремонт и щиты всех модулей
   //        за отрезок уже начислены. Залпы и ремонт идут вперемешку при любой нарезке.
   // 1.11.1: stop invalid orders and their clocks as soon as the target becomes friendly.
-  version: '1.11.1',
+  // 1.11.2: dropping the last capable hull immediately disarms the fleet.
+  version: '1.11.2',
   setup(api) {
+    // Another action (e.g. a merge) can arrive before time advances again.
+    // Scouts left behind must never transfer the old firing deadline to it.
+    api.on('fleet.split', (event, h) => {
+      const { from } = event.payload as { from: string };
+      const fleet = h.state.fleets[from];
+      if (fleet) cancelInvalidBombard(h, fleet);
+    });
+    api.on('unit.died', (event, h) => {
+      const { fleetId } = event.payload as { fleetId?: string };
+      const fleet = fleetId && h.state.fleets[fleetId];
+      if (fleet) cancelInvalidBombard(h, fleet);
+    });
     api.on('planet.captured', (event, h) => {
       const { planetId } = event.payload as { planetId?: string };
       for (const f of peekValues(h.state.fleets)) {

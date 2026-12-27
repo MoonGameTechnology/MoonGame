@@ -2,7 +2,10 @@ import { describe, it, expect } from 'vitest';
 import {
   createKernel,
   createInitialState,
+  combatModule,
+  diplomacyModule,
   movementModule,
+  orbitalModule,
 } from '../../packages/shared-core/src/index';
 import type {
   Action,
@@ -16,6 +19,7 @@ import type {
 import {
   standingOrdersModule,
   serverChainActions,
+  moveFleet,
   orderChain,
   chainStamp,
   validateChainSteps,
@@ -32,7 +36,9 @@ import {
 // next step; the integration test runs a real march through movementModule.
 
 const kernel = createKernel([standingOrdersModule]);
-const kernelI = createKernel([standingOrdersModule, movementModule]);
+const kernelI = createKernel([
+  standingOrdersModule, movementModule, combatModule, orbitalModule, diplomacyModule,
+]);
 const ctx = (now = 0): Context => ({ now, data });
 
 type ChState = GameState & {
@@ -340,6 +346,67 @@ describe('CC-1 integration: the iron-order scenario over real movement', () => {
     }
     return s;
   }
+
+  function planAssault(beforeLanding: ChainStep[] = []) {
+    const s = stateWith([fleet('F', { orbit: 'near', landing: [{ unit: 'militia', count: 2 }] })]);
+    s.planets.A!.owner = 'red';
+    s.planets.B!.owner = 'red';
+    s.diplomacy = { 'green|red': 'war', 'blue|green': 'peace' };
+    const plan = orderChain('green', 'F', [
+      { kind: 'move', to: 'B' },
+      ...beforeLanding,
+      { kind: 'assault' },
+      { kind: 'move', to: 'A' },
+    ]);
+    return ok(kernelI.applyAction(s, plan, ctx()));
+  }
+
+  it('skips a blocked assault without landing on the hostile departure world', () => {
+    const planned = planAssault();
+    const planets = { ...planned.planets, B: { ...planned.planets.B!, owner: 'blue' } };
+    const s = { ...planned, planets };
+    const march = driveTick(s, 0);
+    expect(march.fleets.F?.location).toBe('A');
+    expect(march.fleets.F?.movement).toBeNull();
+    const skipped = driveTick(march, 0);
+    expect(skipped.fleets.F?.assaultLanding).toBeUndefined();
+    expect(chainOf(skipped, 'F')?.steps).toEqual([{ kind: 'move', to: 'A' }]);
+  });
+
+  it('keeps the original assault target after a diversion and a timed wait', () => {
+    const march = driveTick(planAssault([{ kind: 'wait', hours: 1 }]), 0);
+    const halfway = Math.floor(march.fleets.F!.movement!.arrivesAt / 2);
+    const enRoute = ok(kernelI.advanceTo(march, ctx(halfway)));
+    const diverted = ok(kernelI.applyAction(enRoute, moveFleet('green', 'F', 'A'), ctx(halfway)));
+    const now = diverted.fleets.F!.movement!.arrivesAt;
+    const arrived = ok(kernelI.advanceTo(diverted, ctx(now)));
+    expect(arrived.fleets.F?.location).toBe('A');
+    const waiting = driveTick(arrived, now);
+    const due = ok(kernelI.advanceTo(waiting, ctx(now + HOUR)));
+    const ready = driveTick(due, due.time);
+    expect(serverChainActions(ready, ready.time)[0]).toMatchObject({
+      actions: [],
+      patch: { steps: [{ kind: 'move', to: 'A' }] },
+    });
+  });
+
+  it('respects peace concluded after arriving but before the queued landing', () => {
+    const march = driveTick(planAssault(), 0);
+    const now = march.fleets.F!.movement!.arrivesAt;
+    const arrived = ok(kernelI.advanceTo(march, ctx(now)));
+    const peaceful = driveTick({ ...arrived, diplomacy: { 'green|red': 'peace' } }, now);
+    expect(peaceful.fleets.F?.assaultLanding).toBeUndefined();
+    expect(chainOf(peaceful, 'F')?.steps).toEqual([{ kind: 'move', to: 'A' }]);
+  });
+
+  it('lands at the designated world and waits for troops to disembark before returning', () => {
+    const march = driveTick(planAssault(), 0);
+    const now = march.fleets.F!.movement!.arrivesAt;
+    const arrived = ok(kernelI.advanceTo(march, ctx(now)));
+    const landed = driveTick(arrived, now);
+    expect(landed.fleets.F?.assaultLanding?.planetId).toBe('B');
+    expect(serverChainActions(landed, now)).toEqual([]);
+  });
 
   it('wait 2h → march to B → march home: the whole plan runs without a live player', () => {
     let s = stateWith([fleet('F')]);

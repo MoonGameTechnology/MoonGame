@@ -12,7 +12,6 @@ import type { GameData } from '../../data/schemas';
 import type { HandlerContext } from '../../kernel/module';
 import { type HookedDamage, isHostile } from '../../util/combat';
 import { crossesClosedSky, type ClosedSky } from '../../state/closedSky';
-import { MS_PER_HOUR } from '../../util/time';
 import {
   aircraftLoadingCarrier,
   airframeDurability,
@@ -28,7 +27,7 @@ import { captureCasualtyCost } from '../../util/casualtyCost';
 import { distance } from '../../state/route';
 import { fleetAirReturnFire } from '../../util/pointDefense';
 import { fleetPositionAt } from '../../state/fleetPosition';
-import { timeScaleOf } from '../../action/types';
+import { hoursToMs } from '../../action/types';
 
 /** A direct shuttle strike draws only the target's short-range gun response.
  * The zonal battery has already had its independent opportunity to fire. */
@@ -217,7 +216,7 @@ export function flightOf(h: HandlerContext, payload: unknown): ShuttleStrike | n
 
 /** Один игровой час в миллисекундах мира — с учётом ускорения времени матча. */
 export function hourMs(h: HandlerContext): number {
-  return MS_PER_HOUR * timeScaleOf(h.ctx);
+  return hoursToMs(h.ctx, 1);
 }
 
 /** Срок заправки машин `units`, севших или отработавших прямо сейчас: `{ readyAt }` для

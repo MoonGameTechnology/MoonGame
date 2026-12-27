@@ -152,6 +152,12 @@ export function serverChainActions(
         patch: { steps: rest },
       });
     } else if (head.kind === 'assault') {
+      // A refused move or diversion must not turn a queued landing into an
+      // attack on whichever world happens to be under the fleet.
+      if (chain.assaultAt !== undefined && f.location !== chain.assaultAt) {
+        out.push({ fleetId: fid, owner: f.owner, actions: [], patch: { steps: rest } });
+        continue;
+      }
       out.push({
         fleetId: fid,
         owner: f.owner,

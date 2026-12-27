@@ -382,7 +382,7 @@ export function registerBaseUpkeep(api: ModuleSetupApi): void {
    *  захватчику (резолюция владельца 2026-09-08). Сразу, не дожидаясь тика: между
    *  захватом и следующим `time.advanced` ангар иначе числился бы за новым хозяином. */
   api.on('planet.captured', (event, h: HandlerContext) => {
-    const { planetId } = event.payload as { planetId?: string };
+    const { planetId, from } = event.payload as { planetId?: string; from?: string | null };
     if (typeof planetId !== 'string') return;
     const planet = h.state.planets[planetId];
     const lost = hangarUsed({ hangar: planet?.hangar });
@@ -391,7 +391,7 @@ export function registerBaseUpkeep(api: ModuleSetupApi): void {
     h.emit('shuttle.lost', {
       baseId: planetId,
       baseKind: 'planet',
-      owner: planet.owner,
+      owner: from, // planet.owner уже сменился, но погиб ангар прежнего хозяина
       count: lost,
     });
   });

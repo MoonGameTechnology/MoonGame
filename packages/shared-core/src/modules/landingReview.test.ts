@@ -376,6 +376,21 @@ describe('захват и продолжение штурма — берегам
     expect(r.state.planets.P?.owner).toBe('p1');
   });
 
+  it('возврат после перемирия не забирает первенство у десанта, продолжавшего штурм', () => {
+    const s = siege([['militia', 1]], [['p1', [['marine', 6]]]], [['p3', [['marine', 2]]]], true);
+    setStance(s, 'p3', 'p0', 'war');
+    s.fleets.A = fleet('A', 'p3', [['transport', 1]], stacks([['marine', 1]]));
+    // Подкрепление к старому плацдарму успевает раньше следующего залпа p1.
+    s.battles.b1!.sides[0]!.nextAttackAt = LANDED + 1;
+    s.scheduled[0]!.at = LANDED + 1;
+    const started = okApply(siegeKernel.applyAction(s, assault('A', 'p3'), ctx(0)));
+    const r = run(started.state);
+    expect(payloads(r.events, 'battle.joined').map(p => p.owner)).toEqual(['p3']);
+    expect(payloads(r.events, 'planet.captured').map(p => p.owner)).toEqual(['p1']);
+    expect(r.state.planets.P!.owner).toBe('p1');
+    expect(marines(r.state.planets.P!.garrison)).toBe(6);
+  });
+
   it('гарнизон жив, один берег выбит — бой продолжают уцелевшие берега этого боя', () => {
     // Расклад из `combatJointAssault`: p1 падает первым, p2 переживает обмен и дожимает мир.
     const s = siege(

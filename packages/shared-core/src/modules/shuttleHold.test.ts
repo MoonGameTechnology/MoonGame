@@ -164,6 +164,21 @@ const resumes = (s: GameState) =>
   s.scheduled.filter((e) => e.type === 'shuttle.patrol.resume').map((e) => e.at / H);
 
 describe('SHU-6.6 — приказ «Держать патруль»', () => {
+  it.each([4, 24, 150, 3600])('при ×%i вылет, патруль, возврат и заправка идут по часам матча', timeScale => {
+    const config = { timeScale };
+    const hour = H / timeScale;
+    const start = kernel.applyAction(world([sq('sq:s', 'sentry', 2)]), held('sq:s'), { now: 0, data, config });
+    if (!start.ok) throw new Error(start.code);
+    expect(patrolOf(start.state)?.arrivesAt).toBe(1.5 * hour);
+    // Полтора часа в каждую сторону, два на посту и пять на заправку.
+    const home = kernel.advanceTo(start.state, { now: 5 * hour, data, config });
+    if (!home.ok) throw new Error(home.code);
+    expect(hangarOf(home.state)[0]?.readyAt).toBe(10 * hour);
+    const next = kernel.advanceTo(JSON.parse(JSON.stringify(home.state)), { now: 10 * hour, data, config });
+    if (!next.ok) throw new Error(next.code);
+    expect(patrolOf(next.state)?.departedAt).toBe(10 * hour);
+  });
+
   it('ФЛАГ В ПРИКАЗЕ: патруль уходит с удержанием', () => {
     const s = apply(world([sq('sq:i', 'interceptor', 2)]), held('sq:i'));
     expect(patrolOf(s)?.patrol).toEqual({ hours: 4, radius: 60, hold: true });

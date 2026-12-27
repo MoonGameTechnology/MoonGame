@@ -170,10 +170,8 @@ export function trimCargoToSurvivors(strike: ShuttleStrike): void {
  *  · мир чужой и НЕОБОРОНЯЕМЫЙ → он берётся сразу, десант становится гарнизоном;
  *  · мир чужой и обороняемый → встаёт ПЛАЦДАРМ и начинается наземный бой; если свой
  *    плацдарм там уже есть, груз доливается в него (переброска под огонь);
- *  · за мир уже дерётся КТО-ТО ДРУГОЙ → сесть некуда: один наземный бой на гарнизон
- *    (то же правило, что отбивает второй штурм кодом `E_UNDER_ASSAULT`), и груз гибнет
- *    вместе с машинами. Это не молчаливая потеря: о ней говорит `shuttle.landed`
- *    с `landed: 0`.
+ *  · за мир уже дерётся КТО-ТО ДРУГОЙ → десант вступает в общий бой со своего
+ *    плацдарма. Очерёдность высадки учитывается при занятии мира (MSB-4).
  */
 /**
  * Поставить высаженных бойцов в список стеков (SHU-5.7). Побитый челнок отдаёт бойцу свою
@@ -209,6 +207,31 @@ export function landCargo(h: HandlerContext, strike: ShuttleStrike, planet: Plan
   } else if (friendly) {
     landStacks(planet.garrison, cargo, share, h.ctx.data);
     mode = 'reinforce';
+  } else if (!isCapturable(h.ctx.data, planet)) {
+    landed = []; // пустое пространство не занимают пехотой
+  } else if (
+    !planet.garrison.some((st) => st.count > 0) &&
+    !others &&
+    !groundBattleAt(h, planet.id)
+  ) {
+    // Fail-secure: тихо занять мир можно, только если за него НИКТО не дерётся. Чужой
+    // плацдарм или идущий наземный бой (например, высадка с флота) означают, что мир
+    // спорный, — тогда ниже заводится свой берег, а не захват без боя.
+    const previous = planet.owner;
+    planet.owner = owner;
+    // После перемирия на пустом мире мог остаться наш десант. Он входит в
+    // гарнизон без фиктивного боя и без лишнего стажа за пустой штурм.
+    planet.garrison = own?.units.filter((st) => st.count > 0) ?? [];
+    delete planet.beachheads;
+    landStacks(planet.garrison, cargo, share, h.ctx.data);
+    h.emit('planet.captured', {
+      planetId: planet.id,
+      owner,
+      by: planet.id,
+      from: previous,
+      via: 'assault',
+    });
+    mode = 'capture';
   } else if (own) {
     // Свой плацдарм уже на земле — подкрепление в идущий бой. Ссылка стороны адресует
     // ПАРУ (мир, владелец), а не снимок стеков, поэтому подошедшие войска считаются со
@@ -228,28 +251,6 @@ export function landCargo(h: HandlerContext, strike: ShuttleStrike, planet: Plan
     if (!fighting && (planet.owner === null || isHostile(h, owner, planet.owner))) {
       h.emit('beachhead.landed', { planetId: planet.id, owner });
     }
-  } else if (!isCapturable(h.ctx.data, planet)) {
-    landed = []; // пустое пространство не занимают пехотой
-  } else if (
-    !planet.garrison.some((st) => st.count > 0) &&
-    !others &&
-    !groundBattleAt(h, planet.id)
-  ) {
-    // Fail-secure: тихо занять мир можно, только если за него НИКТО не дерётся. Чужой
-    // плацдарм или идущий наземный бой (например, высадка с флота) означают, что мир
-    // спорный, — тогда ниже заводится свой берег, а не захват без боя.
-    const previous = planet.owner;
-    planet.owner = owner;
-    planet.garrison = [];
-    landStacks(planet.garrison, cargo, share, h.ctx.data);
-    h.emit('planet.captured', {
-      planetId: planet.id,
-      owner,
-      by: planet.id,
-      from: previous,
-      via: 'assault',
-    });
-    mode = 'capture';
   } else {
     // MSB-4: СВОЙ берег у каждого штурмующего (решение владельца §0.0 №3). Раньше здесь
     // стоял отказ «за мир дерётся другой — садиться некуда»: плацдарм был один, и второй
@@ -274,8 +275,7 @@ export function landCargo(h: HandlerContext, strike: ShuttleStrike, planet: Plan
   });
 }
 
-/** Идёт ли на этом мире наземный бой — то же правило «один бой на гарнизон», которым
- *  `fleet.assault` отбивает второй штурм. */
+/** Идущий наземный бой не даёт занять мир до разрешения штурма. */
 function groundBattleAt(h: HandlerContext, planetId: string): boolean {
   for (const id of Object.keys(h.state.battles).sort()) {
     const b = h.state.battles[id];
