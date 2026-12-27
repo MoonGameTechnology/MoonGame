@@ -162,11 +162,13 @@ export class CorpArsenalService {
     const side = seat?.side === 'challenger' ? match?.challengerCorp : seat ? match?.targetCorp : null;
     const items: ArsenalItem[] = [];
     const corporate: NonNullable<PlayerArsenal['corporate']> = [];
+    if (!side) return { hulls: [], modules: [] };
+    const approved = new Map((await this.arsenal.listOf(side, 'match')).map(item => [item.itemId, item]));
     for (const row of rows) {
       const shared = row.accountId === CORP_POOL;
       if (row.corpId !== side || (!shared && row.accountId !== accountId)) continue;
-      const item = await this.arsenal.get(row.itemId);
-      if (item?.accountId !== row.corpId || item.durability === 0) continue;
+      const item = approved.get(row.itemId);
+      if (!item || item.durability === 0) continue;
       if (Object.hasOwn(corporateModules, item.defId)) {
         if (item.durability) corporate.push({ itemId: row.itemId, defId: item.defId, battles: item.durability, shared });
       } else if (!shared) items.push(item);

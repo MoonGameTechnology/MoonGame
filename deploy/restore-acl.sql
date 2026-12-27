@@ -94,3 +94,41 @@ BEGIN
  END IF;
 END
 $guard$;
+
+DO $assets$
+BEGIN
+ IF to_regclass('public.arsenal') IS NOT NULL AND to_regclass('public.vd_schema_revision') IS NOT NULL THEN
+   IF to_regprocedure('public.vd_item_allowed(public.arsenal)') IS NOT NULL THEN
+     ALTER FUNCTION public.vd_item_allowed(public.arsenal) OWNER TO vd_schema;
+   END IF;
+ END IF;
+ IF to_regnamespace('vd_assets') IS NOT NULL THEN
+   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='vd_attestor' AND NOT
+      (rolcanlogin OR rolinherit OR rolcreaterole OR rolcreatedb OR rolbypassrls OR rolreplication OR rolsuper
+       OR oid IN (SELECT member FROM pg_auth_members) OR oid IN (SELECT roleid FROM pg_auth_members)))
+     THEN RAISE EXCEPTION 'E_ASSET_ROLE'; END IF;
+   ALTER SCHEMA vd_assets OWNER TO vd_schema;
+   ALTER TABLE vd_assets.catalog OWNER TO vd_schema;
+   ALTER TABLE vd_assets.checkpoint OWNER TO vd_schema;
+   ALTER TABLE vd_assets.permits OWNER TO vd_schema;
+   ALTER TABLE vd_assets.pending OWNER TO vd_schema;
+   ALTER TABLE vd_assets.closed_lots OWNER TO vd_schema;
+   ALTER FUNCTION vd_assets.publish(text,text,bigint) OWNER TO vd_schema;
+   ALTER FUNCTION vd_assets.order_evidence() OWNER TO vd_schema;
+   ALTER FUNCTION vd_assets.before_move() OWNER TO vd_schema;
+   ALTER FUNCTION vd_assets.item_changed() OWNER TO vd_schema;
+   ALTER FUNCTION vd_assets.market_gate() OWNER TO vd_schema;
+   ALTER FUNCTION vd_assets.validate_change() OWNER TO vd_schema;
+   REVOKE ALL ON SCHEMA vd_assets FROM PUBLIC,vd_runtime;
+   REVOKE ALL ON ALL TABLES IN SCHEMA vd_assets FROM PUBLIC,vd_runtime;
+   REVOKE ALL ON ALL FUNCTIONS IN SCHEMA vd_assets FROM PUBLIC,vd_runtime;
+   REVOKE ALL ON FUNCTION public.vd_item_allowed(public.arsenal) FROM PUBLIC;
+   GRANT EXECUTE ON FUNCTION public.vd_item_allowed(public.arsenal) TO vd_runtime;
+   GRANT USAGE ON SCHEMA vd_assets TO vd_attestor;
+   GRANT SELECT ON vd_assets.pending TO vd_attestor;
+   GRANT EXECUTE ON FUNCTION vd_assets.publish(text,text,bigint) TO vd_attestor;
+   -- No permit survives a restore until the host checks its signed history.
+   DELETE FROM vd_assets.checkpoint;
+ END IF;
+END
+$assets$;

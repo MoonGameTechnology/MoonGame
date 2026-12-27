@@ -341,6 +341,220 @@ describe.skipIf(!base)('least privilege and expand/contract rotation on real Pos
       .toEqual({ projections: true, balances: true });
   }, 30000);
 
+  it('admits only a witnessed item version to a match or a locked market sale', async () => {
+    const runtime = connect(app, pass);
+    const arsenal = new PostgresArsenalStore(runtime);
+    let clock = 10;
+    const market = new PostgresMetaMarket(runtime, () => clock, 500);
+    market.setEconomy(new PostgresMetaEconomyStore(runtime));
+    const craft = (await arsenal.listOf('collector')).find((i) => i.origin === 'craft')!;
+    const publish = async () => {
+      const row = (await admin.query('SELECT policy,events FROM vd_guard.witness')).rows[0];
+      const digest = createHash('sha256').update(row.events.join(',')).digest('hex');
+      await admin.query('BEGIN ISOLATION LEVEL REPEATABLE READ; SET LOCAL ROLE vd_attestor');
+      try {
+        await admin.query('SELECT vd_assets.publish($1,$2,$3)', [digest, row.policy, Date.now()]);
+        await admin.query('COMMIT');
+      } catch (error) {
+        await admin.query('ROLLBACK');
+        throw error;
+      }
+    };
+    const ddl = readFileSync('deploy/guard/assets/install.sql', 'utf8');
+    const { policy, events } = (await admin.query('SELECT policy,events FROM vd_guard.witness'))
+      .rows[0];
+    const initial = (digest: string) =>
+      admin.query(
+        `
+      SELECT set_config('averion.approval',$1,false), set_config('averion.starters',$2,false),
+        set_config('averion.hulls',$3,false)`,
+        [
+          JSON.stringify({ policy, digest, at: Date.now() }),
+          readFileSync('data/starterArsenal.json', 'utf8'),
+          readFileSync('data/units.json', 'utf8'),
+        ],
+      );
+    await initial('bad');
+    await expect(admin.query(ddl)).rejects.toThrow('E_ASSET_CHECKPOINT');
+    await admin.query('ROLLBACK');
+    expect(
+      (await admin.query("SELECT to_regnamespace('vd_assets') AS installed")).rows[0].installed,
+    ).toBeNull();
+    await initial(createHash('sha256').update(events.join(',')).digest('hex'));
+    await admin.query(ddl);
+    await expect(runtime.query('DELETE FROM vd_assets.permits')).rejects.toMatchObject({
+      code: '42501',
+    });
+    await admin.query('BEGIN ISOLATION LEVEL REPEATABLE READ; SET LOCAL ROLE vd_attestor');
+    await expect(
+      admin.query("SELECT vd_assets.publish('bad',$1,$2)", [policy, Date.now()]),
+    ).rejects.toThrow('E_ASSET_CHECKPOINT');
+    await admin.query('ROLLBACK');
+    const deck = (account: string) => arsenal.listOf(account, 'match');
+    expect((await deck('collector')).some((i) => i.itemId === craft.itemId)).toBe(true);
+    await expect(arsenal.transfer(craft.itemId, 'collector', 'other')).rejects.toThrow(
+      'E_ASSET_SALE',
+    );
+    const lot = await market.list('collector', 'Collector', craft.itemId, 100);
+    if (!lot.ok) throw Error('E_LIST');
+    const buy = () => market.buy('new-owner', lot.listing.id, 'trade');
+    await admin.query("UPDATE vd_assets.checkpoint SET checked_at=now()-interval '10 minutes'");
+    expect((await buy()).ok).toBe(false);
+    expect(await market.balance('new-owner')).toBe(500);
+    await publish();
+    expect((await buy()).ok).toBe(true);
+    expect((await buy()).ok).toBe(true);
+    expect(await market.balance('new-owner')).toBe(400);
+    expect((await deck('collector')).some((i) => i.itemId === craft.itemId)).toBe(false);
+    expect(await deck('new-owner')).toHaveLength(0);
+    expect((await market.list('new-owner', 'New', craft.itemId, 100)).ok).toBe(false);
+    expect(
+      (await market.auctionHouse().open('new-owner', 'New', craft.itemId, 420, 460, 12, 6)).ok,
+    ).toBe(false);
+    await publish();
+    expect((await deck('new-owner'))[0]?.itemId).toBe(craft.itemId);
+    await expect(
+      runtime.query('UPDATE arsenal SET grade=3 WHERE item_id=$1', [craft.itemId]),
+    ).rejects.toThrow('E_ASSET_UPGRADE');
+    const starter = {
+      ...craft,
+      origin: 'starter',
+      form: 'blueprint',
+      soulbound: true,
+      accountId: 'beginner',
+      defId: 'radar_module',
+      itemId: 'starter:beginner:module:radar_module',
+    } as const;
+    await expect(
+      arsenal.grant({ ...starter, defId: 'other', itemId: 'starter:beginner:module:other' }),
+    ).rejects.toThrow('E_ASSET_STARTER');
+    await arsenal.grant(starter);
+    let waiting = 0;
+    const starters = () =>
+      arsenal.listOf('beginner', 'match', () => {
+        waiting++;
+      });
+    expect(await starters()).toHaveLength(0);
+    expect(waiting).toBe(1);
+    await publish();
+    expect(await starters()).toHaveLength(1);
+    expect(waiting).toBe(1);
+    const auctions = market.auctionHouse();
+    const auction = await auctions.open('new-owner', 'New', craft.itemId, 420, 460, 12, 6);
+    if (!auction.ok) throw Error(auction.code);
+    const bid = () => auctions.bid('bidder', 'Bidder', auction.listing.id, 460, 'bid-1');
+    await admin.query("UPDATE vd_assets.checkpoint SET checked_at=now()-interval '10 minutes'");
+    expect((await bid()).ok).toBe(false);
+    expect(await market.balance('bidder')).toBe(500);
+    await publish();
+    expect((await bid()).ok).toBe(true);
+    expect((await bid()).ok).toBe(true);
+    expect(await market.balance('bidder')).toBe(40);
+    expect(await deck('bidder')).toHaveLength(0);
+    await publish();
+    const fixed = await market.list('bidder', 'Bidder', craft.itemId, 50);
+    if (!fixed.ok) throw Error('E_LIST');
+    const book = market.orderBook();
+    await admin.query("UPDATE vd_assets.checkpoint SET checked_at=now()-interval '10 minutes'");
+    const order = await book.place(
+      'collector2',
+      'Second',
+      'module:instance:shield_booster',
+      60,
+      1,
+      'order-1',
+    );
+    expect(order).toMatchObject({ ok: true, fills: [] });
+    expect(await book.matchListing(fixed.listing.id)).toBeNull();
+    expect((await arsenal.get(craft.itemId))?.accountId).toBe('bidder');
+    await publish();
+    expect(await book.matchListing(fixed.listing.id)).toMatchObject({
+      buyer: { accountId: 'collector2' },
+    });
+    expect(await market.balance('collector2')).toBe(450);
+    expect(await deck('collector2')).toHaveLength(0);
+    await publish();
+    expect((await deck('collector2'))[0]?.itemId).toBe(craft.itemId);
+    const timed = await auctions.open('collector2', 'Second', craft.itemId, 420, 460, 12, 6);
+    if (!timed.ok) throw Error(timed.code);
+    expect((await auctions.bid('last', 'Last', timed.listing.id, 420, 'bid-2')).ok).toBe(true);
+    clock = timed.listing.auction.endsAt + 1;
+    await admin.query("UPDATE vd_assets.checkpoint SET checked_at=now()-interval '10 minutes'");
+    expect(await auctions.settleDue()).toEqual([]);
+    expect((await arsenal.get(craft.itemId))?.accountId).toBe('collector2');
+    expect(await market.balance('last')).toBe(80);
+    await publish();
+    expect(await auctions.settleDue()).toHaveLength(1);
+    expect(await auctions.settleDue()).toEqual([]);
+    expect(await deck('last')).toHaveLength(0);
+    await publish();
+    expect((await deck('last'))[0]?.itemId).toBe(craft.itemId);
+
+    // The genuine upgrade consumes three copies. Only the newly signed grade
+    // should be selectable when the same definition is used in the next order.
+    const data = loadShippedData();
+    const catalog = loadMetaEconomyCatalog(data);
+    const at = catalog.seasons[0]!.startsAt + 86_400_000;
+    const store = new PostgresMetaEconomyStore(runtime);
+    const service = new MetaEconomy({
+      store,
+      catalog,
+      dropTables: loadDropTables(data),
+      moduleData: data,
+      now: () => at,
+    });
+    const accountId = 'smith';
+    await store.transaction([accountId], async (tx) => {
+      await tx.creditWarrants(accountId, 500, 'test', 'smith', at);
+    });
+    for (let n = 0; n < 8; n++) {
+      const matchId = 'smith-' + n;
+      expect(
+        (
+          await service.settle({
+            matchId,
+            accountId,
+            occurredAt: at,
+            participation: true,
+            place: 4,
+            kind: 'final',
+          })
+        ).ok,
+      ).toBe(true);
+      if (n % 2)
+        expect(
+          (
+            await service.craft(accountId, {
+              requestId: matchId,
+              recipeId: 'shield_booster',
+              allowSoulbound: true,
+            })
+          ).ok,
+        ).toBe(true);
+    }
+    await publish();
+    const target = (await deck(accountId)).find((item) => item.origin === 'craft')!;
+    const quote = (await service.readModel(accountId)).moduleUpgrades!.find(
+      (q) => q.itemId === target.itemId && q.mode === 'stars',
+    )!;
+    const result = await service.upgradeModule(accountId, {
+      requestId: 'upgrade',
+      itemId: target.itemId,
+      mode: 'stars',
+      grade: quote.grade,
+      rarity: quote.rarity,
+      ingredientIds: quote.ingredientIds,
+      allowSoulbound: true,
+    });
+    expect(result).toMatchObject({ ok: true, receipt: { moduleUpgrade: { success: true } } });
+    expect((await deck(accountId)).some((item) => item.itemId === target.itemId)).toBe(false);
+    await publish();
+    expect((await deck(accountId)).find((item) => item.itemId === target.itemId)?.grade).toBe(1);
+    expect(
+      (await admin.query('SELECT privileges,projections,balances FROM vd_guard.witness')).rows[0],
+    ).toEqual({ privileges: true, projections: true, balances: true });
+  }, 30000);
+
   it('backup/restore retains data and runtime DML while refusing schema ownership', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'restore-acl-'));
     const run = promisify(execFile);
@@ -364,6 +578,11 @@ describe.skipIf(!base)('least privilege and expand/contract rotation on real Pos
       expect((await admin.query("SELECT pg_get_userbyid(proowner) AS owner FROM pg_proc WHERE oid='vd_guard.capture()'::regprocedure")).rows[0].owner).toBe('vd_schema');
       expect((await admin.query('SELECT projections FROM vd_guard.witness')).rows[0].projections).toBe(true);
       await expect(runtime.query('SELECT * FROM vd_guard.events')).rejects.toMatchObject({code:'42501'});
+      await expect(runtime.query('SELECT * FROM vd_assets.permits')).rejects.toMatchObject({code:'42501'});
+      expect((await admin.query('SELECT * FROM vd_assets.checkpoint')).rowCount).toBe(0);
+      const restored = new PostgresArsenalStore(runtime);
+      expect(await restored.listOf('last')).toHaveLength(1);
+      expect(await restored.listOf('last','match')).toHaveLength(0);
       await expect(runtime.query("UPDATE meta_wallets SET warrants=111 WHERE account_id='fixture'")).rejects.toThrow('E_WALLET_LEDGER');
       expect(await new PostgresUserStore(runtime).findUser('existing')).toMatchObject({ passHash: 'hash' });
       await expect(runtime.query('UPDATE account_erasure_guard SET required=false')).rejects.toMatchObject({ code: '42501' });

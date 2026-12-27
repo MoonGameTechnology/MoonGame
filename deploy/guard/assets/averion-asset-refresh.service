@@ -1,0 +1,26 @@
+[Unit]
+Description=Check for newly committed Averion asset changes
+After=moongame.service
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/bin/bash /usr/local/lib/averion-witness/assets/refresh.sh
+ProtectSystem=strict
+InaccessiblePaths=/etc/averion-witness -/var/lib/private/averion-witness -/var/lib/moongame/server.env
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+PrivateTmp=yes
+ProtectHome=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+UMask=0077
+LimitCORE=0
+MemoryMax=96M
+CPUQuota=30%
+TasksMax=64
+TimeoutStartSec=8

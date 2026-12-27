@@ -82,6 +82,14 @@ export class PostgresMarketBase {
     });
   }
 
+  protected async verified(c: PoolClient, itemId: string): Promise<boolean> {
+    const result = await c.query(
+      'SELECT vd_item_allowed(a) AS approved FROM arsenal a WHERE item_id=$1 FOR UPDATE',
+      [itemId],
+    );
+    return result.rows[0]?.approved === true;
+  }
+
   protected async lockWallets(c: PoolClient, ids: string[]): Promise<Map<string, number>> {
     const balances = new Map<string, number>();
     for (const id of [...new Set(ids)].sort()) {

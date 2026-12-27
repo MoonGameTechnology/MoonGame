@@ -378,7 +378,7 @@ const avaOrchestrator = new AvaOrchestrator({
   loginsOf: (accountIds) => stores.userStore.loginsOf(accountIds),
   // ARS-3: snapshot each rostered account's arsenal at launch — the seat builds
   // only what it owned at the lock (GDD §2); later purchases wait for LARS-1.
-  arsenalOf: async (accountId) => arsenalSnapshotOf(await stores.arsenalStore.listOf(accountId)),
+  arsenalOf: async (accountId) => arsenalSnapshotOf(await stores.arsenalStore.listOf(accountId, 'match')),
   // ARS-6: whatever the corp rented this account for THIS war rides in too.
     corpRentalOf: (accountId, matchupId) =>
       corpArsenalService.rentedArsenalOf(accountId, matchupId),

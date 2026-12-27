@@ -491,6 +491,7 @@ export class PostgresMetaOrders extends PostgresMarketBase implements MetaOrders
   ): Promise<OrderFill | null> {
     const at = this.now();
     const price = Number(row.price);
+    if (!(await this.verified(c, row.item_id))) return null;
     const removed = await c.query(
       'DELETE FROM meta_market_listings WHERE id=$1 AND ends_at IS NULL',
       [row.id],
