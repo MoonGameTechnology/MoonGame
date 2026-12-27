@@ -888,15 +888,15 @@ describe('REFM-225 — нажатия по листу', () => {
     put(ship('A', home.id));
     select('A');
     show(
-      '<div data-stat="hp"><span class="v">5</span><button data-act="instantrepair" data-arg=""></button></div>' +
+      '<div data-stat="hull"><span class="v">5</span><button data-act="radarpulse" data-arg=""></button></div>' +
         '<button data-stat="atk" class="atk"></button>',
     );
     press('.v');
-    expect(env.toggles).toEqual(['hp']);
-    press('[data-act="instantrepair"]');
-    expect(orders()).toEqual([bare(game.instantRepairFleet('p1', 'A'))]);
+    expect(env.toggles).toEqual(['hull']);
+    press('[data-act="radarpulse"]');
+    expect(orders()).toEqual([bare(game.pulseFleetRadar('p1', 'A'))]);
     press('.atk');
-    expect(env.toggles).toEqual(['hp', 'atk']);
+    expect(env.toggles).toEqual(['hull', 'atk']);
   });
 
   it('клавиатура: Enter и пробел на числе-кнопке открывают всплывашку', async () => {
@@ -956,8 +956,6 @@ describe('REFM-225 — нажатия по листу', () => {
       ['rmmode', 'any', 'fleet', decide.setRocketMineMode('p1', 'A', 'any')],
       ['rmmode', 'confirmed', 'fleet', decide.setRocketMineMode('p1', 'A', 'confirmed')],
       ['rmdisarm', '', 'fleet', decide.disarmRocketMine('p1', 'A')],
-      ['instantrepair', '', 'fleet', game.instantRepairFleet('p1', 'A')],
-      ['instantrepair', 'G', 'fleet', game.instantRepairFleet('p1', 'G')],
       ['wingrecall', 'S1', 'fleet', decide.recallPatrol('p1', 'S1')],
     ];
     for (const [act, arg, on, want] of cases) {
@@ -1272,12 +1270,12 @@ describe('REFM-225 — нажатия по листу', () => {
     expect([inter.rallyAim, env.notes, env.sent]).toEqual([home.id, [t('hint.rally-pick')], []]);
   });
 
-  it('при отключённых покупках старое действие ремонта не тратит Суверены', async () => {
+  it.each([['instantrepair', ''], ['instantrepair', 'A'], ['premiumrepair', '']])('старая кнопка %s %s не отправляет приказ ремонта', async (act, arg) => {
     const { env, home, select, put, show, press } = await boot();
     put(ship('A', home.id));
     select('A');
-    show(button('premiumrepair'));
-    press('[data-act="premiumrepair"]');
+    show(button(act, arg));
+    press(`[data-act="${act}"]`);
     expect([env.sent, env.toasts]).toEqual([[], []]);
   });
 

@@ -1,23 +1,10 @@
-/**
- * Fleet hull-repair math — shared by `modules/instantRepair.ts` (paid-in-credits,
- * anywhere), `modules/construction.ts` (the dock's gradual repair) and the retreat
- * rules. A pure utility (not a `GameModule`) so modules can share it without
- * importing each other (invariant #3). Was ported from the prototype's
- * `instantRepair.ts` (`missingHull`/`instantRepairCost`, REFP-17) and
- * `econScrews.ts` (`fleetAtOwnDock`, REFP-18); since CONV-1/CONV-2 those files are
- * gone and this is the only copy of the math.
- *
- * The paid-in-metal dock top-up (`fleet.repair`, ECON-3) is gone (owner's order
- * 2026-11-01: «убрать полное лечение кораблей за металл»): at a dock the hull mends
- * only gradually, at the dock's `shipRepair` rate.
- */
+/** Shared hull and dock calculations for maintenance, retreat and host-issued repair. */
 import type { Fleet, GameState, Planet, UnitStack } from '../state/gameState';
 import type { GameData } from '../data/schemas';
 import { effectiveStat, effectiveStats } from './loadout';
 import { buildingLevel } from '../data/schemas';
 import { serviceSitesForFleet } from '../state/fortress';
 
-export const INSTANT_REPAIR_CREDITS_PER_HP = 1;
 const REPAIR_EPS = 1e-9;
 
 /** Repeated fractional ticks can leave a few trillionths of a point missing. */
@@ -86,18 +73,6 @@ export function hullFraction(f: Fleet, data: GameData): number {
   const full = maxHull(f, data);
   if (!(full > 0)) return 1;
   return Math.max(0, Math.min(1, (full - missingHull(f, data)) / full));
-}
-
-/** Price of an instant (credits) repair — 0 = nothing to repair. One formula for
- *  both the server gate and the client's price display. */
-export function instantRepairCost(f: Fleet, data: GameData): number {
-  return repairCredits(missingHull(f, data));
-}
-
-/** Repeated fractional ticks can leave a few trillionths above a whole credit. */
-export function repairCredits(hull: number): number {
-  if (hull <= 0) return 0;
-  return Math.max(1, Math.ceil(hull * INSTANT_REPAIR_CREDITS_PER_HP - REPAIR_EPS));
 }
 
 /**

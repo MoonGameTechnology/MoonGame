@@ -768,12 +768,7 @@ export { shuttleModule } from './modules/shuttle';
 export { capitalModule, capitalsOf, capitalOf } from './modules/capital';
 export { capitalVictoryStatus, type CapitalObjectives } from './state/capitalVictory';
 export { standingOrdersModule } from './modules/standingOrders';
-export {
-  instantRepairCost,
-  missingHull,
-  fleetAtOwnDock,
-  INSTANT_REPAIR_CREDITS_PER_HP,
-} from './util/repair';
+export { missingHull, fleetAtOwnDock } from './util/repair';
 export { instantRepairModule } from './modules/instantRepair';
 export { forcedMarchModule, FORCED_MARCH_MULT, FORCED_MARCH_WEAR } from './modules/forcedMarch';
 export { victoryModule, effectiveVictoryRules, type VictoryRules } from './modules/victory';

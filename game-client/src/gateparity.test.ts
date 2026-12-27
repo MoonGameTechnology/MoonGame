@@ -38,7 +38,6 @@ import {
   uninstallHeroModule,
   orderChain,
   forceMarchFleet,
-  instantRepairFleet,
 } from './game';
 import { holdPatrol, patrolShuttle, releaseHold } from '../../decisions/actions';
 
@@ -90,7 +89,6 @@ const CLIENT_ACTIONS: Action[] = [
   // это должен гейт-паритет, а не удалённые дубли модульных тестов.
   forceMarchFleet(P, 'f1', true),
   forceMarchFleet(P, 'f1', false),
-  instantRepairFleet(P, 'f1'),
   castHeroAbility(P, 'hero:p1:1', 'scan', 'B2'),
   spawnHero(P, 'hero:p1:2', 'C1R1'),
   installHeroModule(P, 'hero:p1:1', 'ion_engine'),

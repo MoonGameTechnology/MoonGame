@@ -217,7 +217,7 @@ describe('separate fortress model', () => {
       .toMatchObject({ ok: false, code: 'E_NO_STATION' });
     state.fleets[bodyId]!.units[0]!.hp = 50;
     const withInstant = createKernel([constructionModule, stationModule, instantRepairModule]);
-    expect(withInstant.applyAction(state, action('fleet.instantRepair', { fleetId: bodyId }), ctx(6 * H)))
+    expect(withInstant.applyAction(state, action('fleet.premiumRepair', { fleetId: bodyId }), ctx(6 * H)))
       .toMatchObject({ ok: false, code: 'E_USE_STATION_REPAIR' });
     delete state.fleets[bodyId]!.units[0]!.hp;
     expect(JSON.stringify(state)).toBe(before);

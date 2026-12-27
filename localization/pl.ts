@@ -4081,7 +4081,6 @@ export const pl: Record<string, string> = {
   'side.fleet.in-orbit': 'Na orbicie',
   'side.fleet.ambush': '⟟ zasadzka na rozwidleniu {planet} · przechwytuje ruch na szlaku → {exits}',
   'side.fleet.on-lane': '⟜ stoi na szlaku {lane} · {p}% trasy',
-  'side.fleet.repair.instant.title': 'Natychmiastowa naprawa',
   'side.fleet.mines.installing': 'Rozmieszczanie: {in}',
   'side.fleet.mines.lay': 'Postaw minę',
   'side.fleet.mines.cooldown': 'Miny za {in}',

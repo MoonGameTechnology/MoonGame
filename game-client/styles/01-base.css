@@ -591,9 +591,6 @@ body.sheet-open #cmdbar{bottom:calc(var(--sheeth,34vh) + 12px);}
 .fleet-cargo thead,.fleet-cargo tr:last-child{color:var(--dim);}
 .fleet-cargo tbody tr{border-top:1px solid rgba(168,212,230,.14);}
 .fleet-cargo th i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;}
-.chip-gold{flex:0 0 auto;padding:3px 8px;font-size:var(--fs-caption);cursor:pointer;color:#ffd76a;
-  background:rgba(255,215,106,.08);border:1px solid rgba(255,215,106,.45);border-radius:4px;white-space:nowrap;}
-.chip-gold:hover{background:rgba(255,215,106,.18);box-shadow:0 0 8px rgba(255,215,106,.25);}
 /* ECON-4: net-подпись «→ N ¤» в биде книги (получатель кредитов платит комиссию) */
 .mk-net{color:var(--dim);font-size:var(--fs-caption);margin-left:6px;}
 /* тап по имени армии (заголовок карточки → сводка) */

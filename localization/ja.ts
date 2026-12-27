@@ -4879,7 +4879,6 @@ export const ja: Record<string, string> = {
   'side.fleet.in-orbit': '軌道上',
   'side.fleet.ambush': '⟟ {planet} の分岐に伏兵 · → {exits} へ向かう全勢力を捕捉',
   'side.fleet.on-lane': '⟜ 航路 {lane} に待機 · 進行 {p}%',
-  'side.fleet.repair.instant.title': 'クレジットで耐久を即時全回復',
   'side.fleet.mines.installing': '敷設中：{in}',
   'side.fleet.mines.lay': '機雷敷設',
   'side.fleet.mines.cooldown': '機雷 {in} 後',

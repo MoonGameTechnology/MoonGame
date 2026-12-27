@@ -95,7 +95,6 @@ const CLIENT_ACTION_TYPES = [
   'order.retreat',
   'order.chain',
   'fleet.forcemarch',
-  'fleet.instantRepair',
 ];
 
 describe('SV-1.2 · action payload schemas', () => {
@@ -178,7 +177,6 @@ describe('SV-1.2 · action payload schemas', () => {
       ['steward.holdpoint', { planetId: 'p1', on: true }],
       ['order.auto', { fleetId: 'f1', on: true }],
       ['fleet.forcemarch', { fleetId: 'f1', on: true }],
-      ['fleet.instantRepair', { fleetId: 'f1' }],
       ['order.chain', { fleetId: 'f1', steps: [] }], // [] = cancel the plan
       [
         'order.chain',
@@ -326,6 +324,7 @@ describe('SV-1.2 · action payload schemas', () => {
     // Ремонт за Суверены: валюта — на счёте, вне матча; действие выпускает ХОСТ после
     // списания. Прими его гейт от клиента — корпус чинился бы бесплатно.
     expect(isValidActionPayload('fleet.premiumRepair', { fleetId: 'f1' })).toBe(false);
+    expect(isValidActionPayload('fleet.instantRepair', { fleetId: 'f1' })).toBe(false);
     // Ремонт за металл у дока снят (заказ владельца 2026-11-01): у дока корпус чинится
     // только постепенно, и гейт старый приказ больше не принимает.
     expect(isValidActionPayload('fleet.repair', { fleetId: 'f1' })).toBe(false);

@@ -8,7 +8,7 @@
  * и гарнизон мира, поэтому плитки экспортируются.
  *
  * Правила того, ЧТО показать, живут в чистых модулях рядом (`fleetSummary.ts`,
- * `fleetEffects.ts`, `dockedActions.ts`, `repairOffer.ts`, `hangarPanel.ts`) и в решениях
+ * `fleetEffects.ts`, `dockedActions.ts`, `hangarPanel.ts`) и в решениях
  * `decisions/` (`statModifiers`, `landColumn`, `mineCard`, `missileCard`, `aloftCard`); здесь
  * только разметка. Мир на экране, своё место, имена, открытая сводка, окно консоли, видимые
  * мины, часы карты, имя флота, тип сектора, эскадра вылета и её база, флот листа и досье
@@ -79,7 +79,6 @@ import {
   ctx,
   data,
   FORCED_MARCH_MULT,
-  instantRepairCost,
   traceHooks,
 } from './game';
 import { pcUi } from './graphicsPrefs';
@@ -106,7 +105,6 @@ import { actionButton, cardHeader as kitCardHeader, pcols } from './panelKit';
 import { fleetWhere, groupTotals } from './panelSelect';
 import { worldName } from './planetName';
 import { isGroundUnit } from './planetSummary';
-import { canRepair } from './repairOffer';
 import { HINT_KEY, MINE_MODES, MODE_KEY } from './rocketMinesUi';
 import { catalogPortraitHtml } from './shipArt';
 import { splitOne, SQUADRON_KIND_KEY, squadronCallsignOf, squadronCards } from './squadronPanel';
@@ -511,10 +509,8 @@ export function fleetPanelHtml(f: Fleet): string {
   // правило, без строк надбавок, — но «АТК» и «Ⅹ» расшифрованы и у него.
   const key = ' role="button" tabindex="0"';
   const tap = (stat: string): string => ` data-stat="${stat}"`;
-  // В строке корпуса живут кнопки ремонта, поэтому кнопкой для клавиатуры служит число,
-  // а не вся строка: кнопка внутри кнопки — не кнопка ни для кого.
   if (hull.max > 0) {
-    h += `<div class="row hullrow" data-desc="stat:hull"${tap('hull')}><span class="hico">♥</span><span class="hbar${pct < LIMP_PCT ? ' low' : ''}"><i style="width:${pct}%"></i></span><b${tone(mods?.incoming.tone)}${key}>${kfmt(hull.cur)}/${kfmt(hull.max)}</b>${fleetRepairChipsHtml(f)}</div>`;
+    h += `<div class="row hullrow" data-desc="stat:hull"${tap('hull')}><span class="hico">♥</span><span class="hbar${pct < LIMP_PCT ? ' low' : ''}"><i style="width:${pct}%"></i></span><b${tone(mods?.incoming.tone)}${key}>${kfmt(hull.cur)}/${kfmt(hull.max)}</b></div>`;
     if (sm.shield.max > 0)
       h += `<div class="row hullrow" data-desc="stat:shield"${tap('shield')}><span class="hico">◈</span><span class="hbar sh"><i style="width:${hullPct(sm.shield)}%"></i></span><b${tone(mods?.incoming.tone)}${key}>${kfmt(sm.shield.cur)}/${kfmt(sm.shield.max)}</b></div>`;
   }
@@ -641,18 +637,6 @@ function fleetSubNotes(f: Fleet, nTr: number): string {
 function fleetLandingNote(f: Fleet): string {
   if (!f.assaultLanding) return '';
   return ' · ⤓ ' + t('side.fleet.landing', { t: liveTimerHtml(f.assaultLanding.doneAt) });
-}
-
-/** Кнопка ремонта у полосы корпуса. */
-function fleetRepairChipsHtml(f: Fleet): string {
-  const ME = game.me();
-  // ХП-бар Bytro-стиля + ненавязчивый платный ремонт за кредиты — где угодно вне боя
-  // (цена — та же формула, что в гейте). Экспресса за металл у дока больше нет (заказ
-  // владельца 2026-11-01): у дока корпус чинится сам, постепенно. Условие кнопки —
-  // `repairOffer.ts` (REFM-90).
-  const repairCost = instantRepairCost(f, data);
-  if (!canRepair(f.owner === ME, !!f.battleId, repairCost)) return '';
-    return `<button class="chip-gold" data-act="instantrepair" data-arg="${f.id}" title="${t('side.fleet.repair.instant.title')}">🔧 ${repairCost}💰</button>`;
 }
 
 /** Строка минного заградителя. SM-3.5: заградитель ставит поле там, где стоит; правило
@@ -938,7 +922,7 @@ function fleetConsoleHtml(f: Fleet): string {
       tone: sm.shield.max > 0 ? incoming : 'neutral',
     },
   ];
-  let body = vitalsHtml(vitals, fleetRepairChipsHtml(f));
+  let body = vitalsHtml(vitals);
 
   // «Состав»: параметры с надбавками, метки эффектов, плитки кораблей с именами.
   const speed = mods ? mods.speed.value : sm.speed;

@@ -4063,7 +4063,6 @@ export const de: Record<string, string> = {
   'side.fleet.in-orbit': 'im Orbit',
   'side.fleet.ambush': '⟟ Hinterhalt an der {planet}-Gabelung · fängt jeden Verkehr nach {exits} ab',
   'side.fleet.on-lane': '⟜ hält auf der Route {lane} · {p}% zurückgelegt',
-  'side.fleet.repair.instant.title': 'Sofortige Rumpfreparatur für Credits',
   'side.fleet.mines.installing': 'Verlegung: {in}',
   'side.fleet.mines.lay': 'Minen legen',
   'side.fleet.mines.cooldown': 'Minen in {in}',

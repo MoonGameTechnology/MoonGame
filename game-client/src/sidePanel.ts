@@ -59,7 +59,7 @@ import type { ConsoleStat } from './fleetConsole';
 import { fleetAnchor } from './fleetGeometry';
 import { fleetCallsign } from './fleetName';
 import { displayUnit, esc, fmtEta, hl } from './format';
-import { cancelConstruction, data, canOrder, designateCapital, engageFleet, HOUR, instantRepairFleet, layMinesFleet, pulseFleetRadar, loadShuttle, mergeSquadron, resumeConstruction, setHoldPoint, setRallyPoint, splitFleet, splitSquadron, unloadShuttle } from './game';
+import { cancelConstruction, data, canOrder, designateCapital, engageFleet, HOUR, layMinesFleet, pulseFleetRadar, loadShuttle, mergeSquadron, resumeConstruction, setHoldPoint, setRallyPoint, splitFleet, splitSquadron, unloadShuttle } from './game';
 import { pcUi } from './graphicsPrefs';
 import { fleetHangar, planetHangar, transferPick } from './hangarPanel';
 import { armMissileAim } from './missileAim';
@@ -597,9 +597,7 @@ function onSideClick(ev: MouseEvent): void {
     return;
   }
   const bEl = (ev.target as HTMLElement).closest('button') as HTMLButtonElement | null;
-  // Параметр флота — всплывашка его надбавок. Кнопка ремонта в той же строке корпуса
-  // остаётся своей кнопкой: параметр забирает тап, только если он и есть нажатая кнопка
-  // или кнопки под пальцем нет вовсе.
+  // Тап по параметру открывает надбавки. Вложенная кнопка обрабатывает свой приказ.
   const statEl = (ev.target as HTMLElement).closest<HTMLElement>('[data-stat]');
   if (statEl?.dataset.stat && (!bEl || bEl === statEl || !statEl.contains(bEl))) {
     toggleStatPop(statEl.dataset.stat as ConsoleStat);
@@ -821,10 +819,6 @@ function onSideClick(ev: MouseEvent): void {
       playerOrder(setRocketMineMode(ME, selFleet, arg));
   } else if (act === 'rmdisarm') {
     if (selFleet) playerOrder(disarmRocketMine(ME, selFleet));
-  } else if (act === 'instantrepair') {
-    // Платный мгновенный ремонт: цена и отказы — на сервере; панель перерисуется
-    // по факту (полный бар = получилось), нотификаций-обещаний не даём.
-    playerOrder(instantRepairFleet(ME, arg || selFleet!));
   } else if (act === 'fleetinfo') {
     // Осматриваемый чужой флот живёт вне selFleet — действие относится к карточке.
     const id = panelFleet();

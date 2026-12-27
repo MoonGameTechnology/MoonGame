@@ -139,13 +139,13 @@ describe('MatchRoom — player-action deny-list (AVA-8)', () => {
 });
 
 describe('MatchRoom — bare path keeps to the gate catalog', () => {
-  // Host-issued types: a handler that would let the player name itself if it ever ran.
-  const HOST_TYPES = ['fleet.premiumRepair', 'pve.supply', 'arsenal.sync', 'seat.confirm'];
+  // Simulate a pinned kernel that still handles a retired order alongside host-only actions.
+  const nonClientTypes = ['fleet.instantRepair', 'fleet.premiumRepair', 'pve.supply', 'arsenal.sync', 'seat.confirm'];
   const hostModule: GameModule = {
     id: 'host-only-test',
     version: '1.0.0',
     setup(api) {
-      for (const type of HOST_TYPES) {
+      for (const type of nonClientTypes) {
         api.onAction(type, (a, h) => {
           h.state.players[a.playerId]!.name = type;
         });
@@ -172,11 +172,11 @@ describe('MatchRoom — bare path keeps to the gate catalog', () => {
     expect(peer.messages.at(-1)).toMatchObject({ type: 'rejection', actionId: 'early', code: 'E_GOLD_OFF' });
   });
 
-  it.each(HOST_TYPES)('refuses host-issued %s from the wire with the gate code', async (type) => {
+  it.each(nonClientTypes)('refuses non-client %s from the wire with the gate code', async (type) => {
     const r = defaultCatalogRoom();
     const p1 = new MemoryPeer();
     r.addPeer('p1', p1);
-    const sent: Action = { id: 'w1', type, playerId: 'p1', issuedAt: 1, payload: {} };
+    const sent: Action = { id: 'w1', type, playerId: 'p1', issuedAt: 1, payload: { fleetId: 'f1' } };
     await r.receive(
       'p1',
       p1,

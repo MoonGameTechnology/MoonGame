@@ -5277,7 +5277,6 @@ export const ru: Record<string, string> = {
   'side.fleet.in-orbit': 'на орбите',
   'side.fleet.ambush': '⟟ засада на развилке {planet} · ловит всех на тропе → {exits}',
   'side.fleet.on-lane': '⟜ стоит на трассе {lane} · {p}% пути',
-  'side.fleet.repair.instant.title': 'Мгновенный ремонт всего корпуса за кредиты',
   'side.fleet.mines.installing': 'Постановка: {in}',
   'side.fleet.mines.lay': 'Поставить мины',
   'side.fleet.mines.cooldown': 'Мины через {in}',

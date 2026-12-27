@@ -28,12 +28,11 @@ describe('окно флота — шапка', () => {
     expect(html).not.toContain('fc-bar');
   });
 
-  it('цвет значения — по тону, хромота — по порогу, ремонт — за полосами', () => {
-    const html = vitalsHtml([{ ...hull, tone: 'debuff', low: true, pct: 140 }], '<button>🔧</button>');
+  it('цвет значения — по тону, хромота — по порогу, полоса ограничена максимумом', () => {
+    const html = vitalsHtml([{ ...hull, tone: 'debuff', low: true, pct: 140 }]);
     expect(html).toContain('class="fc-vital hull low"');
     expect(html).toContain('class="fc-vv debuff"');
     expect(html).toContain('style="width:100%"'); // полоса не вылезает за край
-    expect(html).toContain('<span class="fc-repair"><button>🔧</button></span>');
   });
 });
 

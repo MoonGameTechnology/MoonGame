@@ -167,7 +167,7 @@ describe('мина не принимает общих приказов флот�
 
   it('ремонт, постоянные приказы и марш — отказ тем же кодом', () => {
     const damaged = world([{ ...mine('MINE', 'p1', { location: 'M' }), units: [{ unit: 'mine', count: 3, hp: 10, modules: ['mine_layer'] }] }]);
-    expect(code(damaged, act('fleet.instantRepair', 'p1', { fleetId: 'MINE' }))).toBe('E_MINE_PASSIVE');
+    expect(code(damaged, act('fleet.premiumRepair', 'p1', { fleetId: 'MINE' }))).toBe('E_MINE_PASSIVE');
     expect(code(s0, act('order.auto', 'p1', { fleetId: 'MINE', on: true }))).toBe('E_MINE_PASSIVE');
     expect(code(s0, act('fleet.forcemarch', 'p1', { fleetId: 'MINE', on: true }))).toBe('E_MINE_PASSIVE');
   });

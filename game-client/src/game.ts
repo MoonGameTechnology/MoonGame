@@ -99,12 +99,7 @@ export {
   type MarketSide,
   type MarketOrder,
 } from '../../packages/shared-core/src/index';
-export {
-  INSTANT_REPAIR_CREDITS_PER_HP,
-  missingHull,
-  instantRepairCost,
-  instantRepairModule,
-} from '../../packages/shared-core/src/index';
+export { missingHull } from '../../packages/shared-core/src/index';
 
 // --- fleets, shuttles, standing orders --------------------------------------
 export { fleetOpsModule, autoRallyModule } from '../../packages/shared-core/src/index';
@@ -211,10 +206,8 @@ export {
   orderRetreat,
   orderChain,
   forceMarchFleet,
-  instantRepairFleet,
   layMinesFleet,
   pulseFleetRadar,
-  premiumRepairFleet,
   buySupply,
   abandonRun,
   chainStamp,
