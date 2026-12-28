@@ -975,4 +975,5 @@ export { inspectBattle, type BattleReadout, type BattleModifier } from './state/
 export { hasTimeValue, resourceCardHours, resourceForHours } from './util/timeValue';
 export { finishesFree, speedupLeftHours, speedupPrice, type QueueRef } from './util/speedup';
 
+export { numberChart, worldNameSeed, worldNumbers, WORLD_NAME_COUNT } from './state/worldNumbers';
 export { pinChartCells } from './state/exploration';

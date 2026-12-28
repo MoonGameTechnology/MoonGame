@@ -27,6 +27,7 @@ import {
   terminalCasualties,
   CLIENT_ACTION_TYPES,
   diffState,
+  numberChart,
   hashState,
 } from '@void/shared-core';
 import type { AcceptedAction, ActionGate } from '@void/action-layer';
@@ -822,6 +823,7 @@ export class MatchRoom {
     const live = state === this.stateValue;
     const result = this.factions.project(state, playerId, this.data, this.projection, this.hostFog, live);
     this.provinceIntel.project(state, result.base, playerId, this.data, live);
+    numberChart(state, result.base); // Also cover pinned projections that predate stable chart names.
     return result;
   }
 

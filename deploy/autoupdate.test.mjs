@@ -474,6 +474,26 @@ describe('autoupdate.sh — подписанная TLS-пара', () => {
     expect(readFileSync(join(sb.state,'prepared-release'),'utf8')).toContain(`server=${NEW}\ncaddy=${NEW_EDGE}`);
     expect(sb.pair()).toBe('');
   });
+  it('повторяет подготовку с исходной подписанной парой после пересборки тега', async () => {
+    const sb = sandbox({ tls: true, lastGood: '', withCurrent: false });
+    const args = ['--prepare-bootstrap', '--reuse-pair'];
+    expect((await agent(sb, args)).code).toBe(1);
+    expect(sb.readLog()).not.toContain('imagetools inspect');
+    const pair = `version=1\nserver=${OLD}\ncaddy=${OLD_EDGE}\n`;
+    writeFileSync(join(sb.state, 'bootstrap-release'), pair);
+    expect((await agent(sb, args)).code).toBe(0);
+    expect(sb.readLog()).not.toContain('imagetools inspect');
+    for (const ref of [OLD, OLD_EDGE]) {
+      expect(sb.readLog()).toContain(`verify ${ref} by current`);
+      expect(sb.readLog()).toContain(`docker pull ${ref}`);
+    }
+    expect(readFileSync(join(sb.state, 'prepared-release'), 'utf8')).toBe(pair);
+    expect(sb.pair()).toBe('');
+    expect((await agent(sb, ['--bootstrap', '--reuse-pair'])).code).toBe(0);
+    expect(sb.readLog()).not.toContain('imagetools inspect');
+    expect(sb.readLog()).toContain(`update.sh(new) VOID_IMAGE=${OLD}`);
+    expect(sb.pair()).toBe(pair);
+  });
   it('ошибка выкатки возвращает оба прежних ref и не меняет checkpoint', async () => {
     const sb=sandbox({tls:true,newUpdateExit:1});
     const res=await agent(sb);
