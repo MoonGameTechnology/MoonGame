@@ -231,13 +231,30 @@ export function splitStackAt(stack: UnitStack, n: number): [UnitStack | undefine
   return [taken, rest];
 }
 
-/** Fold one stack list into another. Two stacks coalesce only when they share unit,
- *  loadout, service grade ({@link serviceKey}) AND are both full-health (no `hp`/`shieldHp` pool) — the same rule
- *  `findHealthyStack` uses. Merging on `hp` equality alone would fuse two damaged
- *  stacks into ONE pool (halving hull) and smear a fitted stack's modules over bare
- *  hulls; damaged/differently-fitted stacks stay separate (combat handles multiple
- *  stacks of one unit fine). Used by `fleet.merge`. */
-export function mergeStacks(base: UnitStack[], add: UnitStack[]): UnitStack[] {
+/** A split apportions the two pools by count. Rejoin equal shares so the next
+ *  volley rounds casualties once, just as it did before the maneuver. */
+function compatiblePools(a: UnitStack, b: UnitStack, fleetData?: GameData): boolean {
+  if (a.hp === undefined && b.hp === undefined && a.shieldHp === undefined && b.shieldHp === undefined)
+    return true;
+  const def = fleetData?.units[a.unit];
+  if (!fleetData || !def || def.domain !== 'space' || a.heroId || def.traits.includes('hero') ||
+      a.stationScale !== undefined || b.stationScale !== undefined) return false;
+  const sameShare = (x?: number, y?: number) => {
+    if (x === undefined || y === undefined) return x === y;
+    // Taking all but one ship leaves the rounding error of the original pool on that ship.
+    return Math.abs(x / a.count - y / b.count) <= 4 * Number.EPSILON * (x + y);
+  };
+  if (!sameShare(a.hp, b.hp) || !sameShare(a.shieldHp, b.shieldHp)) return false;
+  if (a.hp === undefined || b.hp === undefined) return true;
+  // Two independently wounded ships can have less than one full hull between
+  // them. Pooling those would cost an extra ship even on a glancing strike.
+  const hull = effectiveStat(def, a, fleetData, 'hp');
+  return !!hull && a.hp + b.hp > (a.count + b.count - 1) * hull;
+}
+
+/** Match unit, loadout and service grade. Only a fleet merger supplies the
+ *  ship data needed to recombine proportional damage pools. */
+export function mergeStacks(base: UnitStack[], add: UnitStack[], fleetData?: GameData): UnitStack[] {
   const clone = (st: UnitStack): UnitStack => ({
     ...st,
     ...(st.modules ? { modules: [...st.modules] } : {}),
@@ -247,18 +264,16 @@ export function mergeStacks(base: UnitStack[], add: UnitStack[]): UnitStack[] {
   const out = base.map(clone);
   for (const st of add) {
     const healthy = st.hp === undefined && st.shieldHp === undefined;
-    const match = healthy
-      ? out.find(
-          (o) =>
-            o.unit === st.unit && o.heroId === st.heroId &&
-            o.hp === undefined &&
-            o.shieldHp === undefined &&
-            o.armyGroup === st.armyGroup &&
-            moduleValueKey(o) === moduleValueKey(st) &&
-            serviceKey(o.battles) === serviceKey(st.battles),
-        )
-      : undefined;
+    const match = (healthy || fleetData) && out.find(o =>
+      o.unit === st.unit && o.heroId === st.heroId &&
+      o.armyGroup === st.armyGroup &&
+      serviceKey(o.battles) === serviceKey(st.battles) &&
+      moduleValueKey(o) === moduleValueKey(st) &&
+      compatiblePools(o, st, fleetData),
+    );
     if (match) {
+      if (match.hp !== undefined && st.hp !== undefined) match.hp += st.hp;
+      if (match.shieldHp !== undefined && st.shieldHp !== undefined) match.shieldHp += st.shieldHp;
       mergeMerit(match, st);
       copyMarks(st, match, 0, st.count, match.count);
       match.count += st.count;

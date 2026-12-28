@@ -41,6 +41,7 @@ import { effectiveStats } from '../util/loadout';
 import { loadoutKey } from '../util/stacks';
 import {
   INTERCEPT_TOL,
+  afterHullToll,
   isHostile,
   laneOccupancy,
   posAt,
@@ -190,9 +191,7 @@ function damageShips(h: HandlerContext, fleet: Fleet, hit: number, at: string, b
     const def = data.units[stack.unit];
     if (!def || def.domain !== 'space' || !(stack.count > 0)) continue;
     const eff = effectiveStats(def, stack, data);
-    const perHull = (eff.hp ?? 0) > 0 ? eff.hp! : 1;
-    const newHull = (1 - hit) * (stack.hp ?? stack.count * perHull);
-    const newCount = Math.ceil(newHull / perHull);
+    const { count: newCount, hp: newHull } = afterHullToll(stack, eff.hp, hit);
     if (!(newCount > 0) || newCount > stack.count) continue; // fail-secure: ни гибели флота, ни роста
     const value = captureCasualtyCost(h.state, [stack], data);
     const died = stack.count - newCount;
@@ -308,7 +307,7 @@ export const minefieldModule: GameModule = {
   // 2.1.0: ревью #1411 — мина не ставит мины; мины одной точки дороги срабатывают одним
   // подрывом с общим потолком; пополнение не назначает вторую встречу.
   // 2.2.0: заряды не вливаются в ракетную мину той же точки — она тоже отряд (SM-3.7a).
-  version: '2.3.2',
+  version: '2.3.3',
   setup(api) {
     api.onAction('fleet.layMines', (action, h) => {
       const { fleetId } = (action.payload ?? {}) as { fleetId?: unknown };

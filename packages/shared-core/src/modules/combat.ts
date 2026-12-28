@@ -22,6 +22,7 @@ import { orderBattleAttack, roundIntervalMs, scheduleTick } from '../util/battle
 import { opponentsAfterPeace, queueBattleClockRestore, restoreBattleClocks, retainBattleAfterRetreat, roadBattleSides } from '../util/battleContinuity';
 import {
   INTERCEPT_TOL,
+  afterHullToll,
   isAllied,
   isHostile,
   laneOccupancy,
@@ -85,11 +86,7 @@ function applyRetreatToll(fleet: Fleet, data: GameData, toll = RETREAT_TOLL): vo
       continue;
     }
     const eff = effectiveStats(def, stack, data);
-    const effHull = eff.hp ?? 0;
-    const perHull = effHull > 0 ? effHull : 1;
-    const maxHull = stack.count * perHull;
-    const newHull = (1 - toll) * (stack.hp ?? maxHull);
-    const newCount = newHull <= 0 ? 0 : Math.ceil(newHull / perHull);
+    const { count: newCount, hp: newHull } = afterHullToll(stack, eff.hp, toll);
     if (newCount <= 0 || newCount > stack.count) continue; // fail-secure: never grow
 
     const perShield = eff.shield ?? 0;
@@ -1082,7 +1079,7 @@ export const combatModule: GameModule = {
   // (резолюция владельца 2026-11-18, `util/battleLine.ts`).
   // 4.3.0: линия флотов вместо линии кораблей — N снова по кораблям флота, а сверх пяти
   // флотов державы каждый бьёт на 5/M (резолюция владельца 2026-11-19, MSB-13).
-  version: '4.6.6',
+  version: '4.6.7',
   setup(api) {
     // Заряд флота разряжается, как только перед ним появился враг: бой начался или флот в
     // него вступил. Раньше первого залпа — это хвост прошлого выстрела, а не новый.

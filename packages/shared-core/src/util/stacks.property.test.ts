@@ -226,7 +226,7 @@ describe('volley and damage', () => {
     ['damageUnits (echelons)', damageUnits],
     ['damageEvenly (bombardment)', damageEvenly],
   ] as const) {
-    it(`${name}: hull and ships only go down, every loss is reported, absorbed damage never exceeds the volley`, () => {
+    it(`${name}: hull and shields absorb the full volley up to capacity and every loss is reported`, () => {
       fc.assert(
         fc.property(
           arbStacks,
@@ -238,11 +238,12 @@ describe('volley and damage', () => {
               shield: shieldOf(units),
               counts: UNITS.map((u) => countOf(units, u)),
             };
-            const { survivors, deaths } = damage(units, volley, data);
+            const result = damage(units, volley, data);
+            const { survivors, deaths } = result;
             const absorbed =
               before.hull - hullOf(survivors) + (before.shield - shieldOf(survivors));
-            expect(absorbed).toBeGreaterThanOrEqual(-1e-6);
-            expect(absorbed).toBeLessThanOrEqual(volley + 1e-6 * Math.max(1, volley));
+            expect(absorbed).toBeCloseTo(Math.min(volley, before.hull + before.shield), 6);
+            if ('unspent' in result) expect(result.unspent).toBeCloseTo(volley - absorbed, 6);
             UNITS.forEach((u, i) => {
               const lost = deaths.filter((d) => d.unit === u).reduce((n, d) => n + d.count, 0);
               expect(countOf(survivors, u) + lost).toBe(before.counts[i]);
@@ -250,6 +251,9 @@ describe('volley and damage', () => {
             for (const s of survivors) {
               expect(Number.isInteger(s.count) && s.count > 0).toBe(true);
               expect(s.hp === undefined || (Number.isFinite(s.hp) && s.hp > 0)).toBe(true);
+              const per = PER_SHIP[s.unit]!;
+              expect(s.hp ?? 0).toBeLessThanOrEqual(s.count * per.hp);
+              expect(s.shieldHp ?? 0).toBeLessThanOrEqual(s.count * per.shield);
             }
             if (volley > before.hull + before.shield + 1e-6) expect(survivors).toHaveLength(0);
           },

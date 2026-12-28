@@ -123,14 +123,11 @@ const aura: HeroEffect = ({ heroId, hero, params, owner }, h) => {
   h.emit('hero.aura', { owner, heroId, ...buff });
 };
 
-/** Σ of `owner`'s living heroes' ACTIVE auras covering a fleet fighting at `at`. Mirrors
- *  HERO-5 `passiveBonus` but for the time-boxed `hero.effect.aura` buffs (`until > now`,
- *  hero within the aura's `radius` of the battle node). Deterministic (insertion order,
- *  addition); expired auras and hero-less matches contribute nothing. */
-function auraBonus(h: HandlerContext, owner: string, at: PlanetId, fleetId: string, side: 'attack' | 'defense'): number {
+/** Sum active auras covering the recipient fleet at the instant of the shot. */
+function auraBonus(h: HandlerContext, owner: string, fleetId: string, side: 'attack' | 'defense'): number {
   const heroes = h.state.heroes;
   if (heroes === undefined) return 0;
-  const here = auraRecipientPosition(h.state, at, h.ctx.now, fleetId);
+  const here = auraRecipientPosition(h.state, fleetId, h.ctx.now);
   if (!here) return 0;
   const now = h.ctx.now;
   let total = 0;
@@ -209,11 +206,11 @@ const reveal: HeroEffect = ({ heroId, hero, params, owner, target }, h) => {
  * float order is stable anyway). Reveals of DEAD heroes stop counting — the zone is the
  * hero's live radar picture, exactly like `auraBonus`.
  */
-function revealZoneFactor(h: HandlerContext, taking: string, at: PlanetId): number {
+function revealZoneFactor(h: HandlerContext, taking: string, fleetId: string): number {
   const heroes = h.state.heroes;
   if (heroes === undefined) return 1;
-  const here = h.state.planets[at]?.position;
-  if (here === undefined) return 1;
+  const here = auraRecipientPosition(h.state, fleetId, h.ctx.now);
+  if (!here) return 1;
   const now = h.ctx.now;
   let factor = 1;
   // Living heroes with a scan only, picked before the sort for the same reason as auras.
@@ -245,7 +242,7 @@ function revealZoneFactor(h: HandlerContext, taking: string, at: PlanetId): numb
 
 export const heroEffectsModule: GameModule = {
   id: 'heroEffects',
-  version: '1.7.0', // Interception is activated separately from attack orders.
+  version: '1.7.1', // Auras and scan effects use the fleet's actual position.
   setup(api) {
     registerPursuit(api);
     api.provideCapability<HeroEffect>('hero.effect.pursuit', castPursuit);
@@ -257,14 +254,14 @@ export const heroEffectsModule: GameModule = {
 
     // Use the fleet carried by each damage channel, including shots outside a battle.
     api.hook<number>('combat.damage.parallel', (points, args, h) => {
-      const { attacker, attackerFleet, location } = (args ?? {}) as DamageHookArgs;
-      if (!attackerFleet || !attacker || !location) return points;
-      return points + auraBonus(h, attacker, location, attackerFleet, 'attack');
+      const { attacker, attackerFleet } = (args ?? {}) as DamageHookArgs;
+      if (!attackerFleet || !attacker) return points;
+      return points + auraBonus(h, attacker, attackerFleet, 'attack');
     });
     api.hook<number>('combat.mitigation', (points, args, h) => {
-      const { defender, defenderFleet, location } = (args ?? {}) as DamageHookArgs;
-      if (!defenderFleet || !defender || !location) return points;
-      return points + auraBonus(h, defender, location, defenderFleet, 'defense');
+      const { defender, defenderFleet } = (args ?? {}) as DamageHookArgs;
+      if (!defenderFleet || !defender) return points;
+      return points + auraBonus(h, defender, defenderFleet, 'defense');
     });
 
     // PSI-LADDER → `combat.damage`, keyed off the side TAKING the hit (`args.defender`)
@@ -273,19 +270,14 @@ export const heroEffectsModule: GameModule = {
     // — different side, different question; ×-factors commute, so the two compose in
     // any order.
     //
-    // CORE-DMG-4: читается `defenderFleet` + `location`, а не `battleId` — зеркало
+    // CORE-DMG-4: позиция флота под ударом берётся по `defenderFleet` — зеркало
     // CORE-DMG-3. Зона освещена ПОЗИЦИОННО, и флот в ней одинаково уязвим, кто бы его
     // ни бил: ближний бой, ПВО мира, челноки, ракета. Бьют не флот (мир, гарнизон,
     // вылет челноков) — поля нет, лестница молчит: она про флоты, как и раньше.
     api.hook<number>('combat.damage', (base, args, h) => {
-      const { defender, defenderFleet, location } = (args ?? {}) as {
-        defender?: string | null;
-        defenderFleet?: string;
-        location?: string;
-      };
-      if (typeof defender !== 'string' || typeof defenderFleet !== 'string') return base;
-      if (typeof location !== 'string' || location === '') return base;
-      const factor = revealZoneFactor(h, defender, location);
+      const { defender, defenderFleet } = (args ?? {}) as DamageHookArgs;
+      if (!defenderFleet || !defender) return base;
+      const factor = revealZoneFactor(h, defender, defenderFleet);
       return factor !== 1 ? base * factor : base;
     });
   },

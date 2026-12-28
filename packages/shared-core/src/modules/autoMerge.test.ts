@@ -130,6 +130,13 @@ describe('autoMerge — долетевший флот вливается в св
     );
   });
 
+  it('recombines proportional hull pools when the second half arrives automatically', () => {
+    const s = world([fleet('R', 'p1', 'A', [['cruiser', 1]])]);
+    s.fleets.R!.units[0]!.hp = 35;
+    s.fleets.M!.units[0]!.hp = 70;
+    expect(arrive(s).state.fleets.R?.units).toEqual([{ unit: 'cruiser', count: 3, hp: 105 }]);
+  });
+
   it('стоявших несколько — в первого по id', () => {
     const adv = arrive(world([fleet('Z', 'p1', 'A', [['cruiser', 1]]), fleet('K', 'p1', 'A', [['cruiser', 1]])]));
     expect(adv.state.fleets.M).toBeUndefined();

@@ -200,7 +200,7 @@ export function shipCardModel(
     if (direct > 0) stats.push({ stat: 'airReturn', base: bare, effective: direct, delta: direct - bare });
   }
   for (const stat of Object.keys(MODULE_CYCLE_MINUTES) as (keyof typeof MODULE_CYCLE_MINUTES)[]) {
-    if (!stack.modules?.some((id) => (data.modules[id]?.effects.stats[stat] ?? 0) > 0)) continue;
+    if (!bays.some(bay => (bay.effect[stat] ?? 0) > 0)) continue;
     const minutes = fittedCycleSeconds([stack], stat, data) / 60;
     stats.push({ stat: stat + 'Cycle', base: minutes, effective: minutes, delta: 0 });
   }

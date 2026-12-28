@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { setLocale, t } from '../../localization/runtime';
 import { shippedGameData } from '../../data/bundle';
 import { shipCardModel } from '../../decisions/shipCard';
+import { moduleItemEffects } from './moduleProgression';
 import { shipCardHtml, type ShipCardHooks } from './shipCard';
 
 beforeAll(() => setLocale('ru'));
@@ -36,6 +37,20 @@ describe('карточка корабля — разметка (заказ вл�
     expect(html).toContain('name:cruiser <span class="sc-n">×2</span>');
     // Игроку — имена, а не id модулей.
     expect(html).not.toMatch(/>targeting_array</);
+  });
+
+  it('shows the same shield delay on upgraded plating and the fitted ship', () => {
+    const item = { itemId: 'plate', kind: 'module', form: 'instance', defId: 'ablative_plating',
+      grade: 5, rarity: 'mythic', soulbound: false, origin: 'drop', acquiredAt: 1 } as const;
+    const chip = moduleItemEffects(item).join(' ');
+    const ship = card({ unit: 'cruiser', count: 1, modules: [item.defId],
+      moduleStars: { [item.defId]: item.grade }, moduleRarity: { [item.defId]: item.rarity } });
+    for (const text of [chip, ship]) {
+      expect(text).toContain(t('module-cycle.shield-time'));
+      expect(text).toContain(t('module-cycle.minutes', { n: 51 }));
+    }
+    expect(moduleItemEffects({ ...item, grade: 4, rarity: 'unique' }).join(' '))
+      .not.toContain(t('module-cycle.shield-time'));
   });
 
   it('lists missile interception, aircraft interception, weak return fire and the fitted reload separately', () => {

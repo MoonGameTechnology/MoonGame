@@ -20,7 +20,7 @@ export function moduleItemEffects(item: ArsenalItem): string[] {
   if (!def || item.kind !== 'module') return [];
   const stars = item.grade ?? 0;
   const stats = contribution(item.defId, stars, data, item.rarity ?? def.rarity ?? 'simple');
-  return [...Object.entries(stats).map(([key, value]) => effectChip(key, value)), ...moduleCycleChips(def, data, stars)];
+  return [...Object.entries(stats).map(([key, value]) => effectChip(key, value)), ...moduleCycleChips(stats, data, stars)];
 }
 export function moduleItemHtml(item: ArsenalItem): string {
   if (item.kind !== 'module') return '';
@@ -49,7 +49,7 @@ function preview(item: ArsenalItem, q: ModuleUpgradeQuote): string {
     if (value === old) continue;
     lines.push(old ? `${t(STAT_KEY[key] ?? key)} · ${statAmount(key, old)} → ${statAmount(key, value)}` : effectChip(key, value));
   }
-  if (q.mode === 'stars') lines.push(...moduleCycleChips(def, data, q.grade, stars));
+  if (q.mode === 'stars') lines.push(...moduleCycleChips(after, data, q.grade, stars));
   else {
     const limits = data.sectorZeroStars;
     const cap = Math.min(limits.cap, limits.capByRarity?.[tier as keyof NonNullable<typeof limits.capByRarity>] ?? limits.cap);

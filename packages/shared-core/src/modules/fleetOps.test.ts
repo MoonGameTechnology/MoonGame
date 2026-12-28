@@ -354,6 +354,19 @@ describe('fleetOps — fleet.launch (scramble a garrison into a mobile fleet)', 
 });
 
 describe('fleetOps — fleet.merge (fuse two co-located idle fleets)', () => {
+  it('respects fitted hull capacity, module grades and veteran status on damaged ships', () => {
+    const kernel = createKernel([fleetOpsModule]);
+    const a = fleet('F1', 'p1', 'A', []);
+    const b = fleet('F2', 'p1', 'A', []);
+    const plated = { unit: 'cruiser', count: 1, modules: ['plating'], hp: 35 };
+    const critical = { ...plated, hp: 22 }; // 44 total would fit two bare cruisers, but not two plated ones.
+    a.units = [critical, { ...plated, battles: 2 }, { ...plated, moduleStars: { plating: 1 } }];
+    b.units = [critical, plated];
+    const s = stateWith({ players: [player('p1')], fleets: [a, b] });
+    const r = okApply(kernel.applyAction(s, merge('F1', 'F2'), ctx));
+    expect(r.state.fleets.F2!.units).toEqual([...b.units, ...a.units]);
+  });
+
   it('folds `from` into `into`, coalescing matching stacks, and deletes `from`', () => {
     const kernel = createKernel([fleetOpsModule]);
     const s = stateWith({

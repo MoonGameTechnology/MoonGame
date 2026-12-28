@@ -1,7 +1,8 @@
 import { timeScaleOf, type Context } from '../action/types';
-import { moduleStarMultiplier } from './loadout';
+import { moduleRarityBonus, moduleStarMultiplier } from './loadout';
+import { MS_PER_HOUR } from './time';
 import type { GameData } from '../data/schemas';
-import type { UnitStack } from '../state/gameState';
+import type { Fleet, UnitStack } from '../state/gameState';
 
 /** Only live carriers and installed modules can shorten a cycle. The strongest fitting
  * sets a shared fleet timer; a stored star on an unequipped item does nothing. */
@@ -10,8 +11,14 @@ export function moduleCycleStars(stacks: readonly UnitStack[], stat: string, dat
   for (const stack of stacks) {
     if (stack.count <= 0) continue;
     for (const id of stack.modules ?? []) {
-      if ((data.modules[id]?.effects.stats[stat] ?? 0) <= 0) continue;
-      best = Math.max(best, stack.moduleStars?.[id] ?? 0);
+      const stars = stack.moduleStars?.[id] ?? 0;
+      if (stars <= best) continue;
+      const def = data.modules[id];
+      if (!def) continue;
+      const rarity = stack.moduleRarity?.[id];
+      // Plating only gains its shield (and hence its cycle) at mythic rarity.
+      if ((def.effects.stats[stat] ?? 0) > 0 || (rarity && (moduleRarityBonus(def, rarity)[stat] ?? 0) > 0))
+        best = stars;
     }
   }
   return best;
@@ -38,4 +45,15 @@ export function fittedCycleSeconds(
 
 export function fittedCycleMs(stacks: readonly UnitStack[], stat: keyof typeof MODULE_CYCLE_MINUTES, ctx: Context): number {
   return fittedCycleSeconds(stacks, stat, ctx.data) * 1000 / timeScaleOf(ctx);
+}
+
+/** Slice the elapsed interval at the fitted recovery deadline, including offline advances. */
+export function recoveryHours(
+  from: number, to: number, fleet: Fleet,
+  stacks: readonly UnitStack[], stat: 'shield' | 'hullRepair', ctx: Context,
+): number {
+  const hit = fleet.lastDamagedAt ?? -Infinity;
+  const since = stat === 'shield' ? hit : Math.max(hit, fleet.lastCombatExitAt ?? -Infinity);
+  const ready = since === -Infinity ? since : since + fittedCycleMs(stacks, stat, ctx);
+  return Math.max(0, to - Math.max(from, ready)) * timeScaleOf(ctx) / MS_PER_HOUR;
 }

@@ -36,7 +36,7 @@ export function fuseFleets(h: HandlerContext, fromId: string, intoId: string, ow
   const from = h.state.fleets[fromId];
   const into = h.state.fleets[intoId];
   if (!from || !into) return;
-  into.units = mergeStacks(into.units, from.units);
+  into.units = mergeStacks(into.units, from.units, h.ctx.data);
   into.landing = mergeStacks(into.landing ?? [], from.landing ?? []);
   // Заказы на перевозку принадлежат кораблям. Переносим и адрес таймера,
   // сохраняя исходный срок и порядок относительно других событий в эту миллисекунду.

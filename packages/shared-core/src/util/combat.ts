@@ -238,6 +238,18 @@ export function stackHull(
   return { perShip, pool: stack.hp ?? stack.count * perShip };
 }
 
+/** A percentage hit (mine or retreat) cannot wipe out the last ship. Snap only
+ * arithmetic noise at a whole-ship boundary, including fractional fitted armour. */
+export function afterHullToll(stack: UnitStack, hp: number | undefined, fraction: number) {
+  const { perShip, pool } = stackHull(stack, hp);
+  const remaining = pool * (1 - fraction);
+  const hulls = remaining / perShip;
+  const count = remaining > 0
+    ? Math.max(1, Math.ceil(hulls - 8 * Number.EPSILON * hulls))
+    : 0;
+  return { count, hp: Math.min(remaining, count * perShip) };
+}
+
 /**
  * Damage ONE stack: spends `amount` on its shield, then its hull pool, and RETURNS
  * what the stack could not absorb. Whole ships/troops are lost as the pool drops;
@@ -285,7 +297,7 @@ function damageStack(
     deaths.push({ unit: stack.unit, count: lost });
   }
   stack.count = newCount;
-  stack.hp = newCount > 0 ? pool : 0;
+  stack.hp = Math.min(pool, newCount * perShip);
   // Dead ships take their shields with them: cap the pool at surviving capacity.
   if (shieldPerShip > 0) {
     stack.shieldHp = newCount > 0 ? Math.min(stack.shieldHp ?? 0, newCount * shieldPerShip) : 0;
