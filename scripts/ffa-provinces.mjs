@@ -94,3 +94,96 @@ function layDisk(cfg, total, { hole, cells, sectors, homes, add, FIXED, inside, 
   if (left) throw new Error(`${cfg.id}: no room for ${left} provinces the disk displaced`);
   return kept;
 }
+
+/**
+ * The board's outline. `ellipse` (default): an ellipse with a wavy rim — space has no straight
+ * edges (M2.9). `square`: a square of the same area, filled to its corners, so the rectangle
+ * the province mosaic is clipped by (`mosaicFrame`) is the board itself and no rim province
+ * runs out into an empty corner. `reach` is how far out a point is (1 on the rim), `rimDepth`
+ * how far in from the rim (0 on it).
+ */
+export function boardShape(shape, total, rnd, aspect = 1.25) {
+  if (shape === 'square') {
+    const half = Math.sqrt(total * CELL_AREA) / 2;
+    const reach = ([x, y]) => Math.max(Math.abs(x), Math.abs(y)) / half;
+    return {
+      rx: half,
+      ry: half,
+      area: 4 * half * half,
+      // A province may stand right at the edge: the rim row fills the board to its frame.
+      inside: (p, margin = 0) => reach(p) <= 1 - margin / half,
+      reach,
+      rimDepth: (p) => 1 - reach(p),
+    };
+  }
+  const ry = Math.sqrt((total * CELL_AREA) / (Math.PI * aspect));
+  const rx = ry * aspect;
+  const waves = [0, 1, 2].map(() => rnd() * Math.PI * 2);
+  const rimAt = (theta) =>
+    1 +
+    0.05 * Math.sin(3 * theta + waves[0]) +
+    0.035 * Math.sin(5 * theta + waves[1]) +
+    0.02 * Math.sin(7 * theta + waves[2]);
+  const reach = ([x, y]) => Math.hypot(x / rx, y / ry);
+  return {
+    rx,
+    ry,
+    area: Math.PI * rx * ry,
+    inside: ([x, y], margin = 0) =>
+      reach([x, y]) <= rimAt(Math.atan2(y / ry, x / rx)) - margin / ry,
+    reach,
+    rimDepth: ([x, y]) => rimAt(Math.atan2(y / ry, x / rx)) - reach([x, y]),
+  };
+}
+
+/** Initial seat tessellation. Keep the unrounded sites for the original boards. */
+export function relaxedStarts(seats, rnd, { rx, ry, area, inside, reach }) {
+  // ── starts: Lloyd's relaxation with the centre held by the black hole ──
+  const step = Math.sqrt(area / 40000);
+  const grid = [];
+  for (let y = -ry * 1.1; y <= ry * 1.1; y += step)
+    for (let x = -rx * 1.1; x <= rx * 1.1; x += step) if (inside([x, y])) grid.push([x, y]);
+  const sites = [[0, 0]];
+  // Best-candidate seeding spreads the first guess; Lloyd then evens out the cells.
+  while (sites.length < seats + 1) {
+    let best = null,
+      bestD = -1;
+    for (let k = 0; k < 30; k++) {
+      const p = grid[Math.floor(rnd() * grid.length)];
+      const d = Math.min(...sites.map((s) => dist(s, p)));
+      if (d > bestD) {
+        bestD = d;
+        best = p;
+      }
+    }
+    sites.push([...best]);
+  }
+  for (let it = 0; it < 80; it++) {
+    const sum = sites.map(() => [0, 0, 0]);
+    for (const p of grid) {
+      let k = 0,
+        kd = Infinity;
+      for (let i = 0; i < sites.length; i++) {
+        const d = (sites[i][0] - p[0]) ** 2 + (sites[i][1] - p[1]) ** 2;
+        if (d < kd) {
+          kd = d;
+          k = i;
+        }
+      }
+      sum[k][0] += p[0];
+      sum[k][1] += p[1];
+      sum[k][2]++;
+    }
+    for (let i = 1; i < sites.length; i++)
+      sites[i] = [sum[i][0] / sum[i][2], sum[i][1] / sum[i][2]];
+  }
+  const homes = sites.slice(1).map(([x, y]) => [Math.round(x / 10) * 10, Math.round(y / 10) * 10]);
+  // Seats are numbered around the map, outer ring first, so neighbouring slots are
+  // neighbouring places on the map and the order reads naturally on the setup screen.
+  homes.sort((a, b) => {
+    const ra = reach(a) > 0.62,
+      rb = reach(b) > 0.62;
+    return ra !== rb ? (ra ? -1 : 1) : Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0]);
+  });
+  return { sites, homes };
+}

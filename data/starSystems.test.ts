@@ -14,11 +14,20 @@ import team3 from './maps/team-3v3.json';
 import duel1 from './maps/duel-1.json';
 import ffa4 from './maps/ffa-4.json';
 import ffa20 from './maps/ffa-20.json';
+import pairedA from './mapLayouts/ffa-20-a.json';
+import pairedB from './mapLayouts/ffa-20-b.json';
 import ffa50 from './maps/ffa-50.json';
 import testbed from './maps/duel-testbed.json';
 import proving from './maps/proving-ground.json';
 
 const data = shippedGameData();
+const paired = [pairedA, pairedB].map((json) => parseMatchMap(json));
+const sharedClasses = [
+  'yellow_dwarf', 'red_giant', 'blue_giant', 'white_dwarf', 'pulsar', 'binary_star',
+  'yellow_dwarf', 'red_giant', 'blue_giant', 'white_dwarf',
+];
+const lights = (classes: string[]) =>
+  Object.fromEntries(classes.map((cls, i) => [`home_sun_${i + 1}`, cls]));
 
 /** Where each map's stars stand, and of which class. */
 const STARS: Array<[unknown, Record<string, string>]> = [
@@ -30,35 +39,12 @@ const STARS: Array<[unknown, Record<string, string>]> = [
   // Четыре звёздные системы (владелец 2026-11-19, «И ФФА на 4 тоже придумай и сделай»): своя
   // звезда за каждой столицей, все четыре класса разные.
   [ffa4, { home_sun_1: 'red_giant', home_sun_2: 'blue_giant', home_sun_3: 'yellow_dwarf', home_sun_4: 'white_dwarf' }],
-  // «Двадцать огней» — двадцать звёздных систем (владелец 2026-11-19, «И на 20»): звезда за
-  // каждой столицей, соседние места — разных классов (`scripts/ffa-systems.mjs`).
-  [
-    ffa20,
-    Object.fromEntries(
-      [
-        'yellow_dwarf',
-        'red_giant',
-        'blue_giant',
-        'white_dwarf',
-        'pulsar',
-        'binary_star',
-        'yellow_dwarf',
-        'red_giant',
-        'blue_giant',
-        'white_dwarf',
-        'pulsar',
-        'binary_star',
-        'red_giant',
-        'white_dwarf',
-        'pulsar',
-        'yellow_dwarf',
-        'red_giant',
-        'white_dwarf',
-        'yellow_dwarf',
-        'blue_giant',
-      ].map((cls, i) => [`home_sun_${i + 1}`, cls]),
-    ),
-  ],
+  // The corporation cuts still use the original twenty independent stars.
+  [ffa20, lights([
+    ...sharedClasses,
+    'pulsar', 'binary_star', 'red_giant', 'white_dwarf', 'pulsar',
+    'yellow_dwarf', 'red_giant', 'white_dwarf', 'yellow_dwarf', 'blue_giant',
+  ])],
   [ffa50, { suns_017: 'yellow_dwarf', suns_039: 'red_giant', suns_467: 'blue_giant', suns_495: 'white_dwarf' }],
   [testbed, { flare_2: 'pulsar' }],
   [proving, { C12R8: 'blue_giant' }],
@@ -79,7 +65,11 @@ const RING: Record<string, { kinds: string[]; world: string | null }> = {
 };
 const PLAIN = new Set(['asteroid', 'nebula', 'dead_world', 'ion_storm', 'dense_nebula', 'solar_flare']);
 
-const maps = STARS.map(([json, stars]) => [parseMatchMap(json), stars] as [MatchMap, Record<string, string>]);
+const maps = [
+  ...STARS.map(([json, stars]) => [parseMatchMap(json), stars] as const),
+  ...paired.map((map) => [map, lights(sharedClasses)] as const),
+];
+const cases = maps.map(([map, stars]) => [map.id + ' ' + map.seed, map, stars] as const);
 
 /** Every border of the mosaic, lane or sealed: who touches whom. */
 function bordersOf(map: MatchMap): Map<string, string[]> {
@@ -104,7 +94,7 @@ describe('звёздные системы — звезда в своей про�
     expect(family.sort()).toEqual(Object.keys(RING).sort());
   });
 
-  it.each(maps.map(([map, stars]) => [map.id, map, stars] as const))('%s: звёзды на своих местах', (_, map, stars) => {
+  it.each(cases)('%s: звёзды на своих местах', (_, map, stars) => {
     const found = Object.fromEntries(
       Object.entries(map.sectors)
         .filter(([, s]) => s.kind === 'star')
@@ -117,7 +107,7 @@ describe('звёздные системы — звезда в своей про�
     }
   });
 
-  it.each(maps.map(([map, stars]) => [map.id, map, stars] as const))(
+  it.each(cases)(
     '%s: к звезде нет ходов, и она не соседствует со столицей',
     (_, map, stars) => {
       const { paths } = matchMapEdges(map, data);
@@ -129,6 +119,29 @@ describe('звёздные системы — звезда в своей про�
       }
     },
   );
+
+  it.each(paired)('$seed: десять систем, у каждого кольца две независимые столицы напротив', (map) => {
+    const near = bordersOf(map);
+    const homes = Object.keys(map.sectors).filter((id) => !!map.slots[map.sectors[id]!.owner ?? '']);
+    const pairedHomes: string[] = [];
+    for (const [star, { kind, position }] of Object.entries(map.sectors)) {
+      if (kind !== 'star') continue;
+      const ring = near.get(star)!;
+      const pair = homes.filter((home) => near.get(home)!.some((n) => ring.includes(n)));
+      expect(pair, star).toHaveLength(2);
+      const a = map.sectors[pair[0]!]!;
+      const b = map.sectors[pair[1]!]!;
+      expect(a.kind).toBe('planet');
+      expect(b.kind).toBe('planet');
+      expect(map.slots[a.owner!]!.team).not.toBe(map.slots[b.owner!]!.team);
+      expect(near.get(pair[0]!)!).not.toContain(pair[1]);
+      expect((a.position.x + b.position.x) / 2).toBe(position.x);
+      expect((a.position.y + b.position.y) / 2).toBe(position.y);
+      pairedHomes.push(...pair);
+    }
+    expect(homes).toHaveLength(20);
+    expect(pairedHomes.sort()).toEqual(homes.sort());
+  });
 
   it('звезда любого класса стоит одним весом: место вокруг неё занимает кольцо', () => {
     // Тело с кольцом — около трёх провинций у каждой звезды (владелец 2026-11-19, макет колец),

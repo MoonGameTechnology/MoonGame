@@ -13,11 +13,13 @@ import { RING_OF, isCelestialRing, ringKindOf } from '../decisions/celestialRing
 import { shippedGameData } from './bundle';
 
 const data = shippedGameData();
-const dir = new URL('./maps/', import.meta.url);
-const maps: MatchMap[] = readdirSync(dir)
-  .filter((f) => f.endsWith('.json'))
-  .map((f) => parseMatchMap(JSON.parse(readFileSync(new URL(f, dir), 'utf8'))))
-  .filter((m) => Object.values(m.sectors).some((s) => ringKindOf(s) !== undefined || isCelestialRing(s.kind)));
+const maps = ['./maps/', './mapLayouts/'].flatMap((folder) => {
+  const dir = new URL(folder, import.meta.url);
+  return readdirSync(dir)
+    .filter((f) => f.endsWith('.json'))
+    .map((f) => [f.slice(0, -5), parseMatchMap(JSON.parse(readFileSync(new URL(f, dir), 'utf8')))] as const)
+    .filter(([, m]) => Object.values(m.sectors).some((s) => ringKindOf(s) !== undefined || isCelestialRing(s.kind)));
+});
 
 /** A lone disk province stands in for a rift on the two test maps (2026-11-10, before the
  *  rings): a hole in the map, not part of a ring. */
@@ -53,13 +55,15 @@ function mosaicOf(map: MatchMap) {
 
 describe('кольца вокруг тел — на каждой карте', () => {
   it('карты с телами найдены, и у каждого тела есть вид кольца', () => {
-    expect(maps.map((m) => m.id).sort()).toEqual(
-      ['duel-1', 'duel-testbed', 'ffa-20', 'ffa-4', 'ffa-50', 'proving-ground', 'team-2v2', 'team-3v3'],
+    expect(maps.map(([name]) => name).sort()).toEqual(
+      ['duel-1', 'duel-testbed', 'ffa-20', 'ffa-20-a', 'ffa-20-b', 'ffa-4', 'ffa-50', 'proving-ground', 'team-2v2', 'team-3v3'],
     );
+    for (const [name, map] of maps)
+      expect(map.id).toBe(name.startsWith('ffa-20-') ? 'ffa-20' : name);
     for (const kind of Object.values(RING_OF)) expect(data.sectorKinds[kind], kind).toBeDefined();
   });
 
-  it.each(maps.map((m) => [m.id, m] as const))('%s: тело касается только своего кольца, кольцо замкнуто', (_, map) => {
+  it.each(maps)('%s: тело касается только своего кольца, кольцо замкнуто', (_, map) => {
     const { near } = mosaicOf(map);
     for (const [body, s] of Object.entries(map.sectors)) {
       const kind = ringKindOf(s);
@@ -74,7 +78,7 @@ describe('кольца вокруг тел — на каждой карте', ()
     }
   });
 
-  it.each(maps.map((m) => [m.id, m] as const))('%s: каждая провинция кольца стоит в кольце своего тела', (_, map) => {
+  it.each(maps)('%s: каждая провинция кольца стоит в кольце своего тела', (_, map) => {
     const { near } = mosaicOf(map);
     const ringed = new Set(
       Object.keys(map.sectors).flatMap((id) => (ringKindOf(map.sectors[id]!) === undefined ? [] : near.get(id)!)),
@@ -83,7 +87,7 @@ describe('кольца вокруг тел — на каждой карте', ()
     expect(loose.sort()).toEqual(LONE_DISK[map.id] ?? []);
   });
 
-  it.each(maps.map((m) => [m.id, m] as const))('%s: тело с кольцом — около трёх провинций, клетка кольца не щель', (_, map) => {
+  it.each(maps)('%s: тело с кольцом — около трёх провинций, клетка кольца не щель', (_, map) => {
     const { near, share } = mosaicOf(map);
     for (const [body, s] of Object.entries(map.sectors)) {
       if (ringKindOf(s) === undefined) continue;

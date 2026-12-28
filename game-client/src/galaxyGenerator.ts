@@ -21,6 +21,8 @@ import ffaKit from '../../data/maps/ffa-4.json';
 import team2Kit from '../../data/maps/team-2v2.json';
 import team3Kit from '../../data/maps/team-3v3.json';
 import ffa20Kit from '../../data/maps/ffa-20.json';
+import twinA from '../../data/mapLayouts/ffa-20-a.json';
+import twinB from '../../data/mapLayouts/ffa-20-b.json';
 import ffa50Kit from '../../data/maps/ffa-50.json';
 
 
@@ -37,6 +39,8 @@ const KIT_JSON: Record<string, unknown> = {
   'team-2v2': team2Kit,
   'team-3v3': team3Kit,
   'ffa-20': ffa20Kit,
+  'ffa-20-a': twinA,
+  'ffa-20-b': twinB,
   'ffa-50': ffa50Kit,
 };
 const kits = new Map<string, MatchMap>();
@@ -45,6 +49,22 @@ export function kitOf(id: string): MatchMap {
   if (!kit) kits.set(id, (kit = parseMatchMap(KIT_JSON[id])));
   return kit;
 }
+
+// A pre-pairing match can still be joined. Tag only its public preview, leaving
+// the stored seed and the generator's mirror draw intact.
+export const ORIGINAL_FFA20 = 'classic-ffa20:';
+
+/** The AvA pool uses specific slots on the original board. Its server and previews
+ * share the ava: seed namespace (avaOrchestrator). Ordinary FFA matches pick a
+ * verified network before the separate mirror and terrain draws. */
+export function reshuffleKit(id: GeneratedMap, seed: string): MatchMap {
+  if (id !== 'ffa-20' || seed.startsWith('ava:') || seed.startsWith(ORIGINAL_FFA20))
+    return kitOf(MAPGEN.boards[id]!.kit);
+  if (seed === 'catalogue') return kitOf('ffa-20-a');
+  const rng = new Rng(seedRng('ffa-20-systems-v1/' + seed));
+  return kitOf(rng.nextInt(0, 2) === 0 ? 'ffa-20-a' : 'ffa-20-b');
+}
+
 export type Point = { x: number; y: number };
 type GalacticRegion = { id: string; group: string; labelKey: string; sectors: string[] };
 type Axial = readonly [number, number];
@@ -830,7 +850,10 @@ function addRegionalJunctions(layout: FfaLayout, state: GameState): void {
 export function generateGalaxy(id: GeneratedMap, seed: string): FfaLayout {
   // A reshuffled published map keeps the authored roads and distances by construction.
   if (MAPGEN.boards[id]!.layout === 'reshuffle') {
-    const layout = makeReshuffleCandidate(id, seed);
+    const original = id === 'ffa-20' && seed.startsWith(ORIGINAL_FFA20);
+    const draw = original ? seed.slice(ORIGINAL_FFA20.length) : seed;
+    const layout = makeReshuffleCandidate(id, draw, reshuffleKit(id, seed));
+    layout.map.seed = seed;
     explorationRegions(layout.map, true);
     return layout;
   }
