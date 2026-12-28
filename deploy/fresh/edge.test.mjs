@@ -50,6 +50,18 @@ function fixture(apk = false) {
     'docker-compose.release-tls.yml',
   ])
     cpSync(join(deploy, name), join(release, name));
+  // Both the simulated stack and the real offline Compose check need the
+  // production owner for this one file. Still test its actual permissions.
+  const ownership = join(root, 'ownership');
+  mkdirSync(ownership);
+  writeFileSync(
+    join(ownership, 'stat'),
+    `#!/bin/bash
+if [[ "$*" == "-c %u $SANDBOX/var/lib/moongame-transport/prod/compose.yml" ]]; then echo 0; else exec /usr/bin/stat "$@"; fi
+`,
+    { mode: 0o700 },
+  );
+  const offlinePath = ownership + ':' + process.env.PATH;
   const profile = join(ops, 'transport/profile.example.json');
   const spec = JSON.parse(read(profile));
   spec.app.uid = spec.db.uid = process.getuid();
@@ -69,7 +81,7 @@ function fixture(apk = false) {
   for (const name of ['docker', 'id', 'systemctl', 'chown', 'openssl', 'curl'])
     writeFileSync(join(bin, name), mock, { mode: 0o755 });
   const env = {
-    PATH: bin + ':' + process.env.PATH,
+    PATH: bin + ':' + offlinePath,
     SANDBOX: root,
     STATE_DIR: state,
     RELEASE_DEPLOY: release,
@@ -93,7 +105,7 @@ function fixture(apk = false) {
   const config = () =>
     JSON.parse(
       execFileSync('bash', [join(release, 'stack.sh'), 'config', '--format', 'json'], {
-        env: { ...env, PATH: process.env.PATH },
+        env: { ...env, PATH: offlinePath },
         cwd: root,
         timeout: 10000,
       }),
@@ -105,7 +117,7 @@ const mock = String.raw`#!/bin/bash
 set -eu
 case "$(basename "$0")" in
   chown) exit 0;;
-  id) echo 987;;
+  id) if [[ $* == "-u moon-observer" ]]; then echo 987; else exec /usr/bin/id "$@"; fi;;
   systemctl) echo "$*" >>"$SANDBOX/control";;
   openssl)
     if [[ $1 == rand ]]; then

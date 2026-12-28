@@ -57,9 +57,18 @@ COMPOSE_TRANSPORT_FILE=${local('transport')}
 
   // Exercise the real stack and production preflight. There is no Docker
   // binary in the fixture PATH. The mock records argv and names, never values.
-  for (const cmd of ['bash', 'cat', 'dirname', 'id', 'openssl', 'sed', 'stat', 'tail']) {
+  for (const cmd of ['bash', 'cat', 'dirname', 'id', 'openssl', 'sed', 'tail']) {
     symlinkSync(`/usr/bin/${cmd}`, local(cmd));
   }
+  // Only the private transport overlay would be owned by root on the server.
+  // Keep the real mode and all other owner checks on unprivileged CI workers.
+  put(
+    'stat',
+    `#!/bin/bash
+if [[ "$*" == "-c %u $STATE_DIR/transport" ]]; then echo 0; else exec /usr/bin/stat "$@"; fi
+`,
+  );
+  chmodSync(local('stat'), 0o700);
   put(
     'docker',
     `#!/bin/bash
