@@ -113,8 +113,13 @@ describe('имя мира в исследовании', () => {
   it.each(['ffa-20', 'ffa-50'] as const)('на %s открытие одноимённых миров не меняет подпись', mapId => {
     const seats = networkSeatPlan('ffa', mapId);
     const state = newGame({ mapId, seats, layoutSeed: 'review-1', seed: 'sim', darkFog: true });
-    const seat = seats[mapId === 'ffa-20' ? 0 : 2]!;
-    const id = state.planets[seat.start]!.links![0]!;
+    // A different road network changes which opening world has a duplicate name.
+    const allNames = worldNames(Object.keys(state.planets));
+    const collision = seats
+      .flatMap(seat => state.planets[seat.start]!.links!.map(id => ({ seat, id })))
+      .find(({ id }) => planetName(id) !== allNames.get(id));
+    expect(collision).toBeDefined();
+    const { seat, id } = collision!;
     const expected = worldName(state, id);
     const chart = new SoloChart();
     const survey = ((state.surveyed ??= {})[seat.id] ??= {});

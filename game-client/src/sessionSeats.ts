@@ -4,6 +4,7 @@
  * (SLIM-6) unchanged.
  */
 import type { GameState } from '../../packages/shared-core/src/index';
+import { ORIGINAL_FFA20 } from './galaxyGenerator';
 import { PLAYABLE_FACTIONS, networkLayoutOf, type NetworkMatchMode } from './matchSetup';
 
 export function availableSessionHouses(
@@ -24,11 +25,14 @@ export function sessionSeatLayout(
   // The homeworld from the match's setup, never from live ownership (which would
   // retell every capture and loss to whoever reads the layout).
   const plan = networkLayoutOf(state, mode);
+  const seed = state.match.darkFog ? undefined : state.mapGeography?.seed;
+  const original = state.mapId === 'ffa-20' && state.planets.home_sun_20;
   const starts = new Map(plan.map((seat) => [seat.id, seat.start]));
   return {
     ...(state.match.randomSpawn ? { randomSpawn: true } : {}),
     mapId: state.mapId ?? 'nexus',
-    layoutSeed: state.match.darkFog ? undefined : state.mapGeography?.seed,
+    layoutSeed: original && seed && !seed.startsWith('ava:') && !seed.startsWith(ORIGINAL_FFA20)
+      ? ORIGINAL_FFA20 + seed : seed,
     houses: availableSessionHouses(state, mode, plan),
     ended: state.match.status === 'ended',
     seats: Object.values(state.players)

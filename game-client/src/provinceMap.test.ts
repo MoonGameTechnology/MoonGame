@@ -169,21 +169,26 @@ describe('мозаика ОДНА на всех, кто её строит (REFM-
   });
 });
 
+const root = path.resolve(__dirname, '..', '..');
+const mapFiles = ['maps', 'mapLayouts'].flatMap((folder) =>
+  readdirSync(path.join(root, 'data', folder))
+    .filter((f) => f.endsWith('.json'))
+    .map((f) => [f.slice(0, -5), path.join(root, 'data', folder, f)] as const),
+);
+const byName = new Map(mapFiles);
+const read = (id: string) => parseMatchMap(JSON.parse(readFileSync(byName.get(id)!, 'utf8')));
+
 describe('СТОРОЖ: рендер рисует ту же мозаику, что играет ядро', () => {
   // Этот тест — исполняемая часть правила 1. Рендер собирает семена САМ, и единственный
   // способ не разойтись с ядром — собирать их из того же набора секторов. Разойдясь, он
   // не падает и ничего не сообщает: игрок просто видит границу там, где пути нет, и не
   // видит там, где путь есть. На `pve-2` так и было — 29 границ вместо 57.
-  const root = path.resolve(__dirname, '..', '..');
   const data = loadGameData((name) =>
     JSON.parse(readFileSync(path.join(root, 'data', name), 'utf8')),
   );
-  const files = readdirSync(path.join(root, 'data', 'maps')).filter((f) => f.endsWith('.json'));
 
-  it.each(files)('%s: границы рендера = границы ядра', (file) => {
-    const map = parseMatchMap(
-      JSON.parse(readFileSync(path.join(root, 'data', 'maps', file), 'utf8')),
-    );
+  it.each([...byName.keys()])('%s: границы рендера = границы ядра', (id) => {
+    const map = read(id);
     const nodes = Object.keys(map.sectors)
       .sort()
       .map((id) => ({ id, sector: map.sectors[id]!.kind }));
@@ -211,12 +216,7 @@ describe('СТОРОЖ: рендер рисует ту же мозаику, чт
 // углы длинными клиньями, а их границы — длинными параллельными линиями через пустоту
 // (жалоба владельца 2026-11-09). Карта кончается по своему ободу (`edge: 'hull'`).
 describe('край карты — по контуру провинций, без растянутых крайних (владелец 2026-11-17)', () => {
-  const root = path.resolve(__dirname, '..', '..');
-  const read = (id: string) =>
-    parseMatchMap(JSON.parse(readFileSync(path.join(root, 'data', 'maps', `${id}.json`), 'utf8')));
-  const ids = readdirSync(path.join(root, 'data', 'maps'))
-    .filter((f) => f.endsWith('.json'))
-    .map((f) => f.slice(0, -5));
+  const ids = [...byName.keys()];
   /** Где край ещё рамка: главы, чьи проходы выверены под сюжет и волны (глава VI прячет
    *  дрейф за внешней станцией, глава I — путь роя), и выведенные из пула малые карты AvA,
    *  на которых доигрываются начатые бои. Контур передвинул бы их проходы и дороги. */

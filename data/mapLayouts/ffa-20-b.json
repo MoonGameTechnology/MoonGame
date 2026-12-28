@@ -1,0 +1,6892 @@
+{
+  "id": "ffa-20",
+  "seed": "twin-10-156",
+  "edge": "hull",
+  "sectors": {
+    "home_1": {
+      "position": {
+        "x": -4926,
+        "y": -510
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "owner": "slot_1",
+      "buildings": [
+        {
+          "type": "mine"
+        },
+        {
+          "type": "shipyard",
+          "level": 2
+        }
+      ],
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 3
+        }
+      ]
+    },
+    "opening_1_1": {
+      "position": {
+        "x": -4815,
+        "y": -264
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "opening_1_2": {
+      "position": {
+        "x": -5190,
+        "y": -455
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "oceanic",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "home_2": {
+      "position": {
+        "x": -4414,
+        "y": -1540
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "owner": "slot_2",
+      "buildings": [
+        {
+          "type": "mine"
+        },
+        {
+          "type": "shipyard",
+          "level": 2
+        }
+      ],
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 3
+        }
+      ]
+    },
+    "opening_2_1": {
+      "position": {
+        "x": -4623,
+        "y": -1710
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "opening_2_2": {
+      "position": {
+        "x": -4170,
+        "y": -1656
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "oceanic",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "home_3": {
+      "position": {
+        "x": -1696,
+        "y": -4381
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "owner": "slot_3",
+      "buildings": [
+        {
+          "type": "mine"
+        },
+        {
+          "type": "shipyard",
+          "level": 2
+        }
+      ],
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 3
+        }
+      ]
+    },
+    "opening_3_1": {
+      "position": {
+        "x": -1790,
+        "y": -4128
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "opening_3_2": {
+      "position": {
+        "x": -1915,
+        "y": -4539
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "oceanic",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "home_4": {
+      "position": {
+        "x": -674,
+        "y": -4909
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "owner": "slot_4",
+      "buildings": [
+        {
+          "type": "mine"
+        },
+        {
+          "type": "shipyard",
+          "level": 2
+        }
+      ],
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 3
+        }
+      ]
+    },
+    "opening_4_1": {
+      "position": {
+        "x": -566,
+        "y": -5157
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "opening_4_2": {
+      "position": {
+        "x": -434,
+        "y": -4785
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "oceanic",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "home_5": {
+      "position": {
+        "x": 2877,
+        "y": -3767
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "owner": "slot_5",
+      "buildings": [
+        {
+          "type": "mine"
+        },
+        {
+          "type": "shipyard",
+          "level": 2
+        }
+      ],
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 3
+        }
+      ]
+    },
+    "opening_5_1": {
+      "position": {
+        "x": 2638,
+        "y": -3642
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "opening_5_2": {
+      "position": {
+        "x": 2827,
+        "y": -4032
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "oceanic",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "home_6": {
+      "position": {
+        "x": 3623,
+        "y": -2893
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "owner": "slot_6",
+      "buildings": [
+        {
+          "type": "mine"
+        },
+        {
+          "type": "shipyard",
+          "level": 2
+        }
+      ],
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 3
+        }
+      ]
+    },
+    "opening_6_1": {
+      "position": {
+        "x": 3893,
+        "y": -2896
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "opening_6_2": {
+      "position": {
+        "x": 3590,
+        "y": -2625
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "oceanic",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "home_7": {
+      "position": {
+        "x": 4059,
+        "y": 107
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "owner": "slot_7",
+      "buildings": [
+        {
+          "type": "mine"
+        },
+        {
+          "type": "shipyard",
+          "level": 2
+        }
+      ],
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 3
+        }
+      ]
+    },
+    "opening_7_1": {
+      "position": {
+        "x": 4178,
+        "y": -135
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "opening_7_2": {
+      "position": {
+        "x": 4284,
+        "y": 256
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "oceanic",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "home_8": {
+      "position": {
+        "x": 4074,
+        "y": 2929
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "owner": "slot_8",
+      "buildings": [
+        {
+          "type": "mine"
+        },
+        {
+          "type": "shipyard",
+          "level": 2
+        }
+      ],
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 3
+        }
+      ]
+    },
+    "opening_8_1": {
+      "position": {
+        "x": 4320,
+        "y": 2818
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "opening_8_2": {
+      "position": {
+        "x": 4160,
+        "y": 3185
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "oceanic",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "home_9": {
+      "position": {
+        "x": 1623,
+        "y": 4377
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "owner": "slot_9",
+      "buildings": [
+        {
+          "type": "mine"
+        },
+        {
+          "type": "shipyard",
+          "level": 2
+        }
+      ],
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 3
+        }
+      ]
+    },
+    "opening_9_1": {
+      "position": {
+        "x": 1755,
+        "y": 4141
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "opening_9_2": {
+      "position": {
+        "x": 1797,
+        "y": 4583
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "oceanic",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "home_10": {
+      "position": {
+        "x": 477,
+        "y": 4483
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "owner": "slot_10",
+      "buildings": [
+        {
+          "type": "mine"
+        },
+        {
+          "type": "shipyard",
+          "level": 2
+        }
+      ],
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 3
+        }
+      ]
+    },
+    "opening_10_1": {
+      "position": {
+        "x": 255,
+        "y": 4637
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "opening_10_2": {
+      "position": {
+        "x": 337,
+        "y": 4252
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "oceanic",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "home_11": {
+      "position": {
+        "x": -3017,
+        "y": 3625
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "owner": "slot_11",
+      "buildings": [
+        {
+          "type": "mine"
+        },
+        {
+          "type": "shipyard",
+          "level": 2
+        }
+      ],
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 3
+        }
+      ]
+    },
+    "opening_11_1": {
+      "position": {
+        "x": -2747,
+        "y": 3627
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "opening_11_2": {
+      "position": {
+        "x": -3081,
+        "y": 3887
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "oceanic",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "home_12": {
+      "position": {
+        "x": -3833,
+        "y": 2815
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "owner": "slot_12",
+      "buildings": [
+        {
+          "type": "mine"
+        },
+        {
+          "type": "shipyard",
+          "level": 2
+        }
+      ],
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 3
+        }
+      ]
+    },
+    "opening_12_1": {
+      "position": {
+        "x": -4097,
+        "y": 2870
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "opening_12_2": {
+      "position": {
+        "x": -3826,
+        "y": 2545
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "oceanic",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "home_13": {
+      "position": {
+        "x": -2063,
+        "y": -1197
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "owner": "slot_13",
+      "buildings": [
+        {
+          "type": "mine"
+        },
+        {
+          "type": "shipyard",
+          "level": 2
+        }
+      ],
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 3
+        }
+      ]
+    },
+    "opening_13_1": {
+      "position": {
+        "x": -2202,
+        "y": -1429
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "opening_13_2": {
+      "position": {
+        "x": -1794,
+        "y": -1215
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "oceanic",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "home_14": {
+      "position": {
+        "x": 340,
+        "y": -2766
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "owner": "slot_14",
+      "buildings": [
+        {
+          "type": "mine"
+        },
+        {
+          "type": "shipyard",
+          "level": 2
+        }
+      ],
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 3
+        }
+      ]
+    },
+    "opening_14_1": {
+      "position": {
+        "x": 94,
+        "y": -2654
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "opening_14_2": {
+      "position": {
+        "x": 339,
+        "y": -3036
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "oceanic",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "home_15": {
+      "position": {
+        "x": 1380,
+        "y": -2274
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "owner": "slot_15",
+      "buildings": [
+        {
+          "type": "mine"
+        },
+        {
+          "type": "shipyard",
+          "level": 2
+        }
+      ],
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 3
+        }
+      ]
+    },
+    "opening_15_1": {
+      "position": {
+        "x": 1626,
+        "y": -2385
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "opening_15_2": {
+      "position": {
+        "x": 1397,
+        "y": -2005
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "oceanic",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "home_16": {
+      "position": {
+        "x": 2921,
+        "y": -57
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "owner": "slot_16",
+      "buildings": [
+        {
+          "type": "mine"
+        },
+        {
+          "type": "shipyard",
+          "level": 2
+        }
+      ],
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 3
+        }
+      ]
+    },
+    "opening_16_1": {
+      "position": {
+        "x": 2728,
+        "y": 131
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "opening_16_2": {
+      "position": {
+        "x": 2795,
+        "y": -296
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "oceanic",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "home_17": {
+      "position": {
+        "x": 3226,
+        "y": 2151
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "owner": "slot_17",
+      "buildings": [
+        {
+          "type": "mine"
+        },
+        {
+          "type": "shipyard",
+          "level": 2
+        }
+      ],
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 3
+        }
+      ]
+    },
+    "opening_17_1": {
+      "position": {
+        "x": 2956,
+        "y": 2142
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "opening_17_2": {
+      "position": {
+        "x": 3270,
+        "y": 1885
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "oceanic",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "home_18": {
+      "position": {
+        "x": 208,
+        "y": 2258
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "owner": "slot_18",
+      "buildings": [
+        {
+          "type": "mine"
+        },
+        {
+          "type": "shipyard",
+          "level": 2
+        }
+      ],
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 3
+        }
+      ]
+    },
+    "opening_18_1": {
+      "position": {
+        "x": 431,
+        "y": 2106
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "opening_18_2": {
+      "position": {
+        "x": 343,
+        "y": 2492
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "oceanic",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "home_19": {
+      "position": {
+        "x": -938,
+        "y": 2152
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "owner": "slot_19",
+      "buildings": [
+        {
+          "type": "mine"
+        },
+        {
+          "type": "shipyard",
+          "level": 2
+        }
+      ],
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 3
+        }
+      ]
+    },
+    "opening_19_1": {
+      "position": {
+        "x": -1034,
+        "y": 2404
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "opening_19_2": {
+      "position": {
+        "x": -1140,
+        "y": 1973
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "oceanic",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "home_20": {
+      "position": {
+        "x": -2587,
+        "y": -173
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "owner": "slot_20",
+      "buildings": [
+        {
+          "type": "mine"
+        },
+        {
+          "type": "shipyard",
+          "level": 2
+        }
+      ],
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 3
+        }
+      ]
+    },
+    "opening_20_1": {
+      "position": {
+        "x": -2540,
+        "y": 93
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "opening_20_2": {
+      "position": {
+        "x": -2856,
+        "y": -156
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "oceanic",
+      "garrison": [
+        {
+          "unit": "militia",
+          "count": 2
+        }
+      ]
+    },
+    "heart": {
+      "position": {
+        "x": -12,
+        "y": -38
+      },
+      "kind": "black_hole",
+      "terrain": "deep_void",
+      "size": 1.4
+    },
+    "lights_001": {
+      "position": {
+        "x": -3122,
+        "y": -3016
+      },
+      "kind": "dead_world",
+      "terrain": "dust_lane",
+      "planetType": "crystalline"
+    },
+    "lights_002": {
+      "position": {
+        "x": -2615,
+        "y": -3009
+      },
+      "kind": "asteroid",
+      "terrain": "dust_lane"
+    },
+    "lights_003": {
+      "position": {
+        "x": -2975,
+        "y": -3372
+      },
+      "kind": "asteroid",
+      "terrain": "dust_lane"
+    },
+    "lights_004": {
+      "position": {
+        "x": -2604,
+        "y": -3385
+      },
+      "kind": "asteroid",
+      "terrain": "asteroid_field"
+    },
+    "lights_005": {
+      "position": {
+        "x": -2523,
+        "y": -2624
+      },
+      "kind": "asteroid",
+      "terrain": "asteroid_field"
+    },
+    "lights_006": {
+      "position": {
+        "x": -3288,
+        "y": -2669
+      },
+      "kind": "asteroid",
+      "terrain": "asteroid_field"
+    },
+    "lights_007": {
+      "position": {
+        "x": -3529,
+        "y": -3448
+      },
+      "kind": "planet",
+      "terrain": "asteroid_field",
+      "planetType": "gas_giant"
+    },
+    "lights_008": {
+      "position": {
+        "x": -2892,
+        "y": -2290
+      },
+      "kind": "asteroid",
+      "terrain": "asteroid_field"
+    },
+    "lights_009": {
+      "position": {
+        "x": -3220,
+        "y": -3743
+      },
+      "kind": "asteroid",
+      "terrain": "asteroid_field"
+    },
+    "lights_010": {
+      "position": {
+        "x": -3656,
+        "y": -3001
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_011": {
+      "position": {
+        "x": -2601,
+        "y": -3893
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_012": {
+      "position": {
+        "x": -2254,
+        "y": -3704
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_013": {
+      "position": {
+        "x": -3932,
+        "y": -3364
+      },
+      "kind": "asteroid_cluster",
+      "terrain": "asteroid_cluster"
+    },
+    "lights_014": {
+      "position": {
+        "x": -2274,
+        "y": -2089
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_015": {
+      "position": {
+        "x": -3208,
+        "y": -4226
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_016": {
+      "position": {
+        "x": -3737,
+        "y": -2164
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_017": {
+      "position": {
+        "x": -2554,
+        "y": -4268
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran"
+    },
+    "lights_018": {
+      "position": {
+        "x": -4199,
+        "y": -2606
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_019": {
+      "position": {
+        "x": -2558,
+        "y": -4626
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_020": {
+      "position": {
+        "x": -4731,
+        "y": -2340
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_021": {
+      "position": {
+        "x": -2571,
+        "y": -5125
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran"
+    },
+    "lights_022": {
+      "position": {
+        "x": 1005,
+        "y": -4281
+      },
+      "kind": "dead_world",
+      "terrain": "dust_lane",
+      "planetType": "crystalline"
+    },
+    "lights_023": {
+      "position": {
+        "x": 1204,
+        "y": -4579
+      },
+      "kind": "asteroid",
+      "terrain": "dust_lane"
+    },
+    "lights_024": {
+      "position": {
+        "x": 597,
+        "y": -4697
+      },
+      "kind": "asteroid",
+      "terrain": "dust_lane"
+    },
+    "lights_025": {
+      "position": {
+        "x": 1356,
+        "y": -4209
+      },
+      "kind": "asteroid",
+      "terrain": "asteroid_field"
+    },
+    "lights_026": {
+      "position": {
+        "x": 443,
+        "y": -4319
+      },
+      "kind": "asteroid",
+      "terrain": "asteroid_field"
+    },
+    "lights_027": {
+      "position": {
+        "x": 1595,
+        "y": -4739
+      },
+      "kind": "asteroid",
+      "terrain": "asteroid_field"
+    },
+    "lights_028": {
+      "position": {
+        "x": 999,
+        "y": -5234
+      },
+      "kind": "planet",
+      "terrain": "asteroid_field",
+      "planetType": "gas_giant"
+    },
+    "lights_029": {
+      "position": {
+        "x": 202,
+        "y": -4696
+      },
+      "kind": "asteroid",
+      "terrain": "asteroid_field"
+    },
+    "lights_030": {
+      "position": {
+        "x": 1838,
+        "y": -4381
+      },
+      "kind": "asteroid",
+      "terrain": "asteroid_field"
+    },
+    "lights_031": {
+      "position": {
+        "x": 1374,
+        "y": -5343
+      },
+      "kind": "asteroid",
+      "terrain": "asteroid_field"
+    },
+    "lights_032": {
+      "position": {
+        "x": 269,
+        "y": -5147
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_033": {
+      "position": {
+        "x": 601,
+        "y": -5422
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_034": {
+      "position": {
+        "x": 2050,
+        "y": -4678
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran"
+    },
+    "lights_035": {
+      "position": {
+        "x": 1980,
+        "y": -5043
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_036": {
+      "position": {
+        "x": 1602,
+        "y": -5643
+      },
+      "kind": "asteroid_cluster",
+      "terrain": "asteroid_cluster"
+    },
+    "lights_037": {
+      "position": {
+        "x": 1051,
+        "y": -5843
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_038": {
+      "position": {
+        "x": 614,
+        "y": -5821
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran"
+    },
+    "lights_039": {
+      "position": {
+        "x": 96,
+        "y": -5689
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_040": {
+      "position": {
+        "x": 2157,
+        "y": -5472
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_041": {
+      "position": {
+        "x": 2456,
+        "y": -4877
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_042": {
+      "position": {
+        "x": -295,
+        "y": -5473
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran"
+    },
+    "lights_043": {
+      "position": {
+        "x": -240,
+        "y": -5901
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_044": {
+      "position": {
+        "x": -3789,
+        "y": 792
+      },
+      "kind": "dead_world",
+      "terrain": "dust_lane",
+      "planetType": "crystalline"
+    },
+    "lights_045": {
+      "position": {
+        "x": -4239,
+        "y": 589
+      },
+      "kind": "asteroid",
+      "terrain": "dust_lane"
+    },
+    "lights_046": {
+      "position": {
+        "x": -3574,
+        "y": 1087
+      },
+      "kind": "asteroid",
+      "terrain": "dust_lane"
+    },
+    "lights_047": {
+      "position": {
+        "x": -4303,
+        "y": 1353
+      },
+      "kind": "asteroid",
+      "terrain": "asteroid_field"
+    },
+    "lights_048": {
+      "position": {
+        "x": -3641,
+        "y": 286
+      },
+      "kind": "asteroid",
+      "terrain": "asteroid_field"
+    },
+    "lights_049": {
+      "position": {
+        "x": -4710,
+        "y": 782
+      },
+      "kind": "asteroid",
+      "terrain": "asteroid_field"
+    },
+    "lights_050": {
+      "position": {
+        "x": -4332,
+        "y": 130
+      },
+      "kind": "asteroid",
+      "terrain": "asteroid_field"
+    },
+    "lights_051": {
+      "position": {
+        "x": -3280,
+        "y": 519
+      },
+      "kind": "asteroid",
+      "terrain": "asteroid_field"
+    },
+    "lights_052": {
+      "position": {
+        "x": -3456,
+        "y": 1439
+      },
+      "kind": "planet",
+      "terrain": "asteroid_field",
+      "planetType": "gas_giant"
+    },
+    "lights_053": {
+      "position": {
+        "x": -3763,
+        "y": 1718
+      },
+      "kind": "asteroid",
+      "terrain": "asteroid_field"
+    },
+    "lights_054": {
+      "position": {
+        "x": -4013,
+        "y": -165
+      },
+      "kind": "asteroid",
+      "terrain": "asteroid_field"
+    },
+    "lights_055": {
+      "position": {
+        "x": -4820,
+        "y": 1493
+      },
+      "kind": "asteroid",
+      "terrain": "asteroid_field"
+    },
+    "lights_056": {
+      "position": {
+        "x": -4940,
+        "y": 283
+      },
+      "kind": "asteroid",
+      "terrain": "asteroid_field"
+    },
+    "lights_057": {
+      "position": {
+        "x": -3139,
+        "y": 115
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_058": {
+      "position": {
+        "x": -5196,
+        "y": 886
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran"
+    },
+    "lights_059": {
+      "position": {
+        "x": -4325,
+        "y": 2038
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_060": {
+      "position": {
+        "x": -4691,
+        "y": 2024
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_061": {
+      "position": {
+        "x": -5394,
+        "y": 214
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_062": {
+      "position": {
+        "x": -5346,
+        "y": 1597
+      },
+      "kind": "asteroid_cluster",
+      "terrain": "asteroid_cluster"
+    },
+    "lights_063": {
+      "position": {
+        "x": -5584,
+        "y": 552
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_064": {
+      "position": {
+        "x": -5705,
+        "y": 920
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_065": {
+      "position": {
+        "x": -5010,
+        "y": 2257
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_066": {
+      "position": {
+        "x": -4707,
+        "y": 2492
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran"
+    },
+    "lights_067": {
+      "position": {
+        "x": -4371,
+        "y": 2631
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_068": {
+      "position": {
+        "x": -5396,
+        "y": 2030
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_069": {
+      "position": {
+        "x": -5677,
+        "y": -108
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_070": {
+      "position": {
+        "x": -5385,
+        "y": 2413
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran"
+    },
+    "lights_071": {
+      "position": {
+        "x": -6046,
+        "y": 185
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_072": {
+      "position": {
+        "x": -4588,
+        "y": 2954
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_073": {
+      "position": {
+        "x": -5009,
+        "y": 2872
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_074": {
+      "position": {
+        "x": -6035,
+        "y": -476
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren",
+      "owner": "npc-lights_074",
+      "buildings": [
+        {
+          "type": "biomass_pit",
+          "level": 1
+        },
+        {
+          "type": "mine",
+          "level": 1
+        },
+        {
+          "type": "swarm_synapse",
+          "level": 1
+        },
+        {
+          "type": "swarm_hive",
+          "level": 1
+        },
+        {
+          "type": "shipyard",
+          "level": 2
+        },
+        {
+          "type": "power_plant",
+          "level": 1
+        }
+      ],
+      "garrison": [
+        {
+          "unit": "swarm_lander",
+          "count": 2
+        }
+      ]
+    },
+    "lights_075": {
+      "position": {
+        "x": -4595,
+        "y": 3572
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_076": {
+      "position": {
+        "x": -1525,
+        "y": 4058
+      },
+      "kind": "planet",
+      "terrain": "depleted_system",
+      "planetType": "barren"
+    },
+    "lights_077": {
+      "position": {
+        "x": -1034,
+        "y": 4180
+      },
+      "kind": "dead_world",
+      "terrain": "depleted_system",
+      "planetType": "dead_world"
+    },
+    "lights_078": {
+      "position": {
+        "x": -1543,
+        "y": 3597
+      },
+      "kind": "asteroid",
+      "terrain": "depleted_system"
+    },
+    "lights_079": {
+      "position": {
+        "x": -1902,
+        "y": 4014
+      },
+      "kind": "empty",
+      "terrain": "deep_void"
+    },
+    "lights_080": {
+      "position": {
+        "x": -1591,
+        "y": 4562
+      },
+      "kind": "planet",
+      "terrain": "deep_void",
+      "planetType": "barren"
+    },
+    "lights_081": {
+      "position": {
+        "x": -1467,
+        "y": 3216
+      },
+      "kind": "asteroid",
+      "terrain": "deep_void"
+    },
+    "lights_082": {
+      "position": {
+        "x": -1944,
+        "y": 3521
+      },
+      "kind": "empty",
+      "terrain": "deep_void"
+    },
+    "lights_083": {
+      "position": {
+        "x": -1955,
+        "y": 4377
+      },
+      "kind": "planet",
+      "terrain": "deep_void",
+      "planetType": "barren"
+    },
+    "lights_084": {
+      "position": {
+        "x": -1149,
+        "y": 4787
+      },
+      "kind": "asteroid",
+      "terrain": "deep_void"
+    },
+    "lights_085": {
+      "position": {
+        "x": -1786,
+        "y": 3020
+      },
+      "kind": "empty",
+      "terrain": "deep_void"
+    },
+    "lights_086": {
+      "position": {
+        "x": -542,
+        "y": 4787
+      },
+      "kind": "planet",
+      "terrain": "deep_void",
+      "planetType": "barren"
+    },
+    "lights_087": {
+      "position": {
+        "x": -2371,
+        "y": 4194
+      },
+      "kind": "asteroid",
+      "terrain": "deep_void"
+    },
+    "lights_088": {
+      "position": {
+        "x": -2413,
+        "y": 3750
+      },
+      "kind": "empty",
+      "terrain": "deep_void"
+    },
+    "lights_089": {
+      "position": {
+        "x": -1537,
+        "y": 5130
+      },
+      "kind": "planet",
+      "terrain": "deep_void",
+      "planetType": "barren"
+    },
+    "lights_090": {
+      "position": {
+        "x": -1875,
+        "y": 4996
+      },
+      "kind": "asteroid",
+      "terrain": "deep_void"
+    },
+    "lights_091": {
+      "position": {
+        "x": -952,
+        "y": 5194
+      },
+      "kind": "empty",
+      "terrain": "deep_void"
+    },
+    "lights_092": {
+      "position": {
+        "x": -2386,
+        "y": 4635
+      },
+      "kind": "planet",
+      "terrain": "deep_void",
+      "planetType": "barren"
+    },
+    "lights_093": {
+      "position": {
+        "x": -2355,
+        "y": 3081
+      },
+      "kind": "asteroid",
+      "terrain": "deep_void"
+    },
+    "lights_094": {
+      "position": {
+        "x": -1347,
+        "y": 5441
+      },
+      "kind": "empty",
+      "terrain": "deep_void"
+    },
+    "lights_095": {
+      "position": {
+        "x": -2725,
+        "y": 4363
+      },
+      "kind": "planet",
+      "terrain": "deep_void",
+      "planetType": "barren"
+    },
+    "lights_096": {
+      "position": {
+        "x": -146,
+        "y": 5096
+      },
+      "kind": "asteroid",
+      "terrain": "deep_void"
+    },
+    "lights_097": {
+      "position": {
+        "x": -2409,
+        "y": 5028
+      },
+      "kind": "empty",
+      "terrain": "deep_void"
+    },
+    "lights_098": {
+      "position": {
+        "x": -697,
+        "y": 5558
+      },
+      "kind": "rift",
+      "terrain": "empty_space"
+    },
+    "lights_099": {
+      "position": {
+        "x": -3540,
+        "y": 4097
+      },
+      "kind": "asteroid",
+      "terrain": "deep_void"
+    },
+    "lights_100": {
+      "position": {
+        "x": -3515,
+        "y": 4482
+      },
+      "kind": "empty",
+      "terrain": "deep_void"
+    },
+    "lights_101": {
+      "position": {
+        "x": -3990,
+        "y": 4138
+      },
+      "kind": "planet",
+      "terrain": "deep_void",
+      "planetType": "barren"
+    },
+    "lights_102": {
+      "position": {
+        "x": 1376,
+        "y": 1449
+      },
+      "kind": "dense_nebula",
+      "terrain": "dense_nebula",
+      "planetType": "energy_nexus"
+    },
+    "lights_103": {
+      "position": {
+        "x": 1914,
+        "y": 1149
+      },
+      "kind": "dense_nebula",
+      "terrain": "dense_nebula"
+    },
+    "lights_104": {
+      "position": {
+        "x": 1392,
+        "y": 991
+      },
+      "kind": "nebula",
+      "terrain": "nebula"
+    },
+    "lights_105": {
+      "position": {
+        "x": 1097,
+        "y": 1706
+      },
+      "kind": "nebula",
+      "terrain": "nebula"
+    },
+    "lights_106": {
+      "position": {
+        "x": 2033,
+        "y": 1798
+      },
+      "kind": "nebula",
+      "terrain": "nebula"
+    },
+    "lights_107": {
+      "position": {
+        "x": 854,
+        "y": 1416
+      },
+      "kind": "nebula",
+      "terrain": "nebula"
+    },
+    "lights_108": {
+      "position": {
+        "x": 1930,
+        "y": 634
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_109": {
+      "position": {
+        "x": 962,
+        "y": 792
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "volcanic"
+    },
+    "lights_110": {
+      "position": {
+        "x": 748,
+        "y": 1819
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_111": {
+      "position": {
+        "x": 2410,
+        "y": 684
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_112": {
+      "position": {
+        "x": 1566,
+        "y": 286
+      },
+      "kind": "pirate_base",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "owner": "npc-lights_112",
+      "buildings": [
+        {
+          "type": "shipyard",
+          "level": 2
+        },
+        {
+          "type": "radar",
+          "level": 1
+        },
+        {
+          "type": "power_plant",
+          "level": 1
+        },
+        {
+          "type": "fabricator",
+          "level": 1
+        }
+      ],
+      "garrison": [
+        {
+          "unit": "pirate_marauder",
+          "count": 3
+        }
+      ]
+    },
+    "lights_113": {
+      "position": {
+        "x": 2343,
+        "y": 201
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran"
+    },
+    "lights_114": {
+      "position": {
+        "x": 1917,
+        "y": -160
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_115": {
+      "position": {
+        "x": -2690,
+        "y": 1825
+      },
+      "kind": "graveyard",
+      "terrain": "derelict_graveyard"
+    },
+    "lights_116": {
+      "position": {
+        "x": -2252,
+        "y": 1513
+      },
+      "kind": "debris_field",
+      "terrain": "derelict_graveyard"
+    },
+    "lights_117": {
+      "position": {
+        "x": -2202,
+        "y": 1907
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_118": {
+      "position": {
+        "x": -3094,
+        "y": 1861
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_119": {
+      "position": {
+        "x": -2360,
+        "y": 1027
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_120": {
+      "position": {
+        "x": -3118,
+        "y": 1048
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_121": {
+      "position": {
+        "x": -3049,
+        "y": 2251
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_122": {
+      "position": {
+        "x": -2383,
+        "y": 2371
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "oceanic"
+    },
+    "lights_123": {
+      "position": {
+        "x": -1723,
+        "y": 1671
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_124": {
+      "position": {
+        "x": -1973,
+        "y": 2251
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_125": {
+      "position": {
+        "x": -2846,
+        "y": 608
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_126": {
+      "position": {
+        "x": -2405,
+        "y": 548
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_127": {
+      "position": {
+        "x": -1871,
+        "y": 808
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_128": {
+      "position": {
+        "x": -3560,
+        "y": 2157
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_129": {
+      "position": {
+        "x": -2632,
+        "y": 2753
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_130": {
+      "position": {
+        "x": -2169,
+        "y": 2741
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_131": {
+      "position": {
+        "x": -3298,
+        "y": 2627
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_132": {
+      "position": {
+        "x": -1354,
+        "y": 1300
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_133": {
+      "position": {
+        "x": -2907,
+        "y": 3043
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_134": {
+      "position": {
+        "x": -1068,
+        "y": 1600
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_135": {
+      "position": {
+        "x": -4024,
+        "y": 3463
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_136": {
+      "position": {
+        "x": -3796,
+        "y": 3830
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_137": {
+      "position": {
+        "x": -4236,
+        "y": 3797
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_138": {
+      "position": {
+        "x": -1051,
+        "y": -2949
+      },
+      "kind": "dense_nebula",
+      "terrain": "dense_nebula",
+      "planetType": "energy_nexus"
+    },
+    "lights_139": {
+      "position": {
+        "x": -1364,
+        "y": -2740
+      },
+      "kind": "dense_nebula",
+      "terrain": "dense_nebula"
+    },
+    "lights_140": {
+      "position": {
+        "x": -1463,
+        "y": -3292
+      },
+      "kind": "nebula",
+      "terrain": "nebula"
+    },
+    "lights_141": {
+      "position": {
+        "x": -1319,
+        "y": -2123
+      },
+      "kind": "neutral_base",
+      "terrain": "nebula",
+      "planetType": "terran",
+      "owner": "npc-lights_141",
+      "buildings": [
+        {
+          "type": "shipyard",
+          "level": 2
+        },
+        {
+          "type": "radar",
+          "level": 1
+        },
+        {
+          "type": "power_plant",
+          "level": 1
+        },
+        {
+          "type": "fabricator",
+          "level": 1
+        }
+      ],
+      "garrison": [
+        {
+          "unit": "heavy_infantry",
+          "count": 3
+        }
+      ]
+    },
+    "lights_142": {
+      "position": {
+        "x": -1746,
+        "y": -2371
+      },
+      "kind": "nebula",
+      "terrain": "nebula"
+    },
+    "lights_143": {
+      "position": {
+        "x": -546,
+        "y": -2450
+      },
+      "kind": "nebula",
+      "terrain": "nebula"
+    },
+    "lights_144": {
+      "position": {
+        "x": -1934,
+        "y": -2712
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "volcanic"
+    },
+    "lights_145": {
+      "position": {
+        "x": -894,
+        "y": -1950
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_146": {
+      "position": {
+        "x": -2045,
+        "y": -3303
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_147": {
+      "position": {
+        "x": -1796,
+        "y": -3736
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran"
+    },
+    "lights_148": {
+      "position": {
+        "x": -1749,
+        "y": -1735
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_149": {
+      "position": {
+        "x": -211,
+        "y": -2023
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_150": {
+      "position": {
+        "x": -1089,
+        "y": -1539
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_151": {
+      "position": {
+        "x": 2057,
+        "y": 2486
+      },
+      "kind": "dead_world",
+      "terrain": "dust_lane",
+      "planetType": "crystalline"
+    },
+    "lights_152": {
+      "position": {
+        "x": 1667,
+        "y": 2512
+      },
+      "kind": "asteroid",
+      "terrain": "dust_lane"
+    },
+    "lights_153": {
+      "position": {
+        "x": 1771,
+        "y": 2936
+      },
+      "kind": "asteroid",
+      "terrain": "dust_lane"
+    },
+    "lights_154": {
+      "position": {
+        "x": 2394,
+        "y": 2714
+      },
+      "kind": "asteroid",
+      "terrain": "asteroid_field"
+    },
+    "lights_155": {
+      "position": {
+        "x": 1725,
+        "y": 2060
+      },
+      "kind": "planet",
+      "terrain": "asteroid_field",
+      "planetType": "gas_giant"
+    },
+    "lights_156": {
+      "position": {
+        "x": 2404,
+        "y": 2227
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran"
+    },
+    "lights_157": {
+      "position": {
+        "x": 1322,
+        "y": 2051
+      },
+      "kind": "asteroid_cluster",
+      "terrain": "asteroid_cluster"
+    },
+    "lights_158": {
+      "position": {
+        "x": 967,
+        "y": 2211
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_159": {
+      "position": {
+        "x": 2834,
+        "y": -1669
+      },
+      "kind": "dense_nebula",
+      "terrain": "dense_nebula",
+      "planetType": "energy_nexus"
+    },
+    "lights_160": {
+      "position": {
+        "x": 2421,
+        "y": -1435
+      },
+      "kind": "dense_nebula",
+      "terrain": "dense_nebula"
+    },
+    "lights_161": {
+      "position": {
+        "x": 3266,
+        "y": -1639
+      },
+      "kind": "nebula",
+      "terrain": "nebula"
+    },
+    "lights_162": {
+      "position": {
+        "x": 2634,
+        "y": -1039
+      },
+      "kind": "nebula",
+      "terrain": "nebula"
+    },
+    "lights_163": {
+      "position": {
+        "x": 3127,
+        "y": -1982
+      },
+      "kind": "nebula",
+      "terrain": "nebula"
+    },
+    "lights_164": {
+      "position": {
+        "x": 3071,
+        "y": -851
+      },
+      "kind": "nebula",
+      "terrain": "nebula"
+    },
+    "lights_165": {
+      "position": {
+        "x": 2253,
+        "y": -1901
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_166": {
+      "position": {
+        "x": 1978,
+        "y": -1471
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran"
+    },
+    "lights_167": {
+      "position": {
+        "x": 2209,
+        "y": -731
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_168": {
+      "position": {
+        "x": 1829,
+        "y": -1123
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "volcanic"
+    },
+    "lights_169": {
+      "position": {
+        "x": 2419,
+        "y": -424
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_170": {
+      "position": {
+        "x": 1475,
+        "y": -1490
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran"
+    },
+    "lights_171": {
+      "position": {
+        "x": 3766,
+        "y": -1872
+      },
+      "kind": "dead_world",
+      "terrain": "dust_lane",
+      "planetType": "crystalline"
+    },
+    "lights_172": {
+      "position": {
+        "x": 3829,
+        "y": -1096
+      },
+      "kind": "asteroid",
+      "terrain": "dust_lane"
+    },
+    "lights_173": {
+      "position": {
+        "x": 3290,
+        "y": -1145
+      },
+      "kind": "asteroid",
+      "terrain": "dust_lane"
+    },
+    "lights_174": {
+      "position": {
+        "x": 4258,
+        "y": -1537
+      },
+      "kind": "asteroid",
+      "terrain": "asteroid_field"
+    },
+    "lights_175": {
+      "position": {
+        "x": 3551,
+        "y": -2248
+      },
+      "kind": "asteroid",
+      "terrain": "asteroid_field"
+    },
+    "lights_176": {
+      "position": {
+        "x": 4231,
+        "y": -1081
+      },
+      "kind": "asteroid",
+      "terrain": "asteroid_field"
+    },
+    "lights_177": {
+      "position": {
+        "x": 4122,
+        "y": -2220
+      },
+      "kind": "planet",
+      "terrain": "asteroid_field",
+      "planetType": "gas_giant"
+    },
+    "lights_178": {
+      "position": {
+        "x": 4473,
+        "y": -1835
+      },
+      "kind": "asteroid",
+      "terrain": "asteroid_field"
+    },
+    "lights_179": {
+      "position": {
+        "x": 3380,
+        "y": -628
+      },
+      "kind": "asteroid",
+      "terrain": "asteroid_field"
+    },
+    "lights_180": {
+      "position": {
+        "x": 3921,
+        "y": -615
+      },
+      "kind": "asteroid",
+      "terrain": "asteroid_field"
+    },
+    "lights_181": {
+      "position": {
+        "x": 4371,
+        "y": -612
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_182": {
+      "position": {
+        "x": 4322,
+        "y": -2538
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_183": {
+      "position": {
+        "x": 4948,
+        "y": -1644
+      },
+      "kind": "asteroid_cluster",
+      "terrain": "asteroid_cluster"
+    },
+    "lights_184": {
+      "position": {
+        "x": 4716,
+        "y": -2326
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_185": {
+      "position": {
+        "x": 4809,
+        "y": -864
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_186": {
+      "position": {
+        "x": 5045,
+        "y": -2017
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_187": {
+      "position": {
+        "x": 4290,
+        "y": -2910
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran"
+    },
+    "lights_188": {
+      "position": {
+        "x": 4712,
+        "y": -2696
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_189": {
+      "position": {
+        "x": 4664,
+        "y": -213
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_190": {
+      "position": {
+        "x": 5341,
+        "y": -1778
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren",
+      "owner": "npc-lights_190",
+      "buildings": [
+        {
+          "type": "biomass_pit",
+          "level": 1
+        },
+        {
+          "type": "mine",
+          "level": 1
+        },
+        {
+          "type": "swarm_synapse",
+          "level": 1
+        },
+        {
+          "type": "swarm_hive",
+          "level": 1
+        },
+        {
+          "type": "shipyard",
+          "level": 2
+        },
+        {
+          "type": "power_plant",
+          "level": 1
+        }
+      ],
+      "garrison": [
+        {
+          "unit": "swarm_lander",
+          "count": 2
+        }
+      ]
+    },
+    "lights_191": {
+      "position": {
+        "x": 5353,
+        "y": -1248
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran"
+    },
+    "lights_192": {
+      "position": {
+        "x": 4653,
+        "y": -3150
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_193": {
+      "position": {
+        "x": 5069,
+        "y": -304
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_194": {
+      "position": {
+        "x": 5304,
+        "y": -591
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_195": {
+      "position": {
+        "x": 4451,
+        "y": 1852
+      },
+      "kind": "ion_storm",
+      "terrain": "ion_storm"
+    },
+    "lights_196": {
+      "position": {
+        "x": 4488,
+        "y": 1310
+      },
+      "kind": "ion_storm",
+      "terrain": "ion_storm"
+    },
+    "lights_197": {
+      "position": {
+        "x": 4316,
+        "y": 2200
+      },
+      "kind": "ion_storm",
+      "terrain": "ion_storm"
+    },
+    "lights_198": {
+      "position": {
+        "x": 4621,
+        "y": 880
+      },
+      "kind": "ion_storm",
+      "terrain": "ion_storm"
+    },
+    "lights_199": {
+      "position": {
+        "x": 4961,
+        "y": 1270
+      },
+      "kind": "planet",
+      "terrain": "solar_flare_zone",
+      "planetType": "irradiated"
+    },
+    "lights_200": {
+      "position": {
+        "x": 4831,
+        "y": 1779
+      },
+      "kind": "solar_flare",
+      "terrain": "solar_flare_zone"
+    },
+    "lights_201": {
+      "position": {
+        "x": 4220,
+        "y": 1557
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_202": {
+      "position": {
+        "x": 4013,
+        "y": 1909
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_203": {
+      "position": {
+        "x": 5220,
+        "y": 746
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_204": {
+      "position": {
+        "x": 4785,
+        "y": 139
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_205": {
+      "position": {
+        "x": 4874,
+        "y": 2379
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran"
+    },
+    "lights_206": {
+      "position": {
+        "x": 4154,
+        "y": 923
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_207": {
+      "position": {
+        "x": 5336,
+        "y": 130
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_208": {
+      "position": {
+        "x": 5305,
+        "y": 1507
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran"
+    },
+    "lights_209": {
+      "position": {
+        "x": 5141,
+        "y": 2115
+      },
+      "kind": "neutral_base",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "owner": "npc-lights_209",
+      "buildings": [
+        {
+          "type": "shipyard",
+          "level": 2
+        },
+        {
+          "type": "radar",
+          "level": 1
+        },
+        {
+          "type": "power_plant",
+          "level": 1
+        },
+        {
+          "type": "fabricator",
+          "level": 1
+        }
+      ],
+      "garrison": [
+        {
+          "unit": "heavy_infantry",
+          "count": 3
+        }
+      ]
+    },
+    "lights_210": {
+      "position": {
+        "x": 5443,
+        "y": -211
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_211": {
+      "position": {
+        "x": 5005,
+        "y": 2787
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran"
+    },
+    "lights_212": {
+      "position": {
+        "x": 4756,
+        "y": 3277
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_213": {
+      "position": {
+        "x": 5226,
+        "y": 2470
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_214": {
+      "position": {
+        "x": 5146,
+        "y": 3120
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran"
+    },
+    "lights_215": {
+      "position": {
+        "x": 1172,
+        "y": -3889
+      },
+      "kind": "ion_storm",
+      "terrain": "ion_storm"
+    },
+    "lights_216": {
+      "position": {
+        "x": 1406,
+        "y": -3564
+      },
+      "kind": "ion_storm",
+      "terrain": "ion_storm"
+    },
+    "lights_217": {
+      "position": {
+        "x": 1634,
+        "y": -3979
+      },
+      "kind": "planet",
+      "terrain": "solar_flare_zone",
+      "planetType": "irradiated"
+    },
+    "lights_218": {
+      "position": {
+        "x": 985,
+        "y": -3506
+      },
+      "kind": "solar_flare",
+      "terrain": "solar_flare_zone"
+    },
+    "lights_219": {
+      "position": {
+        "x": 1815,
+        "y": -3119
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran"
+    },
+    "lights_220": {
+      "position": {
+        "x": 2325,
+        "y": -4076
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_221": {
+      "position": {
+        "x": 677,
+        "y": -3297
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_222": {
+      "position": {
+        "x": 1078,
+        "y": -3067
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_223": {
+      "position": {
+        "x": 1513,
+        "y": -2830
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_224": {
+      "position": {
+        "x": 2481,
+        "y": -4513
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_225": {
+      "position": {
+        "x": 3074,
+        "y": -4723
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran"
+    },
+    "lights_226": {
+      "position": {
+        "x": 2437,
+        "y": 3757
+      },
+      "kind": "dense_nebula",
+      "terrain": "dense_nebula",
+      "planetType": "energy_nexus"
+    },
+    "lights_227": {
+      "position": {
+        "x": 2685,
+        "y": 3322
+      },
+      "kind": "dense_nebula",
+      "terrain": "dense_nebula"
+    },
+    "lights_228": {
+      "position": {
+        "x": 2822,
+        "y": 3878
+      },
+      "kind": "nebula",
+      "terrain": "nebula"
+    },
+    "lights_229": {
+      "position": {
+        "x": 3129,
+        "y": 3502
+      },
+      "kind": "nebula",
+      "terrain": "nebula"
+    },
+    "lights_230": {
+      "position": {
+        "x": 2352,
+        "y": 3068
+      },
+      "kind": "nebula",
+      "terrain": "nebula"
+    },
+    "lights_231": {
+      "position": {
+        "x": 2612,
+        "y": 4256
+      },
+      "kind": "nebula",
+      "terrain": "nebula"
+    },
+    "lights_232": {
+      "position": {
+        "x": 2224,
+        "y": 4174
+      },
+      "kind": "nebula",
+      "terrain": "nebula"
+    },
+    "lights_233": {
+      "position": {
+        "x": 1940,
+        "y": 3614
+      },
+      "kind": "nebula",
+      "terrain": "nebula"
+    },
+    "lights_234": {
+      "position": {
+        "x": 2693,
+        "y": 2913
+      },
+      "kind": "nebula",
+      "terrain": "nebula"
+    },
+    "lights_235": {
+      "position": {
+        "x": 3101,
+        "y": 4183
+      },
+      "kind": "nebula",
+      "terrain": "nebula"
+    },
+    "lights_236": {
+      "position": {
+        "x": 3146,
+        "y": 2953
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_237": {
+      "position": {
+        "x": 3618,
+        "y": 3494
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_238": {
+      "position": {
+        "x": 2916,
+        "y": 2566
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_239": {
+      "position": {
+        "x": 3410,
+        "y": 4388
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_240": {
+      "position": {
+        "x": 3138,
+        "y": 4841
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_241": {
+      "position": {
+        "x": 2669,
+        "y": 4976
+      },
+      "kind": "pirate_base",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "owner": "npc-lights_241",
+      "buildings": [
+        {
+          "type": "shipyard",
+          "level": 2
+        },
+        {
+          "type": "radar",
+          "level": 1
+        },
+        {
+          "type": "power_plant",
+          "level": 1
+        },
+        {
+          "type": "fabricator",
+          "level": 1
+        }
+      ],
+      "garrison": [
+        {
+          "unit": "pirate_marauder",
+          "count": 3
+        }
+      ]
+    },
+    "lights_242": {
+      "position": {
+        "x": 2123,
+        "y": 4892
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_243": {
+      "position": {
+        "x": 4007,
+        "y": 3946
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_244": {
+      "position": {
+        "x": 3919,
+        "y": 4367
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_245": {
+      "position": {
+        "x": 3651,
+        "y": 4903
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "volcanic"
+    },
+    "lights_246": {
+      "position": {
+        "x": 4348,
+        "y": 3509
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_247": {
+      "position": {
+        "x": 1879,
+        "y": 5240
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_248": {
+      "position": {
+        "x": 4230,
+        "y": 4651
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_249": {
+      "position": {
+        "x": 4534,
+        "y": 4119
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran"
+    },
+    "lights_250": {
+      "position": {
+        "x": 4818,
+        "y": 3824
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_251": {
+      "position": {
+        "x": -477,
+        "y": 3575
+      },
+      "kind": "dead_world",
+      "terrain": "deep_void"
+    },
+    "lights_252": {
+      "position": {
+        "x": -337,
+        "y": 3237
+      },
+      "kind": "empty",
+      "terrain": "deep_void"
+    },
+    "lights_253": {
+      "position": {
+        "x": -926,
+        "y": 3497
+      },
+      "kind": "neutral_base",
+      "terrain": "deep_void",
+      "planetType": "terran",
+      "owner": "npc-lights_253",
+      "buildings": [
+        {
+          "type": "shipyard",
+          "level": 2
+        },
+        {
+          "type": "radar",
+          "level": 1
+        },
+        {
+          "type": "power_plant",
+          "level": 1
+        },
+        {
+          "type": "fabricator",
+          "level": 1
+        }
+      ],
+      "garrison": [
+        {
+          "unit": "heavy_infantry",
+          "count": 3
+        }
+      ]
+    },
+    "lights_254": {
+      "position": {
+        "x": -794,
+        "y": 3102
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_255": {
+      "position": {
+        "x": -311,
+        "y": 4073
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_256": {
+      "position": {
+        "x": -404,
+        "y": 2816
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_257": {
+      "position": {
+        "x": -2,
+        "y": 2933
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran"
+    },
+    "lights_258": {
+      "position": {
+        "x": -778,
+        "y": 2690
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_259": {
+      "position": {
+        "x": 243,
+        "y": 3892
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_260": {
+      "position": {
+        "x": -144,
+        "y": 4722
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_261": {
+      "position": {
+        "x": -1474,
+        "y": 2510
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran"
+    },
+    "lights_262": {
+      "position": {
+        "x": 300,
+        "y": 5095
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_263": {
+      "position": {
+        "x": 237,
+        "y": 5452
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "fortress_world"
+    },
+    "lights_264": {
+      "position": {
+        "x": -163,
+        "y": -3741
+      },
+      "kind": "dense_nebula",
+      "terrain": "dense_nebula",
+      "planetType": "energy_nexus"
+    },
+    "lights_265": {
+      "position": {
+        "x": -943,
+        "y": -3782
+      },
+      "kind": "dense_nebula",
+      "terrain": "dense_nebula"
+    },
+    "lights_266": {
+      "position": {
+        "x": -684,
+        "y": -4192
+      },
+      "kind": "nebula",
+      "terrain": "nebula"
+    },
+    "lights_267": {
+      "position": {
+        "x": -972,
+        "y": -3312
+      },
+      "kind": "nebula",
+      "terrain": "nebula"
+    },
+    "lights_268": {
+      "position": {
+        "x": -28,
+        "y": -3104
+      },
+      "kind": "nebula",
+      "terrain": "nebula"
+    },
+    "lights_269": {
+      "position": {
+        "x": -441,
+        "y": -2900
+      },
+      "kind": "nebula",
+      "terrain": "nebula"
+    },
+    "lights_270": {
+      "position": {
+        "x": 282,
+        "y": -3758
+      },
+      "kind": "nebula",
+      "terrain": "nebula"
+    },
+    "lights_271": {
+      "position": {
+        "x": -174,
+        "y": -4412
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_272": {
+      "position": {
+        "x": -1195,
+        "y": -4050
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_273": {
+      "position": {
+        "x": -1427,
+        "y": -3761
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_274": {
+      "position": {
+        "x": -1166,
+        "y": -5356
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_275": {
+      "position": {
+        "x": -2101,
+        "y": -5086
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_276": {
+      "position": {
+        "x": -631,
+        "y": -5854
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_277": {
+      "position": {
+        "x": -1642,
+        "y": -5568
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_278": {
+      "position": {
+        "x": -966,
+        "y": -6020
+      },
+      "kind": "pirate_base",
+      "terrain": "empty_space",
+      "planetType": "terran",
+      "owner": "npc-lights_278",
+      "buildings": [
+        {
+          "type": "shipyard",
+          "level": 2
+        },
+        {
+          "type": "radar",
+          "level": 1
+        },
+        {
+          "type": "power_plant",
+          "level": 1
+        },
+        {
+          "type": "fabricator",
+          "level": 1
+        }
+      ],
+      "garrison": [
+        {
+          "unit": "pirate_marauder",
+          "count": 3
+        }
+      ]
+    },
+    "lights_279": {
+      "position": {
+        "x": -1424,
+        "y": -5891
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_280": {
+      "position": {
+        "x": -2079,
+        "y": -5563
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "volcanic"
+    },
+    "lights_281": {
+      "position": {
+        "x": 984,
+        "y": 3329
+      },
+      "kind": "dense_nebula",
+      "terrain": "dense_nebula",
+      "planetType": "energy_nexus"
+    },
+    "lights_282": {
+      "position": {
+        "x": 1468,
+        "y": 3523
+      },
+      "kind": "dense_nebula",
+      "terrain": "dense_nebula"
+    },
+    "lights_283": {
+      "position": {
+        "x": 1097,
+        "y": 2760
+      },
+      "kind": "nebula",
+      "terrain": "nebula"
+    },
+    "lights_284": {
+      "position": {
+        "x": 744,
+        "y": 3633
+      },
+      "kind": "nebula",
+      "terrain": "nebula"
+    },
+    "lights_285": {
+      "position": {
+        "x": 1348,
+        "y": 3902
+      },
+      "kind": "nebula",
+      "terrain": "nebula"
+    },
+    "lights_286": {
+      "position": {
+        "x": 673,
+        "y": 2714
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_287": {
+      "position": {
+        "x": 320,
+        "y": 3239
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "volcanic"
+    },
+    "lights_288": {
+      "position": {
+        "x": 707,
+        "y": 4034
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_289": {
+      "position": {
+        "x": 1396,
+        "y": 4884
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_290": {
+      "position": {
+        "x": 989,
+        "y": 5062
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_291": {
+      "position": {
+        "x": 1413,
+        "y": 5239
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_292": {
+      "position": {
+        "x": -2935,
+        "y": -1203
+      },
+      "kind": "dead_world",
+      "terrain": "dust_lane",
+      "planetType": "crystalline"
+    },
+    "lights_293": {
+      "position": {
+        "x": -3507,
+        "y": -1592
+      },
+      "kind": "asteroid",
+      "terrain": "dust_lane"
+    },
+    "lights_294": {
+      "position": {
+        "x": -3288,
+        "y": -902
+      },
+      "kind": "asteroid",
+      "terrain": "dust_lane"
+    },
+    "lights_295": {
+      "position": {
+        "x": -2994,
+        "y": -1933
+      },
+      "kind": "asteroid",
+      "terrain": "asteroid_field"
+    },
+    "lights_296": {
+      "position": {
+        "x": -3835,
+        "y": -1280
+      },
+      "kind": "asteroid",
+      "terrain": "asteroid_field"
+    },
+    "lights_297": {
+      "position": {
+        "x": -2562,
+        "y": -1536
+      },
+      "kind": "planet",
+      "terrain": "asteroid_field",
+      "planetType": "gas_giant"
+    },
+    "lights_298": {
+      "position": {
+        "x": -2845,
+        "y": -724
+      },
+      "kind": "asteroid",
+      "terrain": "asteroid_field"
+    },
+    "lights_299": {
+      "position": {
+        "x": -3219,
+        "y": -536
+      },
+      "kind": "asteroid",
+      "terrain": "asteroid_field"
+    },
+    "lights_300": {
+      "position": {
+        "x": -4103,
+        "y": -784
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_301": {
+      "position": {
+        "x": -3709,
+        "y": -398
+      },
+      "kind": "asteroid_cluster",
+      "terrain": "asteroid_cluster"
+    },
+    "lights_302": {
+      "position": {
+        "x": -4394,
+        "y": -382
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_303": {
+      "position": {
+        "x": -2051,
+        "y": -260
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_304": {
+      "position": {
+        "x": -4454,
+        "y": -2082
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_305": {
+      "position": {
+        "x": -5273,
+        "y": -1154
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_306": {
+      "position": {
+        "x": -5541,
+        "y": -1450
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_307": {
+      "position": {
+        "x": -5434,
+        "y": -1983
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran"
+    },
+    "lights_308": {
+      "position": {
+        "x": -5092,
+        "y": -2256
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_309": {
+      "position": {
+        "x": -5786,
+        "y": -1078
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_310": {
+      "position": {
+        "x": 2713,
+        "y": -2652
+      },
+      "kind": "empty",
+      "terrain": "depleted_system"
+    },
+    "lights_311": {
+      "position": {
+        "x": 2242,
+        "y": -2819
+      },
+      "kind": "dead_world",
+      "terrain": "depleted_system",
+      "planetType": "dead_world"
+    },
+    "lights_312": {
+      "position": {
+        "x": 2257,
+        "y": -2430
+      },
+      "kind": "asteroid",
+      "terrain": "depleted_system"
+    },
+    "lights_313": {
+      "position": {
+        "x": 2877,
+        "y": -2317
+      },
+      "kind": "asteroid",
+      "terrain": "deep_void"
+    },
+    "lights_314": {
+      "position": {
+        "x": 2572,
+        "y": -3270
+      },
+      "kind": "empty",
+      "terrain": "deep_void"
+    },
+    "lights_315": {
+      "position": {
+        "x": 2243,
+        "y": -3435
+      },
+      "kind": "planet",
+      "terrain": "deep_void",
+      "planetType": "barren"
+    },
+    "lights_316": {
+      "position": {
+        "x": 3780,
+        "y": -3414
+      },
+      "kind": "asteroid",
+      "terrain": "deep_void"
+    },
+    "lights_317": {
+      "position": {
+        "x": 3283,
+        "y": -4107
+      },
+      "kind": "empty",
+      "terrain": "deep_void"
+    },
+    "lights_318": {
+      "position": {
+        "x": 943,
+        "y": -2021
+      },
+      "kind": "empty",
+      "terrain": "deep_void"
+    },
+    "lights_319": {
+      "position": {
+        "x": 3646,
+        "y": -3987
+      },
+      "kind": "asteroid",
+      "terrain": "deep_void"
+    },
+    "lights_320": {
+      "position": {
+        "x": 4227,
+        "y": -3297
+      },
+      "kind": "empty",
+      "terrain": "deep_void"
+    },
+    "lights_321": {
+      "position": {
+        "x": 4284,
+        "y": -3806
+      },
+      "kind": "rift",
+      "terrain": "empty_space"
+    },
+    "lights_322": {
+      "position": {
+        "x": 3451,
+        "y": -4633
+      },
+      "kind": "asteroid",
+      "terrain": "deep_void"
+    },
+    "lights_323": {
+      "position": {
+        "x": 3381,
+        "y": 1217
+      },
+      "kind": "dead_world",
+      "terrain": "deep_void"
+    },
+    "lights_324": {
+      "position": {
+        "x": 3604,
+        "y": 933
+      },
+      "kind": "empty",
+      "terrain": "deep_void"
+    },
+    "lights_325": {
+      "position": {
+        "x": 3046,
+        "y": 1067
+      },
+      "kind": "neutral_base",
+      "terrain": "deep_void",
+      "planetType": "terran",
+      "owner": "npc-lights_325",
+      "buildings": [
+        {
+          "type": "shipyard",
+          "level": 2
+        },
+        {
+          "type": "radar",
+          "level": 1
+        },
+        {
+          "type": "power_plant",
+          "level": 1
+        },
+        {
+          "type": "fabricator",
+          "level": 1
+        }
+      ],
+      "garrison": [
+        {
+          "unit": "heavy_infantry",
+          "count": 3
+        }
+      ]
+    },
+    "lights_326": {
+      "position": {
+        "x": 3292,
+        "y": 513
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_327": {
+      "position": {
+        "x": 3880,
+        "y": 1409
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_328": {
+      "position": {
+        "x": 3924,
+        "y": 580
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_329": {
+      "position": {
+        "x": 2809,
+        "y": 515
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_330": {
+      "position": {
+        "x": 2603,
+        "y": 1195
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "fortress_world"
+    },
+    "lights_331": {
+      "position": {
+        "x": 2716,
+        "y": 1737
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_332": {
+      "position": {
+        "x": 336,
+        "y": 285
+      },
+      "kind": "dead_world",
+      "terrain": "deep_void"
+    },
+    "lights_333": {
+      "position": {
+        "x": 365,
+        "y": -381
+      },
+      "kind": "planet",
+      "terrain": "deep_void",
+      "planetType": "terran"
+    },
+    "lights_334": {
+      "position": {
+        "x": -364,
+        "y": 351
+      },
+      "kind": "planet",
+      "terrain": "deep_void",
+      "planetType": "relic_world"
+    },
+    "lights_335": {
+      "position": {
+        "x": 33,
+        "y": -685
+      },
+      "kind": "asteroid",
+      "terrain": "deep_void"
+    },
+    "lights_336": {
+      "position": {
+        "x": -694,
+        "y": -110
+      },
+      "kind": "rift",
+      "terrain": "empty_space"
+    },
+    "lights_337": {
+      "position": {
+        "x": -465,
+        "y": -618
+      },
+      "kind": "asteroid",
+      "terrain": "deep_void"
+    },
+    "lights_338": {
+      "position": {
+        "x": 781,
+        "y": -235
+      },
+      "kind": "empty",
+      "terrain": "deep_void"
+    },
+    "lights_339": {
+      "position": {
+        "x": -224,
+        "y": 772
+      },
+      "kind": "rift",
+      "terrain": "empty_space"
+    },
+    "lights_340": {
+      "position": {
+        "x": -799,
+        "y": 279
+      },
+      "kind": "empty",
+      "terrain": "deep_void"
+    },
+    "lights_341": {
+      "position": {
+        "x": 731,
+        "y": 444
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_342": {
+      "position": {
+        "x": 437,
+        "y": 746
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_343": {
+      "position": {
+        "x": 7,
+        "y": -1010
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran"
+    },
+    "lights_344": {
+      "position": {
+        "x": -936,
+        "y": -495
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_345": {
+      "position": {
+        "x": -384,
+        "y": -1058
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_346": {
+      "position": {
+        "x": -1141,
+        "y": 99
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_347": {
+      "position": {
+        "x": -595,
+        "y": 951
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran"
+    },
+    "lights_348": {
+      "position": {
+        "x": 143,
+        "y": 1108
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_349": {
+      "position": {
+        "x": 1114,
+        "y": -372
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_350": {
+      "position": {
+        "x": 379,
+        "y": -1150
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_351": {
+      "position": {
+        "x": 821,
+        "y": -892
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran"
+    },
+    "lights_352": {
+      "position": {
+        "x": 1184,
+        "y": 101
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_353": {
+      "position": {
+        "x": 1087,
+        "y": 444
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_354": {
+      "position": {
+        "x": 567,
+        "y": 1083
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_355": {
+      "position": {
+        "x": -1053,
+        "y": 740
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran"
+    },
+    "lights_356": {
+      "position": {
+        "x": -208,
+        "y": -1395
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_357": {
+      "position": {
+        "x": -985,
+        "y": -1078
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_358": {
+      "position": {
+        "x": 394,
+        "y": 1410
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_359": {
+      "position": {
+        "x": -943,
+        "y": 1147
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran"
+    },
+    "lights_360": {
+      "position": {
+        "x": 1494,
+        "y": -113
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_361": {
+      "position": {
+        "x": -542,
+        "y": 1385
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_362": {
+      "position": {
+        "x": -1319,
+        "y": -837
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_363": {
+      "position": {
+        "x": 408,
+        "y": -1540
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran"
+    },
+    "lights_364": {
+      "position": {
+        "x": -1535,
+        "y": -405
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_365": {
+      "position": {
+        "x": -1558,
+        "y": 318
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_366": {
+      "position": {
+        "x": -606,
+        "y": -1523
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_367": {
+      "position": {
+        "x": 1301,
+        "y": -1021
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran"
+    },
+    "lights_368": {
+      "position": {
+        "x": 95,
+        "y": 1674
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_369": {
+      "position": {
+        "x": -294,
+        "y": 1685
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_370": {
+      "position": {
+        "x": -1767,
+        "y": -2
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_371": {
+      "position": {
+        "x": 1662,
+        "y": -643
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "terran"
+    },
+    "lights_372": {
+      "position": {
+        "x": 730,
+        "y": -1697
+      },
+      "kind": "asteroid",
+      "terrain": "empty_space"
+    },
+    "lights_373": {
+      "position": {
+        "x": 1064,
+        "y": -1535
+      },
+      "kind": "planet",
+      "terrain": "empty_space",
+      "planetType": "barren"
+    },
+    "lights_374": {
+      "position": {
+        "x": -1728,
+        "y": -786
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "lights_375": {
+      "position": {
+        "x": 435,
+        "y": -2049
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "home_sun_1": {
+      "kind": "star",
+      "terrain": "yellow_dwarf",
+      "position": {
+        "x": -4670,
+        "y": -1025
+      },
+      "buildings": [],
+      "garrison": [],
+      "size": 1.4
+    },
+    "home_sun_2": {
+      "kind": "star",
+      "terrain": "red_giant",
+      "position": {
+        "x": -1185,
+        "y": -4645
+      },
+      "buildings": [],
+      "garrison": [],
+      "size": 1.4
+    },
+    "home_sun_3": {
+      "kind": "star",
+      "terrain": "blue_giant",
+      "position": {
+        "x": 3250,
+        "y": -3330
+      },
+      "buildings": [],
+      "garrison": [],
+      "size": 1.4
+    },
+    "home_sun_4": {
+      "kind": "star",
+      "terrain": "white_dwarf",
+      "position": {
+        "x": 3490,
+        "y": 25
+      },
+      "buildings": [],
+      "garrison": [],
+      "size": 1.4
+    },
+    "home_sun_5": {
+      "kind": "star",
+      "terrain": "pulsar",
+      "position": {
+        "x": 3650,
+        "y": 2540
+      },
+      "buildings": [],
+      "garrison": [],
+      "size": 1.4
+    },
+    "home_sun_6": {
+      "kind": "star",
+      "terrain": "binary_star",
+      "position": {
+        "x": 1050,
+        "y": 4430
+      },
+      "buildings": [],
+      "garrison": [],
+      "size": 1.4
+    },
+    "home_sun_7": {
+      "kind": "star",
+      "terrain": "yellow_dwarf",
+      "position": {
+        "x": -3425,
+        "y": 3220
+      },
+      "buildings": [],
+      "garrison": [],
+      "size": 1.4
+    },
+    "home_sun_8": {
+      "kind": "star",
+      "terrain": "red_giant",
+      "position": {
+        "x": -2325,
+        "y": -685
+      },
+      "buildings": [],
+      "garrison": [],
+      "size": 1.4
+    },
+    "home_sun_9": {
+      "kind": "star",
+      "terrain": "blue_giant",
+      "position": {
+        "x": 860,
+        "y": -2520
+      },
+      "buildings": [],
+      "garrison": [],
+      "size": 1.4
+    },
+    "home_sun_10": {
+      "kind": "star",
+      "terrain": "white_dwarf",
+      "position": {
+        "x": -365,
+        "y": 2205
+      },
+      "buildings": [],
+      "garrison": [],
+      "size": 1.4
+    },
+    "heart_ring_1": {
+      "position": {
+        "x": 229,
+        "y": 62
+      },
+      "kind": "accretion_disk",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "heart_ring_2": {
+      "position": {
+        "x": 88,
+        "y": 203
+      },
+      "kind": "accretion_disk",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "heart_ring_3": {
+      "position": {
+        "x": -112,
+        "y": 203
+      },
+      "kind": "accretion_disk",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "heart_ring_4": {
+      "position": {
+        "x": -253,
+        "y": 62
+      },
+      "kind": "accretion_disk",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "heart_ring_5": {
+      "position": {
+        "x": -253,
+        "y": -138
+      },
+      "kind": "accretion_disk",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "heart_ring_6": {
+      "position": {
+        "x": -112,
+        "y": -279
+      },
+      "kind": "accretion_disk",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "heart_ring_7": {
+      "position": {
+        "x": 88,
+        "y": -279
+      },
+      "kind": "accretion_disk",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "heart_ring_8": {
+      "position": {
+        "x": 229,
+        "y": -138
+      },
+      "kind": "accretion_disk",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_1_ring_1": {
+      "position": {
+        "x": -4413,
+        "y": -919
+      },
+      "kind": "corona",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_1_ring_2": {
+      "position": {
+        "x": -4564,
+        "y": -768
+      },
+      "kind": "corona",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_1_ring_3": {
+      "position": {
+        "x": -4776,
+        "y": -768
+      },
+      "kind": "corona",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_1_ring_4": {
+      "position": {
+        "x": -4927,
+        "y": -919
+      },
+      "kind": "corona",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_1_ring_5": {
+      "position": {
+        "x": -4927,
+        "y": -1131
+      },
+      "kind": "corona",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_1_ring_6": {
+      "position": {
+        "x": -4776,
+        "y": -1282
+      },
+      "kind": "corona",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_1_ring_7": {
+      "position": {
+        "x": -4564,
+        "y": -1282
+      },
+      "kind": "corona",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_1_ring_8": {
+      "position": {
+        "x": -4413,
+        "y": -1131
+      },
+      "kind": "corona",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_2_ring_1": {
+      "position": {
+        "x": -928,
+        "y": -4539
+      },
+      "kind": "dust_shell",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_2_ring_2": {
+      "position": {
+        "x": -1079,
+        "y": -4388
+      },
+      "kind": "dust_shell",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_2_ring_3": {
+      "position": {
+        "x": -1291,
+        "y": -4388
+      },
+      "kind": "dust_shell",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_2_ring_4": {
+      "position": {
+        "x": -1442,
+        "y": -4539
+      },
+      "kind": "dust_shell",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_2_ring_5": {
+      "position": {
+        "x": -1442,
+        "y": -4751
+      },
+      "kind": "dust_shell",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_2_ring_6": {
+      "position": {
+        "x": -1291,
+        "y": -4902
+      },
+      "kind": "dust_shell",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_2_ring_7": {
+      "position": {
+        "x": -1079,
+        "y": -4902
+      },
+      "kind": "dust_shell",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_2_ring_8": {
+      "position": {
+        "x": -928,
+        "y": -4751
+      },
+      "kind": "dust_shell",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_3_ring_1": {
+      "position": {
+        "x": 3507,
+        "y": -3224
+      },
+      "kind": "stellar_wind",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_3_ring_2": {
+      "position": {
+        "x": 3356,
+        "y": -3073
+      },
+      "kind": "stellar_wind",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_3_ring_3": {
+      "position": {
+        "x": 3144,
+        "y": -3073
+      },
+      "kind": "stellar_wind",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_3_ring_4": {
+      "position": {
+        "x": 2993,
+        "y": -3224
+      },
+      "kind": "stellar_wind",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_3_ring_5": {
+      "position": {
+        "x": 2993,
+        "y": -3436
+      },
+      "kind": "stellar_wind",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_3_ring_6": {
+      "position": {
+        "x": 3144,
+        "y": -3587
+      },
+      "kind": "stellar_wind",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_3_ring_7": {
+      "position": {
+        "x": 3356,
+        "y": -3587
+      },
+      "kind": "stellar_wind",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_3_ring_8": {
+      "position": {
+        "x": 3507,
+        "y": -3436
+      },
+      "kind": "stellar_wind",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_4_ring_1": {
+      "position": {
+        "x": 3747,
+        "y": 131
+      },
+      "kind": "planetary_nebula",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_4_ring_2": {
+      "position": {
+        "x": 3596,
+        "y": 282
+      },
+      "kind": "planetary_nebula",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_4_ring_3": {
+      "position": {
+        "x": 3384,
+        "y": 282
+      },
+      "kind": "planetary_nebula",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_4_ring_4": {
+      "position": {
+        "x": 3233,
+        "y": 131
+      },
+      "kind": "planetary_nebula",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_4_ring_5": {
+      "position": {
+        "x": 3233,
+        "y": -81
+      },
+      "kind": "planetary_nebula",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_4_ring_6": {
+      "position": {
+        "x": 3384,
+        "y": -232
+      },
+      "kind": "planetary_nebula",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_4_ring_7": {
+      "position": {
+        "x": 3596,
+        "y": -232
+      },
+      "kind": "planetary_nebula",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_4_ring_8": {
+      "position": {
+        "x": 3747,
+        "y": -81
+      },
+      "kind": "planetary_nebula",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_5_ring_1": {
+      "position": {
+        "x": 3907,
+        "y": 2646
+      },
+      "kind": "pulsar_wind",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_5_ring_2": {
+      "position": {
+        "x": 3756,
+        "y": 2797
+      },
+      "kind": "pulsar_wind",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_5_ring_3": {
+      "position": {
+        "x": 3544,
+        "y": 2797
+      },
+      "kind": "pulsar_wind",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_5_ring_4": {
+      "position": {
+        "x": 3393,
+        "y": 2646
+      },
+      "kind": "pulsar_wind",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_5_ring_5": {
+      "position": {
+        "x": 3393,
+        "y": 2434
+      },
+      "kind": "pulsar_wind",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_5_ring_6": {
+      "position": {
+        "x": 3544,
+        "y": 2283
+      },
+      "kind": "pulsar_wind",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_5_ring_7": {
+      "position": {
+        "x": 3756,
+        "y": 2283
+      },
+      "kind": "pulsar_wind",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_5_ring_8": {
+      "position": {
+        "x": 3907,
+        "y": 2434
+      },
+      "kind": "pulsar_wind",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_6_ring_1": {
+      "position": {
+        "x": 1307,
+        "y": 4536
+      },
+      "kind": "circumbinary_disk",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_6_ring_2": {
+      "position": {
+        "x": 1156,
+        "y": 4687
+      },
+      "kind": "circumbinary_disk",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_6_ring_3": {
+      "position": {
+        "x": 944,
+        "y": 4687
+      },
+      "kind": "circumbinary_disk",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_6_ring_4": {
+      "position": {
+        "x": 793,
+        "y": 4536
+      },
+      "kind": "circumbinary_disk",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_6_ring_5": {
+      "position": {
+        "x": 793,
+        "y": 4324
+      },
+      "kind": "circumbinary_disk",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_6_ring_6": {
+      "position": {
+        "x": 944,
+        "y": 4173
+      },
+      "kind": "circumbinary_disk",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_6_ring_7": {
+      "position": {
+        "x": 1156,
+        "y": 4173
+      },
+      "kind": "circumbinary_disk",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_6_ring_8": {
+      "position": {
+        "x": 1307,
+        "y": 4324
+      },
+      "kind": "circumbinary_disk",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_7_ring_1": {
+      "position": {
+        "x": -3168,
+        "y": 3326
+      },
+      "kind": "corona",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_7_ring_2": {
+      "position": {
+        "x": -3319,
+        "y": 3477
+      },
+      "kind": "corona",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_7_ring_3": {
+      "position": {
+        "x": -3531,
+        "y": 3477
+      },
+      "kind": "corona",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_7_ring_4": {
+      "position": {
+        "x": -3682,
+        "y": 3326
+      },
+      "kind": "corona",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_7_ring_5": {
+      "position": {
+        "x": -3682,
+        "y": 3114
+      },
+      "kind": "corona",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_7_ring_6": {
+      "position": {
+        "x": -3531,
+        "y": 2963
+      },
+      "kind": "corona",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_7_ring_7": {
+      "position": {
+        "x": -3319,
+        "y": 2963
+      },
+      "kind": "corona",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_7_ring_8": {
+      "position": {
+        "x": -3168,
+        "y": 3114
+      },
+      "kind": "corona",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_8_ring_1": {
+      "position": {
+        "x": -2068,
+        "y": -579
+      },
+      "kind": "dust_shell",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_8_ring_2": {
+      "position": {
+        "x": -2219,
+        "y": -428
+      },
+      "kind": "dust_shell",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_8_ring_3": {
+      "position": {
+        "x": -2431,
+        "y": -428
+      },
+      "kind": "dust_shell",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_8_ring_4": {
+      "position": {
+        "x": -2582,
+        "y": -579
+      },
+      "kind": "dust_shell",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_8_ring_5": {
+      "position": {
+        "x": -2582,
+        "y": -791
+      },
+      "kind": "dust_shell",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_8_ring_6": {
+      "position": {
+        "x": -2431,
+        "y": -942
+      },
+      "kind": "dust_shell",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_8_ring_7": {
+      "position": {
+        "x": -2219,
+        "y": -942
+      },
+      "kind": "dust_shell",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_8_ring_8": {
+      "position": {
+        "x": -2068,
+        "y": -791
+      },
+      "kind": "dust_shell",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_9_ring_1": {
+      "position": {
+        "x": 1117,
+        "y": -2414
+      },
+      "kind": "stellar_wind",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_9_ring_2": {
+      "position": {
+        "x": 966,
+        "y": -2263
+      },
+      "kind": "stellar_wind",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_9_ring_3": {
+      "position": {
+        "x": 754,
+        "y": -2263
+      },
+      "kind": "stellar_wind",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_9_ring_4": {
+      "position": {
+        "x": 603,
+        "y": -2414
+      },
+      "kind": "stellar_wind",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_9_ring_5": {
+      "position": {
+        "x": 603,
+        "y": -2626
+      },
+      "kind": "stellar_wind",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_9_ring_6": {
+      "position": {
+        "x": 754,
+        "y": -2777
+      },
+      "kind": "stellar_wind",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_9_ring_7": {
+      "position": {
+        "x": 966,
+        "y": -2777
+      },
+      "kind": "stellar_wind",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_9_ring_8": {
+      "position": {
+        "x": 1117,
+        "y": -2626
+      },
+      "kind": "stellar_wind",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_10_ring_1": {
+      "position": {
+        "x": -108,
+        "y": 2311
+      },
+      "kind": "planetary_nebula",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_10_ring_2": {
+      "position": {
+        "x": -259,
+        "y": 2462
+      },
+      "kind": "planetary_nebula",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_10_ring_3": {
+      "position": {
+        "x": -471,
+        "y": 2462
+      },
+      "kind": "planetary_nebula",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_10_ring_4": {
+      "position": {
+        "x": -622,
+        "y": 2311
+      },
+      "kind": "planetary_nebula",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_10_ring_5": {
+      "position": {
+        "x": -622,
+        "y": 2099
+      },
+      "kind": "planetary_nebula",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_10_ring_6": {
+      "position": {
+        "x": -471,
+        "y": 1948
+      },
+      "kind": "planetary_nebula",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_10_ring_7": {
+      "position": {
+        "x": -259,
+        "y": 1948
+      },
+      "kind": "planetary_nebula",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_10_ring_8": {
+      "position": {
+        "x": -108,
+        "y": 2099
+      },
+      "kind": "planetary_nebula",
+      "terrain": "empty_space",
+      "size": 0.62
+    },
+    "home_sun_1_rim_1": {
+      "position": {
+        "x": -4919,
+        "y": -1595
+      },
+      "kind": "solar_flare",
+      "terrain": "solar_flare_zone"
+    },
+    "home_sun_2_rim_1": {
+      "position": {
+        "x": -1763,
+        "y": -4875
+      },
+      "kind": "solar_flare",
+      "terrain": "solar_flare_zone"
+    },
+    "home_sun_2_rim_2": {
+      "position": {
+        "x": -1517,
+        "y": -5171
+      },
+      "kind": "solar_flare",
+      "terrain": "solar_flare_zone"
+    },
+    "home_sun_5_rim_1": {
+      "position": {
+        "x": 3663,
+        "y": 3162
+      },
+      "kind": "ion_storm",
+      "terrain": "ion_storm"
+    },
+    "home_sun_6_rim_1": {
+      "position": {
+        "x": 645,
+        "y": 4902
+      },
+      "kind": "solar_flare",
+      "terrain": "solar_flare_zone"
+    },
+    "fringe_02": {
+      "position": {
+        "x": -4661,
+        "y": -2716
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "fringe_03": {
+      "position": {
+        "x": -4422,
+        "y": -2978
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "fringe_04": {
+      "position": {
+        "x": -3706,
+        "y": -3763
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "fringe_05": {
+      "position": {
+        "x": -3468,
+        "y": -4025
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "fringe_06": {
+      "position": {
+        "x": -2991,
+        "y": -4549
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "fringe_07": {
+      "position": {
+        "x": 2438,
+        "y": -5197
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "fringe_08": {
+      "position": {
+        "x": 2762,
+        "y": -4987
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "fringe_09": {
+      "position": {
+        "x": 3674,
+        "y": -4302
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "fringe_10": {
+      "position": {
+        "x": 3952,
+        "y": -4027
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "fringe_11": {
+      "position": {
+        "x": 5310,
+        "y": 470
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "fringe_12": {
+      "position": {
+        "x": 5255,
+        "y": 1157
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "fringe_14": {
+      "position": {
+        "x": 3909,
+        "y": 4706
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "fringe_15": {
+      "position": {
+        "x": 555,
+        "y": 5333
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "fringe_16": {
+      "position": {
+        "x": -83,
+        "y": 5410
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "fringe_17": {
+      "position": {
+        "x": -394,
+        "y": 5445
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "fringe_18": {
+      "position": {
+        "x": -2743,
+        "y": 4776
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "fringe_19": {
+      "position": {
+        "x": -3112,
+        "y": 4594
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "fringe_20": {
+      "position": {
+        "x": -4728,
+        "y": 3238
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    },
+    "fringe_21": {
+      "position": {
+        "x": -5641,
+        "y": 1277
+      },
+      "kind": "empty",
+      "terrain": "empty_space"
+    }
+  },
+  "regions": [
+    {
+      "id": "arvena_massif",
+      "sectors": [
+        "lights_001",
+        "lights_002",
+        "lights_003",
+        "lights_004",
+        "lights_005",
+        "lights_006",
+        "lights_007",
+        "lights_008",
+        "lights_009",
+        "lights_010",
+        "lights_011",
+        "lights_012",
+        "lights_013",
+        "lights_014",
+        "lights_015",
+        "lights_016",
+        "lights_017",
+        "lights_018",
+        "lights_019",
+        "lights_020",
+        "lights_021",
+        "fringe_02",
+        "fringe_03",
+        "fringe_04",
+        "fringe_05",
+        "fringe_06"
+      ]
+    },
+    {
+      "id": "solan_massif",
+      "sectors": [
+        "lights_022",
+        "lights_023",
+        "lights_024",
+        "lights_025",
+        "lights_026",
+        "lights_027",
+        "lights_028",
+        "lights_029",
+        "lights_030",
+        "lights_031",
+        "lights_032",
+        "lights_033",
+        "lights_034",
+        "lights_035",
+        "lights_036",
+        "lights_037",
+        "lights_038",
+        "lights_039",
+        "lights_040",
+        "lights_041",
+        "lights_042",
+        "lights_043",
+        "fringe_07",
+        "fringe_08"
+      ]
+    },
+    {
+      "id": "mirra_massif",
+      "sectors": [
+        "opening_1_1",
+        "opening_1_2",
+        "opening_12_1",
+        "opening_12_2",
+        "lights_044",
+        "lights_045",
+        "lights_046",
+        "lights_047",
+        "lights_048",
+        "lights_049",
+        "lights_050",
+        "lights_051",
+        "lights_052",
+        "lights_053",
+        "lights_054",
+        "lights_055",
+        "lights_056",
+        "lights_057",
+        "lights_058",
+        "lights_059",
+        "lights_060",
+        "lights_061",
+        "lights_062",
+        "lights_063",
+        "lights_064",
+        "lights_065",
+        "lights_066",
+        "lights_067",
+        "lights_068",
+        "lights_069",
+        "lights_070",
+        "lights_071",
+        "lights_072",
+        "lights_073",
+        "lights_074",
+        "lights_075",
+        "fringe_20",
+        "fringe_21"
+      ]
+    },
+    {
+      "id": "erim_wastes",
+      "sectors": [
+        "home_11",
+        "opening_11_1",
+        "opening_11_2",
+        "lights_076",
+        "lights_077",
+        "lights_078",
+        "lights_079",
+        "lights_080",
+        "lights_081",
+        "lights_082",
+        "lights_083",
+        "lights_084",
+        "lights_085",
+        "lights_086",
+        "lights_087",
+        "lights_088",
+        "lights_089",
+        "lights_090",
+        "lights_091",
+        "lights_092",
+        "lights_093",
+        "lights_094",
+        "lights_095",
+        "lights_096",
+        "lights_097",
+        "lights_098",
+        "lights_099",
+        "lights_100",
+        "lights_101",
+        "fringe_16",
+        "fringe_17",
+        "fringe_18",
+        "fringe_19"
+      ]
+    },
+    {
+      "id": "orin_nebula",
+      "sectors": [
+        "lights_102",
+        "lights_103",
+        "lights_104",
+        "lights_105",
+        "lights_106",
+        "lights_107",
+        "lights_108",
+        "lights_109",
+        "lights_110",
+        "lights_111",
+        "lights_112",
+        "lights_113",
+        "lights_114"
+      ]
+    },
+    {
+      "id": "expedition_graveyard",
+      "sectors": [
+        "home_12",
+        "opening_19_2",
+        "lights_115",
+        "lights_116",
+        "lights_117",
+        "lights_118",
+        "lights_119",
+        "lights_120",
+        "lights_121",
+        "lights_122",
+        "lights_123",
+        "lights_124",
+        "lights_125",
+        "lights_126",
+        "lights_127",
+        "lights_128",
+        "lights_129",
+        "lights_130",
+        "lights_131",
+        "lights_132",
+        "lights_133",
+        "lights_134",
+        "lights_135",
+        "lights_136",
+        "lights_137",
+        "home_sun_7",
+        "home_sun_7_ring_1",
+        "home_sun_7_ring_2",
+        "home_sun_7_ring_3",
+        "home_sun_7_ring_4",
+        "home_sun_7_ring_5",
+        "home_sun_7_ring_6",
+        "home_sun_7_ring_7",
+        "home_sun_7_ring_8"
+      ]
+    },
+    {
+      "id": "vella_nebula",
+      "sectors": [
+        "lights_138",
+        "lights_139",
+        "lights_140",
+        "lights_141",
+        "lights_142",
+        "lights_143",
+        "lights_144",
+        "lights_145",
+        "lights_146",
+        "lights_147",
+        "lights_148",
+        "lights_149",
+        "lights_150"
+      ]
+    },
+    {
+      "id": "larna_massif",
+      "sectors": [
+        "lights_151",
+        "lights_152",
+        "lights_153",
+        "lights_154",
+        "lights_155",
+        "lights_156",
+        "lights_157",
+        "lights_158"
+      ]
+    },
+    {
+      "id": "ardan_nebula",
+      "sectors": [
+        "opening_16_2",
+        "lights_159",
+        "lights_160",
+        "lights_161",
+        "lights_162",
+        "lights_163",
+        "lights_164",
+        "lights_165",
+        "lights_166",
+        "lights_167",
+        "lights_168",
+        "lights_169",
+        "lights_170"
+      ]
+    },
+    {
+      "id": "ormina_massif",
+      "sectors": [
+        "opening_7_1",
+        "lights_171",
+        "lights_172",
+        "lights_173",
+        "lights_174",
+        "lights_175",
+        "lights_176",
+        "lights_177",
+        "lights_178",
+        "lights_179",
+        "lights_180",
+        "lights_181",
+        "lights_182",
+        "lights_183",
+        "lights_184",
+        "lights_185",
+        "lights_186",
+        "lights_187",
+        "lights_188",
+        "lights_189",
+        "lights_190",
+        "lights_191",
+        "lights_192",
+        "lights_193",
+        "lights_194"
+      ]
+    },
+    {
+      "id": "talos_storm",
+      "sectors": [
+        "opening_8_1",
+        "lights_195",
+        "lights_196",
+        "lights_197",
+        "lights_198",
+        "lights_199",
+        "lights_200",
+        "lights_201",
+        "lights_202",
+        "lights_203",
+        "lights_204",
+        "lights_205",
+        "lights_206",
+        "lights_207",
+        "lights_208",
+        "lights_209",
+        "lights_210",
+        "lights_211",
+        "lights_212",
+        "lights_213",
+        "lights_214",
+        "fringe_11",
+        "fringe_12"
+      ]
+    },
+    {
+      "id": "elda_storm",
+      "sectors": [
+        "lights_215",
+        "lights_216",
+        "lights_217",
+        "lights_218",
+        "lights_219",
+        "lights_220",
+        "lights_221",
+        "lights_222",
+        "lights_223",
+        "lights_224",
+        "lights_225"
+      ]
+    },
+    {
+      "id": "kestrel_nebula",
+      "sectors": [
+        "home_8",
+        "opening_8_2",
+        "opening_9_2",
+        "lights_226",
+        "lights_227",
+        "lights_228",
+        "lights_229",
+        "lights_230",
+        "lights_231",
+        "lights_232",
+        "lights_233",
+        "lights_234",
+        "lights_235",
+        "lights_236",
+        "lights_237",
+        "lights_238",
+        "lights_239",
+        "lights_240",
+        "lights_241",
+        "lights_242",
+        "lights_243",
+        "lights_244",
+        "lights_245",
+        "lights_246",
+        "lights_247",
+        "lights_248",
+        "lights_249",
+        "lights_250",
+        "home_sun_5",
+        "home_sun_5_ring_1",
+        "home_sun_5_ring_2",
+        "home_sun_5_ring_3",
+        "home_sun_5_ring_4",
+        "home_sun_5_ring_5",
+        "home_sun_5_ring_6",
+        "home_sun_5_ring_7",
+        "home_sun_5_ring_8",
+        "home_sun_5_rim_1",
+        "fringe_14"
+      ]
+    },
+    {
+      "id": "morven_expanse",
+      "sectors": [
+        "opening_10_1",
+        "home_19",
+        "opening_19_1",
+        "lights_251",
+        "lights_252",
+        "lights_253",
+        "lights_254",
+        "lights_255",
+        "lights_256",
+        "lights_257",
+        "lights_258",
+        "lights_259",
+        "lights_260",
+        "lights_261",
+        "lights_262",
+        "lights_263",
+        "fringe_15"
+      ]
+    },
+    {
+      "id": "narla_nebula",
+      "sectors": [
+        "home_3",
+        "opening_3_1",
+        "opening_3_2",
+        "home_4",
+        "opening_4_1",
+        "opening_4_2",
+        "home_14",
+        "opening_14_1",
+        "opening_14_2",
+        "lights_264",
+        "lights_265",
+        "lights_266",
+        "lights_267",
+        "lights_268",
+        "lights_269",
+        "lights_270",
+        "lights_271",
+        "lights_272",
+        "lights_273",
+        "lights_274",
+        "lights_275",
+        "lights_276",
+        "lights_277",
+        "lights_278",
+        "lights_279",
+        "lights_280",
+        "home_sun_2",
+        "home_sun_2_ring_1",
+        "home_sun_2_ring_2",
+        "home_sun_2_ring_3",
+        "home_sun_2_ring_4",
+        "home_sun_2_ring_5",
+        "home_sun_2_ring_6",
+        "home_sun_2_ring_7",
+        "home_sun_2_ring_8",
+        "home_sun_2_rim_1",
+        "home_sun_2_rim_2"
+      ]
+    },
+    {
+      "id": "sabra_nebula",
+      "sectors": [
+        "home_9",
+        "opening_9_1",
+        "home_10",
+        "opening_10_2",
+        "home_18",
+        "opening_18_1",
+        "opening_18_2",
+        "lights_281",
+        "lights_282",
+        "lights_283",
+        "lights_284",
+        "lights_285",
+        "lights_286",
+        "lights_287",
+        "lights_288",
+        "lights_289",
+        "lights_290",
+        "lights_291",
+        "home_sun_6",
+        "home_sun_6_ring_1",
+        "home_sun_6_ring_2",
+        "home_sun_6_ring_3",
+        "home_sun_6_ring_4",
+        "home_sun_6_ring_5",
+        "home_sun_6_ring_6",
+        "home_sun_6_ring_7",
+        "home_sun_6_ring_8",
+        "home_sun_6_rim_1"
+      ]
+    },
+    {
+      "id": "xanor_massif",
+      "sectors": [
+        "home_1",
+        "home_2",
+        "opening_2_1",
+        "opening_2_2",
+        "home_13",
+        "opening_13_1",
+        "opening_13_2",
+        "home_20",
+        "opening_20_1",
+        "opening_20_2",
+        "lights_292",
+        "lights_293",
+        "lights_294",
+        "lights_295",
+        "lights_296",
+        "lights_297",
+        "lights_298",
+        "lights_299",
+        "lights_300",
+        "lights_301",
+        "lights_302",
+        "lights_303",
+        "lights_304",
+        "lights_305",
+        "lights_306",
+        "lights_307",
+        "lights_308",
+        "lights_309",
+        "home_sun_1",
+        "home_sun_1_ring_1",
+        "home_sun_1_ring_2",
+        "home_sun_1_ring_3",
+        "home_sun_1_ring_4",
+        "home_sun_1_ring_5",
+        "home_sun_1_ring_6",
+        "home_sun_1_ring_7",
+        "home_sun_1_ring_8",
+        "home_sun_8",
+        "home_sun_8_ring_1",
+        "home_sun_8_ring_2",
+        "home_sun_8_ring_3",
+        "home_sun_8_ring_4",
+        "home_sun_8_ring_5",
+        "home_sun_8_ring_6",
+        "home_sun_8_ring_7",
+        "home_sun_8_ring_8",
+        "home_sun_1_rim_1"
+      ]
+    },
+    {
+      "id": "tessa_wastes",
+      "sectors": [
+        "home_5",
+        "opening_5_1",
+        "opening_5_2",
+        "home_6",
+        "opening_6_1",
+        "opening_6_2",
+        "home_15",
+        "opening_15_1",
+        "opening_15_2",
+        "lights_310",
+        "lights_311",
+        "lights_312",
+        "lights_313",
+        "lights_314",
+        "lights_315",
+        "lights_316",
+        "lights_317",
+        "lights_318",
+        "lights_319",
+        "lights_320",
+        "lights_321",
+        "lights_322",
+        "home_sun_3",
+        "home_sun_3_ring_1",
+        "home_sun_3_ring_2",
+        "home_sun_3_ring_3",
+        "home_sun_3_ring_4",
+        "home_sun_3_ring_5",
+        "home_sun_3_ring_6",
+        "home_sun_3_ring_7",
+        "home_sun_3_ring_8",
+        "home_sun_9",
+        "home_sun_9_ring_1",
+        "home_sun_9_ring_2",
+        "home_sun_9_ring_3",
+        "home_sun_9_ring_4",
+        "home_sun_9_ring_5",
+        "home_sun_9_ring_6",
+        "home_sun_9_ring_7",
+        "home_sun_9_ring_8",
+        "fringe_09",
+        "fringe_10"
+      ]
+    },
+    {
+      "id": "vandor_expanse",
+      "sectors": [
+        "home_7",
+        "opening_7_2",
+        "home_16",
+        "opening_16_1",
+        "home_17",
+        "opening_17_1",
+        "opening_17_2",
+        "lights_323",
+        "lights_324",
+        "lights_325",
+        "lights_326",
+        "lights_327",
+        "lights_328",
+        "lights_329",
+        "lights_330",
+        "lights_331",
+        "home_sun_4",
+        "home_sun_4_ring_1",
+        "home_sun_4_ring_2",
+        "home_sun_4_ring_3",
+        "home_sun_4_ring_4",
+        "home_sun_4_ring_5",
+        "home_sun_4_ring_6",
+        "home_sun_4_ring_7",
+        "home_sun_4_ring_8"
+      ]
+    },
+    {
+      "id": "dark_heart",
+      "sectors": [
+        "heart",
+        "heart_ring_1",
+        "heart_ring_2",
+        "heart_ring_3",
+        "heart_ring_4",
+        "heart_ring_5",
+        "heart_ring_6",
+        "heart_ring_7",
+        "heart_ring_8",
+        "lights_332",
+        "lights_333",
+        "lights_334",
+        "lights_335",
+        "lights_336",
+        "lights_337",
+        "lights_338",
+        "lights_339",
+        "lights_340",
+        "lights_341",
+        "lights_342",
+        "lights_343",
+        "lights_344",
+        "lights_345",
+        "lights_346",
+        "lights_347",
+        "lights_348",
+        "lights_349",
+        "lights_350",
+        "lights_351",
+        "lights_352",
+        "lights_353",
+        "lights_354",
+        "lights_355",
+        "lights_356",
+        "lights_357",
+        "lights_358",
+        "lights_359",
+        "lights_360",
+        "lights_361",
+        "lights_362",
+        "lights_363",
+        "lights_364",
+        "lights_365",
+        "lights_366",
+        "lights_367",
+        "lights_368",
+        "lights_369",
+        "lights_370",
+        "lights_371",
+        "lights_372",
+        "lights_373",
+        "lights_374",
+        "lights_375",
+        "home_sun_10",
+        "home_sun_10_ring_1",
+        "home_sun_10_ring_2",
+        "home_sun_10_ring_3",
+        "home_sun_10_ring_4",
+        "home_sun_10_ring_5",
+        "home_sun_10_ring_6",
+        "home_sun_10_ring_7",
+        "home_sun_10_ring_8"
+      ]
+    }
+  ],
+  "players": {
+    "npc-lights_074": {
+      "name": "Solan Brood",
+      "faction": "swarm",
+      "resources": {
+        "credits": 500,
+        "metal": 500,
+        "food": 200,
+        "energy": 200,
+        "microelectronics": 100,
+        "biomass": 240
+      },
+      "ai": true,
+      "npc": "swarm"
+    },
+    "npc-lights_190": {
+      "name": "Ormina Brood",
+      "faction": "swarm",
+      "resources": {
+        "credits": 500,
+        "metal": 500,
+        "food": 200,
+        "energy": 200,
+        "microelectronics": 100,
+        "biomass": 240
+      },
+      "ai": true,
+      "npc": "swarm"
+    },
+    "npc-lights_278": {
+      "name": "Kestrel Corsairs",
+      "faction": "pirates",
+      "resources": {
+        "credits": 500,
+        "metal": 500,
+        "food": 200,
+        "energy": 200,
+        "microelectronics": 100
+      },
+      "ai": true,
+      "npc": "pirate"
+    },
+    "npc-lights_241": {
+      "name": "Narla Corsairs",
+      "faction": "pirates",
+      "resources": {
+        "credits": 500,
+        "metal": 500,
+        "food": 200,
+        "energy": 200,
+        "microelectronics": 100
+      },
+      "ai": true,
+      "npc": "pirate"
+    },
+    "npc-lights_112": {
+      "name": "Orin Corsairs",
+      "faction": "pirates",
+      "resources": {
+        "credits": 500,
+        "metal": 500,
+        "food": 200,
+        "energy": 200,
+        "microelectronics": 100
+      },
+      "ai": true,
+      "npc": "pirate"
+    },
+    "npc-lights_253": {
+      "name": "Mirra Lighthouse",
+      "faction": "violet",
+      "resources": {
+        "credits": 500,
+        "metal": 500,
+        "food": 200,
+        "energy": 200,
+        "microelectronics": 100
+      },
+      "ai": true,
+      "npc": "neutral"
+    },
+    "npc-lights_209": {
+      "name": "Arvena Exchange",
+      "faction": "violet",
+      "resources": {
+        "credits": 500,
+        "metal": 500,
+        "food": 200,
+        "energy": 200,
+        "microelectronics": 100
+      },
+      "ai": true,
+      "npc": "neutral"
+    },
+    "npc-lights_325": {
+      "name": "Erim Abbey",
+      "faction": "violet",
+      "resources": {
+        "credits": 500,
+        "metal": 500,
+        "food": 200,
+        "energy": 200,
+        "microelectronics": 100
+      },
+      "ai": true,
+      "npc": "neutral"
+    },
+    "npc-lights_141": {
+      "name": "Xanor Arsenal",
+      "faction": "violet",
+      "resources": {
+        "credits": 500,
+        "metal": 500,
+        "food": 200,
+        "energy": 200,
+        "microelectronics": 100
+      },
+      "ai": true,
+      "npc": "neutral"
+    }
+  },
+  "slots": {
+    "slot_1": {
+      "team": "slot_1",
+      "spawn": "fixed",
+      "resources": {
+        "credits": 600,
+        "metal": 600
+      }
+    },
+    "slot_2": {
+      "team": "slot_2",
+      "spawn": "fixed",
+      "resources": {
+        "credits": 600,
+        "metal": 600
+      }
+    },
+    "slot_3": {
+      "team": "slot_3",
+      "spawn": "fixed",
+      "resources": {
+        "credits": 600,
+        "metal": 600
+      }
+    },
+    "slot_4": {
+      "team": "slot_4",
+      "spawn": "fixed",
+      "resources": {
+        "credits": 600,
+        "metal": 600
+      }
+    },
+    "slot_5": {
+      "team": "slot_5",
+      "spawn": "fixed",
+      "resources": {
+        "credits": 600,
+        "metal": 600
+      }
+    },
+    "slot_6": {
+      "team": "slot_6",
+      "spawn": "fixed",
+      "resources": {
+        "credits": 600,
+        "metal": 600
+      }
+    },
+    "slot_7": {
+      "team": "slot_7",
+      "spawn": "fixed",
+      "resources": {
+        "credits": 600,
+        "metal": 600
+      }
+    },
+    "slot_8": {
+      "team": "slot_8",
+      "spawn": "fixed",
+      "resources": {
+        "credits": 600,
+        "metal": 600
+      }
+    },
+    "slot_9": {
+      "team": "slot_9",
+      "spawn": "fixed",
+      "resources": {
+        "credits": 600,
+        "metal": 600
+      }
+    },
+    "slot_10": {
+      "team": "slot_10",
+      "spawn": "fixed",
+      "resources": {
+        "credits": 600,
+        "metal": 600
+      }
+    },
+    "slot_11": {
+      "team": "slot_11",
+      "spawn": "fixed",
+      "resources": {
+        "credits": 600,
+        "metal": 600
+      }
+    },
+    "slot_12": {
+      "team": "slot_12",
+      "spawn": "fixed",
+      "resources": {
+        "credits": 600,
+        "metal": 600
+      }
+    },
+    "slot_13": {
+      "team": "slot_13",
+      "spawn": "fixed",
+      "resources": {
+        "credits": 600,
+        "metal": 600
+      }
+    },
+    "slot_14": {
+      "team": "slot_14",
+      "spawn": "fixed",
+      "resources": {
+        "credits": 600,
+        "metal": 600
+      }
+    },
+    "slot_15": {
+      "team": "slot_15",
+      "spawn": "fixed",
+      "resources": {
+        "credits": 600,
+        "metal": 600
+      }
+    },
+    "slot_16": {
+      "team": "slot_16",
+      "spawn": "fixed",
+      "resources": {
+        "credits": 600,
+        "metal": 600
+      }
+    },
+    "slot_17": {
+      "team": "slot_17",
+      "spawn": "fixed",
+      "resources": {
+        "credits": 600,
+        "metal": 600
+      }
+    },
+    "slot_18": {
+      "team": "slot_18",
+      "spawn": "fixed",
+      "resources": {
+        "credits": 600,
+        "metal": 600
+      }
+    },
+    "slot_19": {
+      "team": "slot_19",
+      "spawn": "fixed",
+      "resources": {
+        "credits": 600,
+        "metal": 600
+      }
+    },
+    "slot_20": {
+      "team": "slot_20",
+      "spawn": "fixed",
+      "resources": {
+        "credits": 600,
+        "metal": 600
+      }
+    }
+  },
+  "fleets": {
+    "fleet_1": {
+      "owner": "slot_1",
+      "location": "home_1",
+      "units": [
+        {
+          "unit": "scout",
+          "count": 1
+        }
+      ]
+    },
+    "fleet_2": {
+      "owner": "slot_2",
+      "location": "home_2",
+      "units": [
+        {
+          "unit": "scout",
+          "count": 1
+        }
+      ]
+    },
+    "fleet_3": {
+      "owner": "slot_3",
+      "location": "home_3",
+      "units": [
+        {
+          "unit": "scout",
+          "count": 1
+        }
+      ]
+    },
+    "fleet_4": {
+      "owner": "slot_4",
+      "location": "home_4",
+      "units": [
+        {
+          "unit": "scout",
+          "count": 1
+        }
+      ]
+    },
+    "fleet_5": {
+      "owner": "slot_5",
+      "location": "home_5",
+      "units": [
+        {
+          "unit": "scout",
+          "count": 1
+        }
+      ]
+    },
+    "fleet_6": {
+      "owner": "slot_6",
+      "location": "home_6",
+      "units": [
+        {
+          "unit": "scout",
+          "count": 1
+        }
+      ]
+    },
+    "fleet_7": {
+      "owner": "slot_7",
+      "location": "home_7",
+      "units": [
+        {
+          "unit": "scout",
+          "count": 1
+        }
+      ]
+    },
+    "fleet_8": {
+      "owner": "slot_8",
+      "location": "home_8",
+      "units": [
+        {
+          "unit": "scout",
+          "count": 1
+        }
+      ]
+    },
+    "fleet_9": {
+      "owner": "slot_9",
+      "location": "home_9",
+      "units": [
+        {
+          "unit": "scout",
+          "count": 1
+        }
+      ]
+    },
+    "fleet_10": {
+      "owner": "slot_10",
+      "location": "home_10",
+      "units": [
+        {
+          "unit": "scout",
+          "count": 1
+        }
+      ]
+    },
+    "fleet_11": {
+      "owner": "slot_11",
+      "location": "home_11",
+      "units": [
+        {
+          "unit": "scout",
+          "count": 1
+        }
+      ]
+    },
+    "fleet_12": {
+      "owner": "slot_12",
+      "location": "home_12",
+      "units": [
+        {
+          "unit": "scout",
+          "count": 1
+        }
+      ]
+    },
+    "fleet_13": {
+      "owner": "slot_13",
+      "location": "home_13",
+      "units": [
+        {
+          "unit": "scout",
+          "count": 1
+        }
+      ]
+    },
+    "fleet_14": {
+      "owner": "slot_14",
+      "location": "home_14",
+      "units": [
+        {
+          "unit": "scout",
+          "count": 1
+        }
+      ]
+    },
+    "fleet_15": {
+      "owner": "slot_15",
+      "location": "home_15",
+      "units": [
+        {
+          "unit": "scout",
+          "count": 1
+        }
+      ]
+    },
+    "fleet_16": {
+      "owner": "slot_16",
+      "location": "home_16",
+      "units": [
+        {
+          "unit": "scout",
+          "count": 1
+        }
+      ]
+    },
+    "fleet_17": {
+      "owner": "slot_17",
+      "location": "home_17",
+      "units": [
+        {
+          "unit": "scout",
+          "count": 1
+        }
+      ]
+    },
+    "fleet_18": {
+      "owner": "slot_18",
+      "location": "home_18",
+      "units": [
+        {
+          "unit": "scout",
+          "count": 1
+        }
+      ]
+    },
+    "fleet_19": {
+      "owner": "slot_19",
+      "location": "home_19",
+      "units": [
+        {
+          "unit": "scout",
+          "count": 1
+        }
+      ]
+    },
+    "fleet_20": {
+      "owner": "slot_20",
+      "location": "home_20",
+      "units": [
+        {
+          "unit": "scout",
+          "count": 1
+        }
+      ]
+    },
+    "npc-lights_074-fleet": {
+      "owner": "npc-lights_074",
+      "location": "lights_074",
+      "units": [
+        {
+          "unit": "swarm_brood_mother",
+          "count": 1,
+          "modules": [
+            "swarm_brood_chamber"
+          ]
+        }
+      ],
+      "landing": [
+        {
+          "unit": "swarm_lander",
+          "count": 3
+        }
+      ]
+    },
+    "npc-lights_190-fleet": {
+      "owner": "npc-lights_190",
+      "location": "lights_190",
+      "units": [
+        {
+          "unit": "swarm_brood_mother",
+          "count": 1,
+          "modules": [
+            "swarm_brood_chamber"
+          ]
+        }
+      ],
+      "landing": [
+        {
+          "unit": "swarm_lander",
+          "count": 3
+        }
+      ]
+    },
+    "npc-lights_278-fleet": {
+      "owner": "npc-lights_278",
+      "location": "lights_278",
+      "units": [
+        {
+          "unit": "pirate_cruiser",
+          "count": 3
+        },
+        {
+          "unit": "pirate_skiff",
+          "count": 1
+        }
+      ],
+      "landing": []
+    },
+    "npc-lights_241-fleet": {
+      "owner": "npc-lights_241",
+      "location": "lights_241",
+      "units": [
+        {
+          "unit": "pirate_cruiser",
+          "count": 3
+        },
+        {
+          "unit": "pirate_skiff",
+          "count": 1
+        }
+      ],
+      "landing": []
+    },
+    "npc-lights_112-fleet": {
+      "owner": "npc-lights_112",
+      "location": "lights_112",
+      "units": [
+        {
+          "unit": "pirate_cruiser",
+          "count": 3
+        },
+        {
+          "unit": "pirate_skiff",
+          "count": 1
+        }
+      ],
+      "landing": []
+    },
+    "npc-lights_253-fleet": {
+      "owner": "npc-lights_253",
+      "location": "lights_253",
+      "units": [
+        {
+          "unit": "cruiser",
+          "count": 3
+        },
+        {
+          "unit": "scout",
+          "count": 1
+        }
+      ],
+      "landing": []
+    },
+    "npc-lights_209-fleet": {
+      "owner": "npc-lights_209",
+      "location": "lights_209",
+      "units": [
+        {
+          "unit": "cruiser",
+          "count": 3
+        },
+        {
+          "unit": "scout",
+          "count": 1
+        }
+      ],
+      "landing": []
+    },
+    "npc-lights_325-fleet": {
+      "owner": "npc-lights_325",
+      "location": "lights_325",
+      "units": [
+        {
+          "unit": "cruiser",
+          "count": 3
+        },
+        {
+          "unit": "scout",
+          "count": 1
+        }
+      ],
+      "landing": []
+    },
+    "npc-lights_141-fleet": {
+      "owner": "npc-lights_141",
+      "location": "lights_141",
+      "units": [
+        {
+          "unit": "cruiser",
+          "count": 3
+        },
+        {
+          "unit": "scout",
+          "count": 1
+        }
+      ],
+      "landing": []
+    }
+  },
+  "techRules": {
+    "ruleset": "main",
+    "starting": [
+      "scout_design"
+    ],
+    "dayGates": true,
+    "exclude": []
+  },
+  "pricing": {
+    "cost": {
+      "metal": 1.5,
+      "microelectronics": 2,
+      "credits": 3
+    },
+    "hours": 2,
+    "buildingCost": 1.5,
+    "researchCost": 0.5,
+    "buildingHours": 2,
+    "unitHours": 2,
+    "start": {
+      "metal": 1.5,
+      "microelectronics": 2,
+      "credits": 2
+    },
+    "groundUnitCost": 10,
+    "shipCost": {
+      "metal": 2.5,
+      "credits": 2,
+      "microelectronics": 1.5
+    }
+  }
+}

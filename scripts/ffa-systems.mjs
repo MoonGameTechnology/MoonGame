@@ -92,9 +92,25 @@ export function openSpace(map, keep = new Set()) {
  * ring plans, the middle of the seats and the map's step before the stars (what the places
  * round the rings are measured in: ring provinces stand closer).
  */
-export function laySystems(map, sys, { capitals, keep }) {
+export function laySystems(map, sys, { capitals, keep, pairs = [] }) {
   openSpace(map, keep);
   const step = spacingOf(map);
+  if (pairs.length) {
+    // The pair is a geometric constraint, independent of regional affiliation.
+    const stars = pairs.map(({ x, y }, i) => {
+      const id = 'home_sun_' + (i + 1);
+      const nearest = Object.keys(map.sectors).filter(k => map.sectors[k].kind !== 'star')
+        .sort((a,b) => distance(a) - distance(b))[0];
+      function distance(key) {
+        const p = map.sectors[key].position;
+        return Math.hypot(x-p.x,y-p.y);
+      }
+      map.sectors[id] = { kind: 'star', terrain: sys.classes[i], position: { x, y }, buildings: [], garrison: [] };
+      map.regions.find(r => r.sectors.includes(nearest)).sectors.push(id);
+      return id;
+    });
+    return { stars, plans: Object.fromEntries(stars.map(id => [id, sys.plan])), mid: {x:0,y:0}, step };
+  }
   const placements = capitals.map((h, i) => [h, `home_sun_${i + 1}`, sys.classes[i]]);
   const mid = setStarsBehind(map, placements, step, sys.steps);
   const stars = placements.map(([, id]) => id);

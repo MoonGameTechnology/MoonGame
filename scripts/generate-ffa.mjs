@@ -6,6 +6,7 @@
  *
  *   node scripts/generate-ffa.mjs          # both maps
  *   node scripts/generate-ffa.mjs 50       # one of them
+ *   node scripts/generate-ffa.mjs paired   # just the two shared-system boards
  *
  * The rules come from the map docs, not from this script:
  * - the province mosaic and its lanes are the CORE's (`docs/map-roadmap.md` M4.3): the map
@@ -38,7 +39,23 @@
  */
 import { writeFileSync, readFileSync } from 'node:fs';
 import { build } from 'esbuild';
-import { CELL_AREA, MIN_GAP, dist, freeCells, pos, rngFrom } from './ffa-provinces.mjs';
+import {
+  boardShape,
+  relaxedStarts,
+  MIN_GAP,
+  dist,
+  freeCells,
+  pos,
+  rngFrom,
+} from './ffa-provinces.mjs';
+import {
+  PAIRS,
+  pairedConfig,
+  pairStarts,
+  fieldEdge,
+  shapeAreas,
+  finishPairs,
+} from './ffa-pairs.mjs';
 import { layStars, markRingWorlds } from './star-systems.mjs';
 import { mosaicNeighbours } from './lay-stars.mjs';
 import { RING_KIND, layRings, ringKindOf } from './celestial-rings.mjs';
@@ -190,9 +207,8 @@ const MAPS = {
   },
 };
 
-// The opening worlds' reach and the ellipse's aspect; the spacing is in `ffa-provinces.mjs`.
+// The opening worlds' reach; the spacing is in `ffa-provinces.mjs`.
 const OPENING_REACH = 270;
-const ASPECT = 1.25;
 
 // ── the real core, bundled once ──────────────────────────────────────────────────────
 async function loadCore() {
@@ -229,100 +245,17 @@ const factions = JSON.parse(readFileSync(ROOT + 'data/factions.json', 'utf8'));
  *  published file carries `cfg.edge`, and the contracts below check its own lanes. */
 const headOf = (cfg) => ({ id: cfg.id, seed: cfg.seed });
 
-/**
- * The board's outline. `ellipse` (default): an ellipse with a wavy rim — space has no straight
- * edges (M2.9). `square`: a square of the same area, filled to its corners, so the rectangle
- * the province mosaic is clipped by (`mosaicFrame`) is the board itself and no rim province
- * runs out into an empty corner. `reach` is how far out a point is (1 on the rim), `rimDepth`
- * how far in from the rim (0 on it).
- */
-function boardShape(shape, total, rnd) {
-  if (shape === 'square') {
-    const half = Math.sqrt(total * CELL_AREA) / 2;
-    const reach = ([x, y]) => Math.max(Math.abs(x), Math.abs(y)) / half;
-    return {
-      rx: half,
-      ry: half,
-      area: 4 * half * half,
-      // A province may stand right at the edge: the rim row fills the board to its frame.
-      inside: (p, margin = 0) => reach(p) <= 1 - margin / half,
-      reach,
-      rimDepth: (p) => 1 - reach(p),
-    };
-  }
-  const ry = Math.sqrt((total * CELL_AREA) / (Math.PI * ASPECT));
-  const rx = ry * ASPECT;
-  const waves = [0, 1, 2].map(() => rnd() * Math.PI * 2);
-  const rimAt = (theta) =>
-    1 +
-    0.05 * Math.sin(3 * theta + waves[0]) +
-    0.035 * Math.sin(5 * theta + waves[1]) +
-    0.02 * Math.sin(7 * theta + waves[2]);
-  const reach = ([x, y]) => Math.hypot(x / rx, y / ry);
-  return {
-    rx,
-    ry,
-    area: Math.PI * rx * ry,
-    inside: ([x, y], margin = 0) =>
-      reach([x, y]) <= rimAt(Math.atan2(y / ry, x / rx)) - margin / ry,
-    reach,
-    rimDepth: ([x, y]) => rimAt(Math.atan2(y / ry, x / rx)) - reach([x, y]),
-  };
-}
-
 function generate(seats, cfg) {
   const rnd = rngFrom(cfg.seed);
-  const total = seats * cfg.perSeat;
-  const { rx, ry, area, inside, reach, rimDepth } = boardShape(cfg.shape, total, rnd);
+  const total = cfg.count ?? seats * cfg.perSeat;
+  const { rx, ry, area, inside, reach, rimDepth } = boardShape(cfg.shape, total, rnd, cfg.aspect);
 
-  // ── starts: Lloyd's relaxation with the centre held by the black hole ──
-  const step = Math.sqrt(area / 40000);
-  const grid = [];
-  for (let y = -ry * 1.1; y <= ry * 1.1; y += step)
-    for (let x = -rx * 1.1; x <= rx * 1.1; x += step) if (inside([x, y])) grid.push([x, y]);
-  const sites = [[0, 0]];
-  // Best-candidate seeding spreads the first guess; Lloyd then evens out the cells.
-  while (sites.length < seats + 1) {
-    let best = null,
-      bestD = -1;
-    for (let k = 0; k < 30; k++) {
-      const p = grid[Math.floor(rnd() * grid.length)];
-      const d = Math.min(...sites.map((s) => dist(s, p)));
-      if (d > bestD) {
-        bestD = d;
-        best = p;
-      }
-    }
-    sites.push([...best]);
-  }
-  for (let it = 0; it < 80; it++) {
-    const sum = sites.map(() => [0, 0, 0]);
-    for (const p of grid) {
-      let k = 0,
-        kd = Infinity;
-      for (let i = 0; i < sites.length; i++) {
-        const d = (sites[i][0] - p[0]) ** 2 + (sites[i][1] - p[1]) ** 2;
-        if (d < kd) {
-          kd = d;
-          k = i;
-        }
-      }
-      sum[k][0] += p[0];
-      sum[k][1] += p[1];
-      sum[k][2]++;
-    }
-    for (let i = 1; i < sites.length; i++)
-      sites[i] = [sum[i][0] / sum[i][2], sum[i][1] / sum[i][2]];
-  }
-  const homes = sites.slice(1).map(([x, y]) => [Math.round(x / 10) * 10, Math.round(y / 10) * 10]);
-  // Seats are numbered around the map, outer ring first, so neighbouring slots are
-  // neighbouring places on the map and the order reads naturally on the setup screen.
-  homes.sort((a, b) => {
-    const ra = reach(a) > 0.62,
-      rb = reach(b) > 0.62;
-    return ra !== rb ? (ra ? -1 : 1) : Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0]);
-  });
+  const { sites, homes } = relaxedStarts(seats, rnd, { rx, ry, area, inside, reach });
   const spacing = Math.sqrt(area / (seats + 1));
+
+  // Fix both sides of each shared system before looking for contested junctions.
+  const pairs = cfg.radius ? pairStarts(homes, cfg.radius) : [];
+  if (pairs.length) sites.splice(1, homes.length, ...homes);
 
   // ── authored provinces: homes, their two opening worlds, the black hole ──
   const sectors = {},
@@ -348,7 +281,10 @@ function generate(seats, cfg) {
     };
     // Every seat opens with the same pair — a temperate world and an ocean — at the same
     // distance; their bearing is the seat's own, so no two districts are copies.
-    const facing = Math.atan2(-home[1], -home[0]) + (rnd() - 0.5) * 1.6;
+    const sun = pairs.find((p) => p.i === i || p.j === i);
+    const facing = sun
+      ? Math.atan2(home[1] - sun.y, home[0] - sun.x) + (rnd() - 0.5) * 0.87
+      : Math.atan2(-home[1], -home[0]) + (rnd() - 0.5) * 1.6;
     const spread = 1.6 + rnd() * 0.5;
     ['terran', 'oceanic'].forEach((world, j) => {
       const a = facing + (j === 0 ? -spread / 2 : spread / 2);
@@ -367,7 +303,17 @@ function generate(seats, cfg) {
   const FIXED = new Set(Object.keys(sectors));
 
   // ── the free provinces: an unsaturated Poisson sample, and the disk round the hole ──
-  const cells = freeCells(cfg, total, rnd, { hole, sectors, homes, add, FIXED, inside, rx, ry });
+  const reserve = [...homes, ...pairs.map(({ x, y }) => [x, y])];
+  const cells = freeCells(cfg, total, rnd, {
+    hole,
+    sectors,
+    homes: reserve,
+    add,
+    FIXED,
+    inside,
+    rx,
+    ry,
+  });
 
   // ── areas: anchored at the junctions of the seat tessellation ──
   const junctions = [];
@@ -413,7 +359,7 @@ function generate(seats, cfg) {
   };
   // A square's junctions bunch at its edges and some areas there come out empty, so it
   // aims two above one per seat to keep at least one area per seat.
-  const target = cfg.shape === 'square' ? seats + 2 : seats;
+  const target = cfg.shape === 'square' ? seats + 2 : pairs.length ? seats - 1 : seats;
   let lo = 0,
     hi = spacing * 2;
   for (let it = 0; it < 30; it++) {
@@ -422,6 +368,7 @@ function generate(seats, cfg) {
     else hi = mid;
   }
   const anchors = thin(hi).map((jn) => ({ at: jn.at }));
+  if (pairs.length && anchors.length !== target) throw new Error('Missing regional anchor');
   const gap = hi;
 
   // One graveyard on the whole map, half-way between the rim and the black hole: the
@@ -452,6 +399,7 @@ function generate(seats, cfg) {
     let best = null,
       bestScore = -Infinity;
     for (const t of Object.keys(SHARE)) {
+      if (cfg.pools && count[t] >= cfg.pools[t].length) continue;
       let score = 0;
       for (const seat of touching[i])
         if (has[seat][t] === 0) score += t === 'massif' || t === 'nebula' ? 2 : 1;
@@ -528,9 +476,11 @@ function generate(seats, cfg) {
   const ROLE = {},
     AREA = {},
     RANK = {};
+  const fieldLinks = pairs.length && shapeAreas(members, areas, sectors, neighbours, cfg.edge);
   let n = 0;
   members.forEach((ps, ai) => {
-    ps.sort((p, q) => dist(p, areas[ai].at) - dist(q, areas[ai].at) || p[0] - q[0]);
+    if (!fieldLinks || !['storm', 'massif', 'nebula', 'graveyard'].includes(areas[ai].template))
+      ps.sort((p, q) => dist(p, areas[ai].at) - dist(q, areas[ai].at) || p[0] - q[0]);
     const steps = LADDERS[areas[ai].template](ps.length);
     let i = 0;
     steps.forEach(([cnt, kind, terrain], step) => {
@@ -570,7 +520,7 @@ function generate(seats, cfg) {
       const field = shell.filter((s) => sectors[s].terrain === 'asteroid_field');
       if (field.length)
         set(field[Math.floor(field.length / 2)], { kind: 'planet', planetType: 'gas_giant' });
-      const pocket = far(edge.filter((s) => !PRIZE.has(s)));
+      const pocket = far(fieldLinks ? fieldEdge(fieldLinks, sectors, shell, edge) : edge);
       if (pocket) set(pocket, { kind: 'asteroid_cluster', terrain: 'asteroid_cluster' });
     } else if (a.template === 'nebula') {
       if (core[0]) set(core[0], { planetType: 'energy_nexus' });
@@ -675,7 +625,7 @@ function generate(seats, cfg) {
   // A home borders exactly its two opening worlds: no third world next door.
   homes.forEach((_, i) => {
     for (const nb of adj.get(`home_${i + 1}`))
-      if (sectors[nb].kind === 'planet' && !nb.startsWith(`opening_${i + 1}_`)) {
+      if (sectors[nb].kind === 'planet' && !FIXED.has(nb)) {
         sectors[nb].kind = 'dead_world';
         delete sectors[nb].planetType;
         PRIZE.delete(nb);
@@ -683,6 +633,7 @@ function generate(seats, cfg) {
   });
 
   return {
+    pairs,
     rnd,
     rx,
     ry,
@@ -718,13 +669,6 @@ function hops(adj, sources, blocked = new Set()) {
   return d;
 }
 
-const TYPE_WORD = {
-  massif: 'massif',
-  nebula: 'nebula',
-  storm: 'storm',
-  wastes: 'wastes',
-  expanse: 'expanse',
-};
 const NEUTRAL_HALLS = [
   'lighthouse',
   'exchange',
@@ -740,12 +684,15 @@ const NEUTRAL_HALLS = [
 function finish(seats, cfg, g) {
   const { sectors, players, fleets, slots, areas, AREA, ROLE, PRIZE, adj, homes } = g;
   let noun = 0;
+  const assigned = {};
   for (const a of areas) {
     if (a.template === 'hub') a.id = cfg.hub;
     else if (a.template === 'graveyard') a.id = 'expedition_graveyard';
     else {
-      a.noun = cfg.names[noun++];
-      a.id = `${a.noun}_${TYPE_WORD[a.template]}`;
+      const index = assigned[a.template] ?? 0;
+      a.noun = cfg.pools ? cfg.pools[a.template][index] : cfg.names[noun++];
+      assigned[a.template] = index + 1;
+      a.id = `${a.noun}_${a.template}`;
     }
   }
   if (noun > cfg.names.length)
@@ -826,7 +773,7 @@ function finish(seats, cfg, g) {
         }
       }
       players[pid] = {
-        name: name.replace(/\b\w/g, (c) => c.toUpperCase()),
+        name: cfg.npcNames?.[npc][k] ?? name.replace(/\b\w/g, (c) => c.toUpperCase()),
         faction,
         resources,
         ai: true,
@@ -869,7 +816,7 @@ function finish(seats, cfg, g) {
   // or one behind each capital (`ffa-systems.mjs`). Laid last, over the finished map: areas,
   // names and inhabitants stay as dealt. A flare zone beside a capital keeps its flares
   // (`layStars` says why).
-  const sys = SYSTEMS[cfg.id];
+  const sys = cfg.systems ?? SYSTEMS[cfg.id];
   const nearNow = neighbours(content);
   const capital = (id) => homeIds.includes(id);
   const flares = sys
@@ -879,9 +826,15 @@ function finish(seats, cfg, g) {
         .sort();
   if (flares.length !== cfg.stars.length)
     throw new Error(`${cfg.id}: ${flares.length} flare zones for ${cfg.stars.length} stars`);
-  layStars(content, flares.map((id, i) => [id, cfg.stars[i]]), neighbours);
-  const systems = sys && laySystems(content, sys, { capitals: homeIds, keep: PRIZE });
-  for (const id of systems?.stars ?? []) AREA[id] = AREA[id.replace('home_sun_', 'home_')];
+  layStars(
+    content,
+    flares.map((id, i) => [id, cfg.stars[i]]),
+    neighbours,
+  );
+  const systems =
+    sys && laySystems(content, sys, { capitals: homeIds, keep: PRIZE, pairs: g.pairs });
+  for (const id of systems?.stars ?? [])
+    AREA[id] = regions.findIndex((r) => r.sectors.includes(id));
 
   // ── rings round the bodies (`celestial-rings.mjs`, owner 2026-11-19): laid last, they push
   // the provinces round each body outward. The Abyss keeps the disk it was dealt (`disk`) and
@@ -896,6 +849,7 @@ function finish(seats, cfg, g) {
   markRingWorlds(content, flares, neighbours(content));
   for (const [id, host] of sys ? layOutskirts(content, sys, systems, neighbours) : [])
     AREA[id] = AREA[host];
+  if (g.pairs.length) finishPairs(content, cfg.omit, g.pairs, laid, neighbours);
 
   // ── contracts (game-client/src/ffaMap.test.ts holds the same on the committed file) ──
   const map = core.parseMatchMap(content);
@@ -989,11 +943,23 @@ function finish(seats, cfg, g) {
   return content;
 }
 
-for (const seats of process.argv[2] ? [Number(process.argv[2])] : [20, 50]) {
-  const cfg = MAPS[seats];
-  if (!cfg) throw new Error(`no map for ${seats} seats`);
+function publish(seats, cfg, path) {
   const started = performance.now();
   const content = finish(seats, cfg, generate(seats, cfg));
-  writeFileSync(`${ROOT}data/maps/${cfg.id}.json`, JSON.stringify(content, null, 2) + '\n');
-  console.log(`  wrote data/maps/${cfg.id}.json in ${Math.round(performance.now() - started)} ms`);
+  writeFileSync(ROOT + path, JSON.stringify(content, null, 2) + '\n');
+  console.log(`  wrote ${path} in ${Math.round(performance.now() - started)} ms`);
+}
+
+const arg = process.argv[2];
+if (arg !== 'paired') {
+  for (const seats of arg ? [Number(arg)] : [20, 50]) {
+    const cfg = MAPS[seats];
+    if (!cfg) throw new Error(`no map for ${seats} seats`);
+    publish(seats, cfg, `data/maps/${cfg.id}.json`);
+  }
+}
+if (!arg || arg === 'paired' || arg === '20') {
+  const catalogue = JSON.parse(readFileSync(ROOT + 'data/maps/ffa-20.json', 'utf8'));
+  for (const [key, plan] of Object.entries(PAIRS))
+    publish(20, pairedConfig(MAPS[20], plan, catalogue), `data/mapLayouts/ffa-20-${key}.json`);
 }

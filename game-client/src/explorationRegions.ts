@@ -13,7 +13,14 @@ export function explorationRegions(map: MatchMap, authored: boolean): void {
     return (p.x - q.x) ** 2 + (p.y - q.y) ** 2;
   };
   const away = (id: string) => Math.min(...starts.map(k => dist(k, id)));
-  const free = new Set(ids.filter(id => fields.has(sectors[id]!.kind) && !sectors[id]!.owner));
+  const free = new Set(ids.filter(id => {
+    const p = sectors[id]!;
+    if (!fields.has(p.kind) || p.owner) return false;
+    // On authored boards the deep void can hide a hand-picked dead world, the
+    // ion storms are the spine of a region, and a typed world is always a prize.
+    return !authored || (!p.planetType && p.kind !== 'ion_storm' && p.terrain !== 'deep_void' &&
+      !p.buildings.length && !p.garrison.length && !p.traits.length);
+  }));
   const graph = (paths: Array<[string,string]>) => {
     const links = new Map(ids.map(k => [k, [] as string[]]));
     for (const [a,b] of paths) {
@@ -80,11 +87,15 @@ export function explorationRegions(map: MatchMap, authored: boolean): void {
   }
   const links = graph(edges.paths);
   const neighbours = (k: string) => links.get(k)!.filter(n => free.has(n));
-  const next = (k: string) => neighbours(k).find(n => links.get(n)!.length >= 2);
+  // On large boards place the crown on existing mining sites and preserve all
+  // authored pockets. No new cluster is needed to mark an existing one.
+  const belt = (k: string) => neighbours(k).filter(n => !authored || sectors[n]!.kind !== 'nebula');
+  const next = (k: string) => belt(k).find(n => links.get(n)!.length >= 2);
   // A rich side arm, a shattered world on the through-road and its belt.
   const clusters = ids.filter(id => sectors[id]!.kind === 'asteroid_cluster');
   const ends = [...clusters, ...far.filter(k => free.has(k) && links.get(k)!.length === 1)];
-  const mine = ends.find(k => next(k)) ?? far.find(k => free.has(k) && next(k));
+  const mine = authored ? clusters.find(k => next(k))
+    : ends.find(k => next(k)) ?? far.find(k => free.has(k) && next(k));
   if (mine) {
     const hub = next(mine)!;
     put(mine, 'asteroid_cluster');
@@ -92,8 +103,10 @@ export function explorationRegions(map: MatchMap, authored: boolean): void {
     if (!authored && links.get(mine)!.length === 1) sectors[mine]!.terrain = 'asteroid_cluster';
     put(hub, 'dead_world');
     label(hub, 'data.shard-crown');
-    for (const n of neighbours(hub).slice(0, 2)) put(n, 'asteroid');
+    for (const n of belt(hub).slice(0, 2)) put(n, 'asteroid');
   }
+  // The other features get ordinary nebulae, never a site for a metal station.
+  if (authored) for (const k of free) if (sectors[k]!.kind !== 'nebula') free.delete(k);
   // The veil follows a real continuous path. A ship can enter at one end and leave at another.
   const veil = far.find(k => free.has(k) && neighbours(k).length >= 2);
   if (veil) {

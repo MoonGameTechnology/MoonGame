@@ -3,15 +3,19 @@ import {
   buildStateFromMap,
   getStance,
   laneRoadLength,
+  matchMapEdges,
   mosaicBorderSegments,
   validateMatchMap,
+  type MatchMap,
 } from '../../packages/shared-core/src/index';
 import { dataKey } from '../../localization/index';
 import { data } from './gameData';
+import { kitOf, reshuffleKit } from './galaxyGenerator';
 import {
   MAP_IDS,
   mapPreset,
   mapNodesFromState,
+  primeLayout,
   scoreLimitFor,
   seatsByCount,
   type MapId,
@@ -29,18 +33,24 @@ import { en } from '../../localization/en';
  *  `provinces` counts places: the ring round each body (owner 2026-11-10, 2026-11-18/19) is
  *  a wall of provinces on top. `openSpace` — a map of star systems (`scripts/ffa-systems.mjs`,
  *  owner 2026-11-19: «И на 20»), whose plain dead worlds and outskirts are open space. */
+const TWENTY = {
+  id: 'ffa-20',
+  seats: 20,
+  pirates: 3,
+  hives: 2,
+  neutrals: 4,
+  openSpace: true,
+} as const;
 const FFA_MAPS = [
+  { ...TWENTY, title: 'Twenty Lights — original AvA board', provinces: 390, kit: undefined },
+  ...['ffa-20-a', 'ffa-20-b'].map((kit) => ({
+    ...TWENTY,
+    title: `Twenty Lights — paired systems (${kit})`,
+    provinces: 470,
+    kit,
+  })),
   {
-    title: 'Twenty Lights — 20-player FFA',
-    id: 'ffa-20',
-    provinces: 390,
-    seats: 20,
-    pirates: 3,
-    hives: 2,
-    neutrals: 4,
-    openSpace: true,
-  },
-  {
+    kit: undefined,
     title: 'Fifty Suns — 50-player FFA',
     id: 'ffa-50',
     provinces: 790,
@@ -54,11 +64,14 @@ const FFA_MAPS = [
 
 describe.each(FFA_MAPS)(
   '$title',
-  ({ id, provinces, seats: capacity, pirates, hives, neutrals, openSpace }) => {
-    const preset = mapPreset(id);
+  ({ id, provinces, seats: capacity, pirates, hives, neutrals, openSpace, kit }) => {
+    // Exercise both raw boards before rolling features, just as a host primes a worker result.
+    const preset = kit
+      ? primeLayout('ffa-20', kit, { map: structuredClone(kitOf(kit)), junctions: {} })
+      : mapPreset(id);
     const seats = networkSeats('ffa', id as MapId);
     const nodes = new Map(preset.nodes.map((n) => [n.id, n]));
-    const state = newGame({ mapId: id, seats });
+    const state = newGame({ mapId: id, seats, layoutSeed: kit });
     const barriers = preset.nodes.filter((n) => data.sectorKinds[n.sector]?.traversable === false);
     function distances(
       start: string,
@@ -119,6 +132,31 @@ describe.each(FFA_MAPS)(
           expect(getStance(state, a, p.id)).toBe(p.npc === 'neutral' ? 'peace' : 'war');
       }
     });
+
+    if (kit) {
+      it('keeps a full board and a single contiguous mosaic for every region', () => {
+        expect(preset.nodes).toHaveLength(558);
+        expect(barriers.filter((n) => isCelestialRing(n.sector))).toHaveLength(88);
+        expect(barriers.filter((n) => n.sector === 'rift')).toHaveLength(4);
+        expect(barriers.filter((n) => n.sector === 'star')).toHaveLength(10);
+        expect(preset.map!.pricing).toEqual(kitOf(id).pricing);
+        expect(preset.map!.techRules).toEqual(kitOf(id).techRules);
+        // Regions are geographic, so a sealed border counts as well as an open lane.
+        const { paths, sealed } = matchMapEdges(preset.map!, data);
+        const adjacent = new Map(preset.nodes.map((n) => [n.id, [] as string[]]));
+        for (const [a, b] of [...paths, ...sealed]) {
+          adjacent.get(a)!.push(b);
+          adjacent.get(b)!.push(a);
+        }
+        for (const region of preset.map!.regions) {
+          const members = new Set(region.sectors);
+          const seen = new Set([region.sectors[0]!]);
+          for (const at of seen)
+            for (const next of adjacent.get(at)!) if (members.has(next)) seen.add(next);
+          expect(seen, region.id).toEqual(members);
+        }
+      });
+    }
 
     it('keeps every route reachable, with crossings around inhabited bases', () => {
       expect(barriers.filter((n) => n.sector === 'black_hole')).toHaveLength(1);
@@ -278,6 +316,29 @@ describe('Fifty Suns — the Abyss and its accretion disk (owner 2026-11-10)', (
     const median = free[free.length >> 1]!;
     expect(area(hole) / median).toBeGreaterThan(1.8);
     expect(area(hole) / median).toBeLessThan(2.2);
+  });
+});
+
+describe('Twenty Lights — layouts for new matches', () => {
+  const roads = (map: MatchMap) =>
+    matchMapEdges(map, data).paths.map(([a, b]) => [a, b].sort().join('|')).sort();
+
+  it('draws two genuinely different networks and keeps the original corporation cuts', () => {
+    const a = kitOf('ffa-20-a');
+    const b = kitOf('ffa-20-b');
+    const legacy = kitOf('ffa-20');
+    expect(roads(a)).not.toEqual(roads(b));
+    expect(mapPreset('ffa-20').map).toEqual(legacy);
+    for (const [seed, template] of [
+      ['catalogue', a],
+      ['region-01', b],
+      ['region-02', a],
+      ['ava:42', legacy],
+    ] as const) {
+      expect(reshuffleKit('ffa-20', seed), seed).toBe(template);
+      const drawn = mapPreset('ffa-20', seed).map!;
+      expect(roads(drawn), seed).toEqual(roads(template));
+    }
   });
 });
 
