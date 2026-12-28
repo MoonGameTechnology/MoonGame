@@ -182,7 +182,7 @@ Recovery-письма обоих хостов форматирует `scripts/re
 | 54 | `extraction` | `extraction.ts` | `extraction.start` | `time.advanced`, `fleet.merged`, `fleet.destroyed`, `fleet.arrived`, `ally.contact` | — | — | `extraction.delivered`, `extraction.started`, `extraction.lost`, `extraction.completed` |
 | 55 | `operation` | `operation.ts` | — | `fleet.merged`, `fleet.split`, `time.advanced`, `planet.captured`, `battle.resolved`, `fleet.destroyed`, `evac.delivered` | — | — | `operation.force.broken`, `operation.lost`, `operation.completed` |
 | 56 | `captive` | `captive.ts` | `captive.load` | `planet.captured`, `planet.destroyed`, `fleet.merged`, `fleet.destroyed`, `time.advanced`, `fleet.arrived` | — | — | `captive.lost`, `captive.taken`, `captive.loaded`, `captive.delivered` |
-| 57 | `cloak-field` | `cloakField.ts` | — | `battle.started`, `battle.joined`, `combat.round`, `planet.bombarded`, `shuttle.launched` | — | — | — |
+| 57 | `cloak-field` | `cloakField.ts` | — | `battle.started`, `battle.joined`, `planet.bombarded`, `shuttle.launched` | — | `cloak.exposeBattle` | — |
 | 58 | `missiles` | `missiles.ts` | `missile.launch` | — | — | — | `missile.launched` |
 | 59 | `auto-merge` | `autoMerge.ts` | — | `fleet.arrived` | — | — | — |
 
@@ -215,7 +215,7 @@ Recovery-письма обоих хостов форматирует `scripts/re
 | `fort.garrisonCap` | `faction` | `modules/construction/kit.ts` |
 | `research.slots` | `scientist` | `modules/technology.ts` |
 | `salvage.share` | `hero` → `loadoutEffects` | `modules/salvage.ts` |
-| `time.stop` | `economy` → `orbital` → `visibility` → `rocketMines` | `kernel/kernel.ts` (режет отрезок `advanceTo` шагом `time.stopped`) |
+| `time.stop` | `economy` → `orbital` → `shuttle` → `visibility` → `rocketMines` | `kernel/kernel.ts` (режет отрезок `advanceTo` шагом `time.stopped`) |
 | `victory.score` | — (шов, никто не регистрирует) | `modules/victory.ts` |
 
 Хуки без регистраций — **швы для будущих модулей**: их зовут, но никто не регистрирует, и
@@ -263,7 +263,7 @@ Recovery-письма обоих хостов форматирует `scripts/re
 | `coalition.left` | `diplomacy` | — |
 | `coalition.updated` | `diplomacy` | — |
 | `combat.clocks.restore` | — (ставит `util/battleContinuity.ts`) | `combat` |
-| `combat.round` | `combat` | `construction`, `cloak-field` |
+| `combat.round` | `combat` | `construction` |
 | `combat.tick` | `combat`*, `fleet-ops`* | `combat` |
 | `construction.cancelled` | `construction` | `station` |
 | `construction.complete` | `construction`* | `construction` |

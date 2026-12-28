@@ -3,6 +3,7 @@ import { parseGameData, type GameData } from '../data/schemas';
 import { createKernel } from '../kernel/kernel';
 import type { GameModule } from '../kernel/module';
 import { cloakFieldModule } from '../modules/cloakField';
+import { combatModule } from '../modules/combat';
 import { moduleStarMultiplier } from '../util/loadout';
 import { CLOAK_BREAK_MS, fleetCloak, fleetCloakRating } from './cloak';
 import { createInitialState, type Fleet, type GameState, type Planet, type Player } from './gameState';
@@ -143,8 +144,8 @@ describe('модуль срыва', () => {
     },
   };
   const kernel = createKernel([emitter, cloakFieldModule]);
-  const fire = (s: GameState, type: string, payload: Record<string, unknown>, now = 1000): GameState => {
-    const r = kernel.applyAction(s, { id: 't:p2:1', type: 'test.emit', playerId: 'p2', issuedAt: now, payload: { type, payload } }, { now, data });
+  const fire = (s: GameState, type: string, payload: Record<string, unknown>, now = 1000, timeScale = 1): GameState => {
+    const r = kernel.applyAction(s, { id: 't:p2:1', type: 'test.emit', playerId: 'p2', issuedAt: now, payload: { type, payload } }, { now, data, config: { timeScale } });
     if (!r.ok) throw new Error(r.code);
     return r.state;
   };
@@ -156,9 +157,45 @@ describe('модуль срыва', () => {
     expect(fire(s, 'planet.bombarded', { fleetId: 'far' }).fleets.far!.cloakBrokenUntil).toBe(1000 + CLOAK_BREAK_MS);
     expect(fire(s, 'shuttle.launched', { from: 'far', fromKind: 'fleet' }).fleets.far!.cloakBrokenUntil).toBe(1000 + CLOAK_BREAK_MS);
     expect(fire(s, 'shuttle.launched', { from: 'far', fromKind: 'planet' }).fleets.far!.cloakBrokenUntil).toBeUndefined();
-    const fought = fire(s, 'combat.round', { battleId: 'b1' });
+    const fought = fire(s, 'battle.joined', { battleId: 'b1' });
     expect(fought.fleets.near!.cloakBrokenUntil).toBe(1000 + CLOAK_BREAK_MS);
     expect(fought.fleets.plain!.cloakBrokenUntil).toBeUndefined();
     expect(fought.fleets.far!.cloakBrokenUntil).toBeUndefined();
+  });
+
+  it.each([24, 3600])('a new sortie restarts one game hour of exposure at ×%i', (timeScale) => {
+    const hour = CLOAK_BREAK_MS / timeScale;
+    const fired = fire(scenario(true), 'planet.bombarded', { fleetId: 'near' }, 1000, timeScale);
+    const launch = 1000 + hour / 2;
+    const s = fire(fired, 'shuttle.launched', { from: 'near', fromKind: 'fleet' }, launch, timeScale);
+    s.time = launch + hour - 1;
+    expect(isVisibleTo(s, 'p1', { fleetId: 'near' }, data)).toBe(true);
+    s.time++;
+    expect(isVisibleTo(s, 'p1', { fleetId: 'near' }, data)).toBe(false);
+    expect(visibleState(s, 'p1', data).signatures.map((c) => c.location)).toEqual(['B']);
+  });
+
+  it('the final volley exposes the surviving fleet for one more hour after combat releases it', () => {
+    const s = scenario(true);
+    const hour = CLOAK_BREAK_MS;
+    s.fleets.near!.battleId = 'duel';
+    s.fleets.near!.cloakBrokenUntil = hour;
+    s.fleets.enemy = { ...heroFleet('enemy', 'B', false), owner: 'p1', battleId: 'duel',
+      units: [{ unit: 'cruiser', count: 1, hp: 1 }] };
+    s.battles.duel = { id: 'duel', phase: 'orbital', location: 'B', round: 1, nextRoundAt: hour, sides: [
+      { ref: { kind: 'fleet', fleetId: 'near' }, owner: 'p2', role: 'attacker', attackStartedAt: 0, nextAttackAt: hour },
+      { ref: { kind: 'fleet', fleetId: 'enemy' }, owner: 'p1', role: 'defender' },
+    ] };
+    s.scheduled = [{ id: 'evt:0', seq: 0, type: 'combat.tick', at: hour, payload: { battleId: 'duel' } }];
+    s.scheduleSeq = 1;
+    const result = createKernel([combatModule, cloakFieldModule]).advanceTo(s, { now: hour, data });
+    if (!result.ok) throw Error(result.code);
+    expect(result.failures).toEqual([]);
+    expect(result.events.some(e => e.type === 'combat.round')).toBe(true);
+    expect(result.state.fleets.enemy).toBeUndefined();
+    expect(result.state.fleets.near!.battleId).toBeNull();
+    expect(result.state.fleets.near!.cloakBrokenUntil).toBe(2 * hour);
+    expect(visibleState(result.state, 'p1', data).fleets.near).toBeDefined();
+    expect(result.state.fleets.far!.cloakBrokenUntil).toBeUndefined();
   });
 });

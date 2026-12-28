@@ -28,6 +28,7 @@ import {
   MAX_COMBAT_ROUNDS,
   ownFleet,
   posAt,
+  reconcileFleetHangar,
   removeIfWiped,
   sideAlive,
   creditBattle,
@@ -37,6 +38,7 @@ import {
   withdrawalContact,
 } from '../util/combat';
 import { legT } from '../state/fleetPosition';
+import type { ExposeBattle } from '../state/cloak';
 import { fleetHoldFree } from '../state/shuttle';
 import { crossingT } from '../state/roads';
 import { isMineFleet } from '../state/minefields';
@@ -1080,7 +1082,7 @@ export const combatModule: GameModule = {
   // (резолюция владельца 2026-11-18, `util/battleLine.ts`).
   // 4.3.0: линия флотов вместо линии кораблей — N снова по кораблям флота, а сверх пяти
   // флотов державы каждый бьёт на 5/M (резолюция владельца 2026-11-19, MSB-13).
-  version: '4.6.5',
+  version: '4.6.6',
   setup(api) {
     // Заряд флота разряжается, как только перед ним появился враг: бой начался или флот в
     // него вступил. Раньше первого залпа — это хвост прошлого выстрела, а не новый.
@@ -1440,6 +1442,7 @@ export const combatModule: GameModule = {
         const toll = Number.isFinite(hooked)
           ? Math.min(RETREAT_TOLL_MAX, Math.max(RETREAT_TOLL, hooked)) : RETREAT_TOLL;
         applyRetreatToll(f, h.ctx.data, toll);
+        reconcileFleetHangar(h, f);
         f.lastDamagedAt = h.ctx.now;
         f.lastCombatExitAt = h.ctx.now;
         f.battleId = null;
@@ -1526,6 +1529,8 @@ export const combatModule: GameModule = {
 
       const before = battle.sides.map(side => roundVitals(h, side.ref));
       const { incoming, sources } = battleExchanges(h, battle, due);
+      // By the time combat.round is delivered, the last volley may already have released the fleets.
+      h.capability<ExposeBattle>('cloak.exposeBattle')?.(h, battleId);
 
       // Construction consumes the defender's total incoming damage. Impact describes actual pool losses.
       h.emit('combat.round', {
@@ -1547,13 +1552,9 @@ export const combatModule: GameModule = {
         })),
       });
 
-      // Гибель ЛЮБОЙ стороны закрывает бой (§0.0 №5, «цепочка»): выжившие сцепятся
-      // заново. На двух сторонах это прежнее правило дословно.
-      if (battle.sides.every((side) => sideAlive(h.state, side.ref))) {
-        scheduleTick(h, battleId);
-      } else {
-        finishBattle(h, battle);
-      }
+      // Any death ends this battle (§0.0 №5). Survivors can engage again.
+      if (battle.sides.every((side) => sideAlive(h.state, side.ref))) scheduleTick(h, battleId);
+      else finishBattle(h, battle);
     });
   },
 };

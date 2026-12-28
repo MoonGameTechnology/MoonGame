@@ -1,7 +1,9 @@
 import type { GameData } from '../data/schemas';
+import type { HandlerContext } from '../kernel/module';
 import type { Fleet, GameState } from './gameState';
 import type { SightCircle } from './sensorView';
 import { effectiveStat } from '../util/loadout';
+import { MS_PER_HOUR } from '../util/time';
 
 /**
  * МАСКИРОВОЧНОЕ ПОЛЕ (SM-4.3, выбор владельца 2026-11-03): легендарный модуль флагмана
@@ -9,7 +11,7 @@ import { effectiveStat } from '../util/loadout';
  * меньшего расстояния: их радиус для этого флота умножается на `1 − cloak`.
  *
  * Поле снимают бой, обстрел и вылет шаттлов флота: в бою оно не работает, а после — ещё
- * {@link CLOAK_BREAK_MS} (`Fleet.cloakBrokenUntil` пишет модуль `cloakField`). Шпион на
+ * один игровой час (`Fleet.cloakBrokenUntil` пишет модуль `cloakField`). Шпион на
  * мире, собственный бой и скан героя (`reveal`) маскировку не замечают — это контрмеры.
  *
  * Здесь только правило; туман (`visibility.ts`) спрашивает его в тех же местах, где решает
@@ -20,8 +22,13 @@ import { effectiveStat } from '../util/loadout';
 export const CLOAK_STAT = 'cloak';
 /** Потолок доли: даже лучшее поле не делает флот невидимым вплотную. */
 export const CLOAK_CAP = 0.9;
-/** Сколько поле не работает после боя, обстрела или вылета шаттлов. */
-export const CLOAK_BREAK_MS = 3_600_000;
+/** Сколько игровых часов поле не работает после боя, обстрела или вылета шаттлов. */
+export const CLOAK_BREAK_HOURS = 1;
+/** Длительность при ×1 для старых потребителей. */
+export const CLOAK_BREAK_MS = CLOAK_BREAK_HOURS * MS_PER_HOUR;
+
+/** Before the last volley releases its participants and clears their battle IDs. */
+export type ExposeBattle = (h: HandlerContext, battleId: string) => void;
 
 const cloakModules = new WeakMap<GameData['modules'], ReadonlySet<string>>();
 

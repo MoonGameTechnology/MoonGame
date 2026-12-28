@@ -753,9 +753,9 @@ SHIPART-6. Противник видит маркер только после п
   скана героя `reveal`) и дальность радара для отметки; опознанный мир флот под полем не
   выдаёт (`seenAtNode`), шпион на мире — выдаёт. Те же правила в `visibleState`,
   `isVisibleTo`, `radarSignatures` и соло-тумане (`game-client/src/mapFog.ts`).
-- Срыв: бой (`battleId`), обстрел (`bombarding`) и `CLOAK_BREAK_MS` = 1 ч после начала боя,
-  каждого залпа боя, залпа обстрела и вылета шаттлов с борта (`Fleet.cloakBrokenUntil`,
-  модуль `cloak-field` перед `auto-merge`, манифест 98). `planet.bombarded` несёт `fleetId`.
+- Маскировка не действует в бою (`battleId`) и при обстреле (`bombarding`). Модуль
+  `cloak-field` сдвигает `Fleet.cloakBrokenUntil` на один игровой час при вступлении в бой,
+  каждом залпе и вылете шаттлов. `combat` вызывает `cloak.exposeBattle` до роспуска участников.
 - Метка «◌ Маскировка −N%» / «сорвана · таймер» — только на своём флоте
   (`game-client/src/fleetEffects.ts` правило 7, `decisions/cloakTag.ts`).
 - Боты модуль не ставят (`game-client/src/aiTurn/heroes.ts`).

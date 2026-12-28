@@ -1,6 +1,5 @@
 /** Челноки: зональное ПВО и перехват. Разрезан из `../shuttle.ts` (SLIM). */
 import { hoursToMs } from '../../action/types';
-import { nextGameMinute } from '../../util/time';
 import { fittedCycleMs } from '../../util/moduleCycles';
 import type { ModuleSetupApi } from '../../kernel/module';
 import {
@@ -28,9 +27,19 @@ import { isMissileFleet } from '../../state/ordnance';
 import { recordValues } from '../../util/records';
 import { strikePosition } from '../../state/strikePosition';
 
+// Встречи на дороге могут приходиться на дробную миллисекунду. Залп на той
+// же минуте должен пройти в time.advanced до подрыва, в том числе при ×3600.
+function nextScan(after: number, hour: number): number {
+  const index = Math.floor(after * 60 / hour) + 1;
+  const at = index * hour / 60;
+  // Обратный пересчёт дробного срока может округлиться на минуту вниз.
+  return at > after ? at : (index + 1) * hour / 60;
+}
+
 function isScan(h: HandlerContext): boolean {
+  const hour = hoursToMs(h.ctx, 1);
   const now = h.ctx.now;
-  return Number.isInteger(now) && nextGameMinute(now - 1, hoursToMs(h.ctx, 1)) === now;
+  return Math.round(now * 60 / hour) * hour / 60 === now;
 }
 
 // A destroyed wave cannot spend a second fleet's reload. Resolve eligible
@@ -138,7 +147,7 @@ export function registerAirDefense(api: ModuleSetupApi): void {
     if (!strikes.length && !sweep) return stop;
     const { from, to } = args as { from: number; to: number };
     const hour = hoursToMs(h.ctx, 1);
-    const first = nextGameMinute(from, hour);
+    const first = nextScan(from, hour);
     const lastFlight = strikes.reduce((last, st) => Math.max(last, st.arrivesAt), from);
     for (const fleet of fleets) {
       const ready = fleet.pdCooldownUntil ?? 0;
@@ -157,14 +166,14 @@ export function registerAirDefense(api: ModuleSetupApi): void {
           break;
         }
         if (at >= lastMove) break;
-        at = nextGameMinute(at, hour);
+        at = nextScan(at, hour);
       }
     }
     // Дежурное звено должно успеть взлететь даже при одном длинном
     // шаге хоста. Пустая минута не создаёт события для остальных модулей.
     if (strikes.length && first < Math.min(to, stop)) {
       const bases = interceptBases(h, strikes);
-      for (let at = first; bases.length && at < Math.min(to, stop) && at <= lastFlight; at = nextGameMinute(at, hour)) {
+      for (let at = first; bases.length && at < Math.min(to, stop) && at <= lastFlight; at = nextScan(at, hour)) {
         if (bases.some(b => b.contact(at))) return at;
       }
     }

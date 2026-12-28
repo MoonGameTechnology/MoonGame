@@ -358,6 +358,22 @@ describe('missile launch', () => {
     expect(r.events.some(e => e.type === 'rocketMine.detonated')).toBe(!intercepted);
   });
 
+  it.each([true, false])('radar=%s cannot guide a patrol against a missile passing inside the veil', radar => {
+    const s = world();
+    s.sight = { world: 1, fleet: 1, radarScale: 1 };
+    s.planets.V = { ...s.planets.C!, id: 'V', kind: 'blind_veil', position: { x: 100, y: 0 }, links: [] };
+    const launched = structuredClone(ok(s, 'missile.launch', { planetId: 'A', squadronId: 'sq:p:1', targetPlanetId: 'B' }));
+    launched.strikes = [{
+      id: 'patrol:q', owner: 'q', base: { kind: 'planet', id: 'B' }, squadronId: 'sq:q',
+      units: [{ unit: 'interceptor', count: 1 }], target: { kind: 'point' },
+      to: { x: 100, y: 0 }, departedAt: 0, arrivesAt: HOUR * 4, leg: 'patrol',
+      patrol: { hours: 4, radius: 40, ...(radar ? { radar: true } : {}) },
+    }];
+    const r = advance(launched, HOUR);
+    expect(r.events.some(e => e.type === 'shuttle.missileDowned')).toBe(false);
+    expect(r.events.some(e => e.type === 'rocketMine.detonated')).toBe(true);
+  });
+
   it('a damaged port does not launch', () => {
     const s = world();
     s.planets.A!.buildings[0]!.hp = 10;
