@@ -728,9 +728,6 @@ export function initSetupScreen(host: SetupScreenHost): void {
     chosen: () => setupScientists,
     setChosen: (ids) => {
       setupScientists = ids;
-      // Строка настройки идёт следом за КАЖДЫМ выбором, а не за закрытием окна: Back
-      // закрывает окно мимо кода окна (лестница `BACK_LAYERS`), так что «дорисую при
-      // закрытии» разошлось бы с состоянием ровно на этом пути.
       renderSetupCouncil();
     },
   });

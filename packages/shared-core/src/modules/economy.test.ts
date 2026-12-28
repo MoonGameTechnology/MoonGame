@@ -155,6 +155,35 @@ describe('economy module — daily upkeep', () => {
     expect(r.state.players.p1?.resources.credits).toBe(94); // 100 − 3 × 2/day
   });
 
+  it('bills a wing and its cargo exactly once through boarding, flight and losses', () => {
+    const kernel = createKernel([economyModule]);
+    const st = stateWith({
+      players: [player('p1', { credits: 100 }), player('p2', { credits: 100 })],
+      planets: [planet('a', 'p1')],
+      fleets: [fleet('f', 'p1', [['scout', 1]])],
+    });
+    const wing = { id: 's', units: [{ unit: 'cruiser', count: 2 }], cargo: [{ unit: 'scout', count: 2 }] };
+    st.planets.a!.hangar = [wing];
+    const docked = okAdvance(kernel.advanceTo(st, ctx(DAY))).state;
+    expect(docked.players.p1!.resources.credits).toBe(78); // 2 carrier + 16 wing + 4 cargo
+    docked.fleets.f!.hangar = docked.planets.a!.hangar;
+    delete docked.planets.a!.hangar;
+    const aboard = okAdvance(kernel.advanceTo(docked, ctx(2 * DAY))).state;
+    expect(aboard.players.p1!.resources.credits).toBe(56);
+    delete aboard.fleets.f!.hangar;
+    aboard.planets.a!.owner = 'p2';
+    aboard.strikes = [{
+      ...wing, squadronId: wing.id, owner: 'p1', base: { kind: 'planet', id: 'a' },
+      target: { kind: 'point' }, to: { x: 1, y: 1 }, leg: 'patrol', departedAt: 2 * DAY, arrivesAt: 5 * DAY,
+    }];
+    const aloft = okAdvance(kernel.advanceTo(aboard, ctx(3 * DAY))).state;
+    expect(aloft.players.p1!.resources.credits).toBe(34);
+    expect(aloft.players.p2!.resources.credits).toBe(100); // the base changed hands
+    aloft.strikes![0]!.units[0]!.count = 1;
+    aloft.strikes![0]!.cargo![0]!.count = 1;
+    expect(okAdvance(kernel.advanceTo(aloft, ctx(4 * DAY))).state.players.p1!.resources.credits).toBe(22);
+  });
+
   it('scales an owner\'s unit upkeep through the economy.unitUpkeep hook (BAL-19)', () => {
     const share = (value: (playerId: string) => number): GameModule => ({
       id: 'garrison-duty',

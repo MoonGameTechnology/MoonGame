@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { setLocale, t, tData } from '../../localization/runtime';
 import { data } from './gameData';
+import { scientistDetail } from './arsenalScientists';
 import {
   sciInfluenceText,
   sciPickBodyHtml,
@@ -71,6 +72,19 @@ function hostOf(over: Partial<SciPickHost> = {}): SciPickHost {
 }
 
 describe('совет учёных — влияние кандидата', () => {
+  it('показывает бонус только в коллекции и сетевом совете, а в соло предупреждает о выборе без эффекта', () => {
+    const solo = sciPickBodyHtml(['void_admiral', 'overseer'], data, branchLabel);
+    const noEffect = t('tech.council.none', { b: branchLabel('space') });
+    expect(solo).toContain(noEffect);
+    expect(solo).not.toContain(t('tech.council.none', { b: branchLabel('command') }));
+    expect(solo).not.toContain(t('collection.research'));
+    const stock = { thresholds: { void_admiral: 300 }, shards: { void_admiral: 300 } };
+    const online = sciPickBodyHtml(['void_admiral'], data, branchLabel, stock);
+    expect(online).not.toContain(noEffect);
+    expect(online).toContain(t('collection.research'));
+    expect(scientistDetail('void_admiral', stock)).toContain(t('collection.research'));
+  });
+
   it('генералист описан как генералист, без ветки', () => {
     const generalist = ids().find((id) => !data.scientists[id]!.branch);
     expect(generalist).toBeDefined();
@@ -231,18 +245,22 @@ describe('совет учёных — клики', () => {
     expect(w.win.html()).toContain('sp-roster');
   });
 
-  it('выбор кандидата пополняет совет', () => {
-    const w = wired();
+  it('выбор кандидата в сети добавляет его к стартовому учёному после подтверждения', () => {
+    const w = wired(['overseer'], () => ({
+      thresholds: { overseer: 100, polymath: 400 }, shards: { overseer: 100, polymath: 400 },
+    }));
     w.api.open();
-    w.win.fire(click('[data-spadd]', { spadd: ids()[0]! }));
-    expect(w.chosen).toEqual([ids()[0]!]);
+    w.win.fire(click('[data-spadd]', { spadd: 'polymath' }));
+    expect(w.chosen).toEqual(['overseer']);
+    w.win.fire(click('#none', {}, { id: 'sp-go' }));
+    expect(w.chosen).toEqual(['overseer', 'polymath']);
   });
 
   it('повторный выбор того же не удваивает его в совете', () => {
     const w = wired([ids()[0]!]);
     w.api.open();
     w.win.fire(click('[data-spadd]', { spadd: ids()[0]! }));
-    expect(w.chosen).toEqual([ids()[0]!]);
+    expect(w.win.html().match(/sp-slot filled/g)).toHaveLength(1);
   });
 
   it('меняет только отмеченное место, возвращает прежнего кандидата в список', () => {
@@ -251,9 +269,10 @@ describe('совет учёных — клики', () => {
     w.win.fire(click('[data-spslot]', { spslot: '1' }));
     expect(w.chosen).toEqual(['polymath', 'void_admiral']);
     w.win.fire(click('[data-spadd]', { spadd: 'overseer' }));
-    expect(w.chosen).toEqual(['polymath', 'overseer']);
     expect(w.win.html()).toContain('data-spadd="void_admiral"');
     expect(w.win.html()).not.toContain('data-spadd="overseer"');
+    w.win.fire(click('#none', {}, { id: 'sp-go' }));
+    expect(w.chosen).toEqual(['polymath', 'overseer']);
   });
 
   it('отклоняет закрытых и неизвестных даже при устаревшем событии, допускает одного в сети', () => {
@@ -261,8 +280,9 @@ describe('совет учёных — клики', () => {
     w.api.open();
     w.win.fire(click('[data-spadd]', { spadd: 'polymath' }));
     w.win.fire(click('[data-spadd]', { spadd: 'no-such-id' }));
-    expect(w.chosen).toEqual(['overseer']);
+    expect(w.win.html().match(/sp-slot filled/g)).toHaveLength(1);
     w.win.fire(click('#none', {}, { id: 'sp-go' }));
+    expect(w.chosen).toEqual(['overseer']);
     expect(w.win.shown()).toBe(false);
   });
 
@@ -270,7 +290,9 @@ describe('совет учёных — клики', () => {
     const w = wired(ids().slice(0, COUNCIL_SIZE));
     w.api.open();
     w.win.fire(click('[data-sprm]', { sprm: '0' }));
-    expect(w.chosen).toEqual([ids()[1]!]);
+    expect(w.win.html()).toContain(`data-spadd="${ids()[0]!}"`);
+    expect(w.win.html()).not.toContain(`data-spadd="${ids()[1]!}"`);
+    expect(w.win.html()).toContain('id="sp-go" disabled');
   });
 
   it('подтверждение закрывает окно только при полном совете', () => {

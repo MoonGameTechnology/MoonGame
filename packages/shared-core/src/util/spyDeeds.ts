@@ -9,6 +9,7 @@ import type {
 } from '../modules/construction';
 import type { TechnologyGrant } from '../modules/technology';
 import { FORTRESS_CORE } from '../state/fortress';
+import { activeResearchOf } from './scientistResearch';
 import { payCost, refundCost } from './treasury';
 
 /**
@@ -124,7 +125,7 @@ export function theft(
 export function stealResearch(h: HandlerContext, spy: string, victim: string): string | null {
   const own = h.state.players[spy]!.technologies;
   const done = new Set(own?.completed ?? []);
-  const inLab = new Set((own?.active ?? []).map((a) => a.technology));
+  const inLab = new Set(activeResearchOf(own).map((a) => a.technology));
   const lacking = (h.state.players[victim]!.technologies?.completed ?? []).filter(
     (t) => !done.has(t) && h.ctx.data.technologies[t] !== undefined,
   );

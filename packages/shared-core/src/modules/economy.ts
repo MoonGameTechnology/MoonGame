@@ -10,6 +10,7 @@ import { hoursToMs, timeScaleOf } from '../action/types';
 import { buildProgress, thresholdRamp, acceptedConstructionHours } from '../util/construction';
 import { MS_PER_HOUR, MS_PER_DAY } from '../util/time';
 import { feedsOnBiomass, isInfected } from '../util/infestation';
+import { visitAirborneUpkeep, visitFleetUpkeep, visitPlanetUpkeep } from '../util/unitUpkeep';
 
 /** Narrow read of a `construction.complete` event's payload — economy never imports
  *  the construction module (modules never import each other), so it re-declares just
@@ -220,8 +221,8 @@ function pausedProduction(planet: Planet, data: GameData): ResourceBag {
   return out;
 }
 
-/** Daily upkeep owed per owner for every unit in the world — ship stacks,
- *  landing troops and planet garrisons — aggregated in ONE pass over fleets and
+/** Daily upkeep owed per owner for every unit in the world, including aircraft
+ *  and embarked troops — aggregated in ONE pass over fleets, strikes and
  *  planets (O(world), not O(players × world)). An owner with no upkeep-bearing
  *  units has no entry. `planetIds` are the planet ids sorted, as the production pass
  *  already sorted them for the same span: nothing between the two adds a world.
@@ -254,21 +255,14 @@ function upkeepByOwner(
   // resource cell, and float addition is order-sensitive — a JSONB round-trip
   // (hibernation) re-orders object keys, so an insertion-order walk diverges
   // from the replay. Sorting pins the summation order to the data, not the store.
-  for (const id of Object.keys(state.fleets).sort()) {
-    const fleet = state.fleets[id]!;
-    addStacks(fleet.owner, fleet.units);
-    if (fleet.landing) addStacks(fleet.owner, fleet.landing);
-  }
+  for (const id of Object.keys(state.fleets).sort()) visitFleetUpkeep(state.fleets[id]!, addStacks);
+  visitAirborneUpkeep(state, addStacks);
   for (const pid of planetIds) {
     const planet = state.planets[pid]!;
-    // Десант на плацдарме содержит его владелец, на чьей бы земле он ни стоял: с MSB-9 весь
-    // штурмующий десант живёт плацдармом до конца боя, и без этой строки штурм снимал
-    // содержание с войск на каждый его час (замечание Codex на #1392).
-    for (const b of planet.beachheads ?? []) addStacks(b.owner, b.units);
+    visitPlanetUpkeep(planet, addStacks);
     if (planet.owner === null) {
       continue;
     }
-    addStacks(planet.owner, planet.garrison);
     // Standing buildings bill their owner daily too (destroyed ones are gone from
     // the array, so nothing dead is ever billed). A Swarm organ bills only the Swarm:
     // to anyone else it is dead tissue awaiting clearance (`util/infestation.ts`).
@@ -557,7 +551,8 @@ export const economyModule: GameModule = {
   // 1.5.0: хук `economy.upkeep` — счёт игрока целиком (зарплата шпионов).
   // 1.6.0: мир останавливается в миг, когда казна игрока иссякла по счёту, и блэкаут идёт
   // с этого мига, а не с конца отрезка (PE-2.2).
-  version: '1.7.1',
+  // 1.7.2: include squadrons and their cargo in upkeep at rest and in flight.
+  version: '1.7.2',
   setup(api) {
     api.provideCapability<DomesticIncome>('economy.domesticIncome', (h, owner) => {
       const planets = Object.keys(h.state.planets).sort();

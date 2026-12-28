@@ -769,6 +769,9 @@ export const PRODUCTION_QUEUE_SOLO_MIGRATION = after(FLEET_LOGISTICS_SOLO_MIGRAT
 // Only future diplomacy, splitting and merging recalculate fleet behavior.
 export const FLEET_INTERCEPT_SOLO_MIGRATION = after(PRODUCTION_QUEUE_SOLO_MIGRATION, { toRules: '00b30aa681c0b9' });
 
+// Keep the council and active research deadlines. The next queue check removes unavailable branches.
+export const RESEARCH_COUNCIL_SOLO_MIGRATION = after(FLEET_INTERCEPT_SOLO_MIGRATION, { toRules: '0a4d7ec8edbe35' });
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -882,4 +885,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   FLEET_LOGISTICS_SOLO_MIGRATION,
   PRODUCTION_QUEUE_SOLO_MIGRATION,
   FLEET_INTERCEPT_SOLO_MIGRATION,
+  RESEARCH_COUNCIL_SOLO_MIGRATION,
 ];

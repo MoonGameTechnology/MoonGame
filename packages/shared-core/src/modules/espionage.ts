@@ -587,7 +587,7 @@ export const espionageModule: GameModule = {
   // 2.3.0: перевербованный просит перейти — принять навсегда или отказать (он сбегает).
   // 2.4.0: путь шпиона с временем каждого мира записан в нём (`Spy.way`, SPM-1).
   // 3.5.0: после скрытной операции агент ждёт следующего приказа на месте.
-  version: '3.5.0',
+  version: '3.5.1',
   setup(api) {
     registerEspionageEconomy(api);
     registerSpyCarriers(api, arrive);

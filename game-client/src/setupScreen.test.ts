@@ -606,16 +606,35 @@ describe('UIX-16.1 — карта стартов', () => {
     expect(prevented).toBe(2);
   });
 
+  it('«Назад» с пустым советом не подменяет подтверждённых учёных в заявке на сетевую партию', async () => {
+    const { screen, env } = await boot();
+    screen.enterNetSetup('m1', 'nexus', entryOffer([seat('p1', NEXUS[0]!, false)]));
+    tap('setupmap', { 'data-cand': NEXUS[0]! });
+    el('setupcouncil').click();
+    el('scipick').fire('click', {
+      target: { closest: (sel: string) => sel === '[data-sprm]' ? { dataset: { sprm: '0' } } : null },
+    });
+    expect(el('scipickbody').innerHTML).toContain('id="sp-go" disabled');
+    // Аппаратный Back скрывает слой напрямую, без события на кнопке «Закрыть».
+    screen.sciWin.classList.remove('show');
+    el('setupgo').click();
+    expect(env.joined).toEqual([['m1', 'p1', 'azure', ['overseer']]]);
+  });
+
   it('«Закрыть» в окне совета возвращает на экран, а не уводит из него', async () => {
     const { screen, env } = await boot();
     screen.openSetup('hub');
     el('setupcouncil').click();
     expect(screen.sciWin.classList.contains('show')).toBe(true);
     el('scipick').fire('click', {
+      target: { closest: (sel: string) => sel === '[data-sprm]' ? { dataset: { sprm: '0' } } : null },
+    });
+    el('scipick').fire('click', {
       target: { closest: (sel: string) => (sel === '.sp-cancel' ? {} : null) },
     });
     expect(screen.sciWin.classList.contains('show')).toBe(false);
     expect([screen.setupEl.style.display, env.hubs]).toEqual(['flex', 0]);
+    expect(screen.buildSetupConfig().scientists).toEqual(['overseer', 'polymath']);
   });
 });
 

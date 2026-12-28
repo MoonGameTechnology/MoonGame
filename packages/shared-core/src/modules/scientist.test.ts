@@ -56,6 +56,25 @@ const err = (r: ApplyResult): string => {
 };
 
 describe('scientist module — research leader', () => {
+  it('combines the third slot and branch discount with match prices for manual and queued research', () => {
+    const kernel = createKernel([technologyModule, scientistModule]);
+    const state = stateWith();
+    const seat = state.players.p1!;
+    seat.accountCollections = true;
+    seat.scientists = [{ id: 'polymath', level: 1 }, { id: 'admiral', level: 1 }];
+    state.pricing = { hours: 2, researchCost: 2 };
+    const rules = { ...data, technologies: {
+      ...data.technologies, b: { ...data.technologies.b!, branch: 'ground' as const },
+    } };
+    let s = state;
+    for (const [i, id] of ['a', 'b', 'c'].entries()) {
+      const action = { ...research(id), id: 's:p1:' + i, type: i === 0 ? 'technology.research' : 'technology.queue' };
+      s = ok(kernel.applyAction(s, action, { now: 0, data: rules })).state;
+    }
+    expect(s.players.p1!.technologies!.active!.map(t => t.completesAt)).toEqual([6_480_000, 7_200_000, 6_480_000]);
+    expect(s.players.p1!.resources.metal).toBe(4);
+  });
+
   it('a +slot leader raises research slots via the research.slots hook', () => {
     const kernel = createKernel([technologyModule, scientistModule]);
 

@@ -9,17 +9,17 @@
 import { describe, expect, it } from 'vitest';
 import { techNeed } from './techNeed';
 import { shippedGameData } from '../data/bundle';
-import { technologiesUnlocking } from '../packages/shared-core/src/index';
-import type { GameState, Player } from '../packages/shared-core/src/index';
+import { createInitialState, technologiesUnlocking } from '../packages/shared-core/src/index';
+import type { Player } from '../packages/shared-core/src/index';
 
 const data = shippedGameData();
 
 /** Мир основной игры: дерево `main`, у игрока изучен только разведчик (как на старте). */
 function world(tech: Player['technologies'] = { completed: ['scout_design'] }, exclude: string[] = []) {
-  return {
-    players: { p1: { id: 'p1', technologies: tech } as unknown as Player },
-    techRules: { ruleset: 'main', dayGates: true, exclude },
-  } satisfies Pick<GameState, 'players' | 'techRules'>;
+  const state = createInitialState({ seed: 'tech-need', version: { data: data.version, manifest: 'test' } });
+  state.players.p1 = { id: 'p1', name: 'Test', status: 'active', faction: 'terran', resources: {}, technologies: tech };
+  state.techRules = { ruleset: 'main', dayGates: true, exclude };
+  return state;
 }
 
 describe('что изучить, чтобы открыть юнит или здание', () => {
@@ -89,6 +89,8 @@ describe('что изучить, чтобы открыть юнит или зд�
       status: 'queued',
       queuePos: 2,
     });
+    const old = world(tech, ['militia_training']);
+    expect(techNeed(old, 'p1', data, 'unit', 'frigate')?.queuePos).toBe(1);
   });
 
   it('технологии нет в этом матче — в досье вести некуда, предложения нет', () => {

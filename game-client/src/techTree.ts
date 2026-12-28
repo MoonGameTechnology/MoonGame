@@ -13,7 +13,7 @@ import { shortageOffers } from './matchResourceCards';
  */
 import type { Action, GameState } from '../../packages/shared-core/src/index';
 import { t, tData } from '../../localization/runtime';
-import { esc, fmtDur } from './format';
+import { esc, fmtDur, gameDay } from './format';
 import { dequeueTech, moveQueuedTech, queueTech, researchTech } from '../../decisions/actions';
 import { drawTreeLines } from './treeLines';
 import { techDepthRows, techIconKind } from '../../decisions/techTreeLayout';
@@ -177,7 +177,7 @@ function nodeModalHtml(m: TechModel, id: string): string {
     ...(gate > 0
       ? [
           (() => {
-            const ok = m.state.time - started >= gate * 86_400_000;
+            const ok = gameDay(m.state.time - started) > gate;
             return `<span class="tt-cond ${ok ? 'ok' : 'no'}">${ok ? '✓' : '✗'} ${t('tech.from-day', { n: gate + 1 })}</span>`;
           })(),
         ]
@@ -220,7 +220,7 @@ function nodeModalHtml(m: TechModel, id: string): string {
     `<div class="tt-mtags">${tag}</div></div></div>` +
     (techFx(td) ? `<div class="tt-mfx">${techFx(td)}</div>` : '') +
     (locked ? `<div class="tt-mwhy">🔒 ${techLockText(m, id)}</div>` : '') +
-    `<div class="tt-mrow"><span class="tt-ml">${t('tech.modal.price')}</span>${techCost(m.price(id), st === 'done' ? undefined : m.res)}` +
+    `<div class="tt-mrow"><span class="tt-ml">${t('tech.modal.price')}</span>${techCost(m.price(id), st === 'done' || st === 'res' ? undefined : m.res)}` +
     `<span class="tt-mdur">${fmtDur(m.hours(id))}</span></div>` +
     (st === 'avail' && !affordable ? shortageOffers(m.state, m.me, m.price(id)) : '') +
     (needs.length ? `<div class="tt-mrow"><span class="tt-ml">${t('tech.modal.needs')}</span>${needs.join('')}</div>` : '') +
@@ -236,7 +236,7 @@ function nodeModalHtml(m: TechModel, id: string): string {
 /** Чипы в шапке окна: занятые слоты (янтарь, если есть свободный) и день матча. */
 export function techChipsHtml(state: GameState, me: string): string {
   const m = techModel(state, me);
-  const day = Math.floor(state.time / 86_400_000) + 1;
+  const day = gameDay(state.time - (state.startedAt ?? 0));
   return (
     `<span class="tt-chip${m.freeSlot ? ' free' : ''}">${t('tech.slots', { a: m.active.length, b: m.slots })}</span>` +
     (m.dayGates ? `<span class="tt-chip">${t('tech.day', { n: day })}</span>` : '')

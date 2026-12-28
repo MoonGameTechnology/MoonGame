@@ -72,7 +72,7 @@ const COUNCIL_MAX = 2;
 
 export const seatClaimModule: GameModule = {
   id: 'seatClaim',
-  version: '1.4.0',
+  version: '1.4.1',
   setup(api) {
     api.onAction('seat.claim', (action, h: HandlerContext) => {
       const payload = action.payload as { faction?: unknown; scientists?: unknown; heroPresets?: HeroSkillPresets; heroStars?: Record<string, number>; skillRanks?: HeroCardRanks; innateSkillCards?: true; pursuitRank?: number };
@@ -186,6 +186,7 @@ export const seatClaimModule: GameModule = {
       // Выбор снимается вместе с заявкой: место возвращается в оборот таким, каким его
       // застанет следующий игрок, а не с чужим советом и чужим домом.
       delete player.scientists;
+      delete player.scientist;
       delete player.heroSkillPresets;
       for (const hero of Object.values(h.state.heroes ?? {})) {
         if (hero.owner === action.playerId) clearHeroCards(hero);
@@ -209,6 +210,7 @@ export const seatClaimModule: GameModule = {
       delete player.claimedAt;
       delete player.seated;
       delete player.scientists;
+      delete player.scientist;
       delete player.heroSkillPresets;
       for (const hero of Object.values(h.state.heroes ?? {})) {
         if (hero.owner === action.playerId) clearHeroCards(hero);

@@ -788,6 +788,13 @@ describe('technology.boost — the premium research sink (SES-3, GDD §4.3)', ()
     expect(errCode(kernel.applyAction(researching(), bad, ctx(0)))).toBe('E_BAD_PAYLOAD');
   });
 
+  it('does not charge for a boost that cannot move the completion deadline', () => {
+    const state = researching();
+    const result = kernel.applyAction(state, boost('industry'), ctx(HOUR - 1));
+    expect(errCode(result)).toBe('E_TOO_LATE');
+    expect(state.players.p1!.resources.energy).toBe(120);
+  });
+
   it('scales by data.researchBoost — a bundle override changes price and cut', () => {
     const scaled: GameData = {
       ...data,
