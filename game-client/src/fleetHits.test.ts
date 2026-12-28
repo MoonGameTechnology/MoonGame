@@ -194,3 +194,23 @@ it('starts only the confirmed arc at impact, keeps the old pools across frames a
     clock.mockRestore();
   }
 });
+
+it('fractures only on confirmed loss of the final fraction of shield across the surviving fleet', () => {
+  const s = fixture();
+  for (const [i, id] of ids.entries()) {
+    const unit = { unit: 'cruiser', count: 1, modules: ['shield_booster'], shieldHp: i === 1 ? 0.1 : 0 };
+    s.fleets[id]!.units = [unit];
+    if (i === 2) s.fleets[id]!.landing = [{ ...unit, shieldHp: 0.15 }];
+  }
+  receiveMapOutcomes(s, 'one', [round(1, [-1, -1, -1, 0])]);
+  frame(s);
+  expect(vi.mocked(paintHit).mock.calls.map((call) => call[3].depleted)).toEqual([
+    true, false, false, false,
+  ]);
+  clearMapOutcomes();
+  vi.clearAllMocks();
+  fog.motion = false;
+  receiveMapOutcomes(s, 'one', [round(2, [-1])]);
+  frame(s);
+  expect(vi.mocked(paintHit).mock.calls[0]![3].depleted).toBe(false);
+});

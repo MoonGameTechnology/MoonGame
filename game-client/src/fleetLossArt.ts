@@ -1,3 +1,4 @@
+import { drawMobilizationPortrait } from '../../packages/client/src/heroPortraits';
 import { rgba } from '../../packages/client/src/holoDraw';
 import { drawShipShape, shipPaths, type ShipShapeId } from '../../packages/client/src/shipShapes';
 import { glowOn } from './graphicsPrefs';
@@ -180,5 +181,75 @@ export function paintFleetLoss(
       }
     }
   }
+  g.restore();
+}
+
+export interface HeroEmblem {
+  archetype?: string;
+  commander?: string;
+  dx: number;
+  dy: number;
+}
+
+export const HERO_LOSS_MS = 1000;
+
+/** Fade the face intact. Only the six arcs of the golden seal break away.
+ * A surviving fleet is already drawn underneath at its new strength. */
+export function paintHeroLoss(
+  g: Canvas,
+  emblem: HeroEmblem,
+  point: { x: number; y: number },
+  age: number,
+  flagship?: HullPose,
+): void {
+  if (age < 0 || age >= HERO_LOSS_MS) return;
+  g.save();
+  g.translate(point.x, point.y);
+  g.lineCap = 'round';
+  g.setLineDash([]);
+  if (flagship) {
+    // Reuse the exact hull paths, with a shorter drift than a whole fleet explosion.
+    g.save();
+    g.globalAlpha *= 1 - smooth((age - 100) / 760);
+    fracture(g, { ...flagship, color: age < 110 ? hot : amber }, age * 0.63, flagship.detail);
+    sparks(g, age, 13, 35, 760);
+    g.restore();
+  }
+
+  g.translate(emblem.dx, emblem.dy);
+  if (age < 420) {
+    g.save();
+    g.globalAlpha *= 1 - smooth((age - 15) / 405);
+    drawMobilizationPortrait(g, emblem.archetype, 0, 0, 17, emblem.commander);
+    g.fillStyle = '#082431b8';
+    for (let j = -13; j <= 13; j += 3) {
+      const w = Math.sqrt(17 * 17 - j * j);
+      g.fillRect(-w, j, w * 2, 1.5);
+    }
+    g.restore();
+  }
+
+  const u = 1 - (1 - age / HERO_LOSS_MS) ** 3;
+  const alpha = 1 - smooth((age - 160) / 670);
+  for (let i = 0; i < 6; i++) {
+    const a = (i * TAU) / 6;
+    const distance = u * (10 + 9 * vary(5 * i));
+    g.save();
+    g.translate(Math.cos(a) * distance, Math.sin(a) * distance * 0.75);
+    g.rotate((i % 2 ? 1 : -1) * 0.66 * u);
+    g.strokeStyle = rgba('#ffc261', alpha);
+    for (const r of [17, 19]) {
+      const arc = r === 17 ? 0.48 : 0.37;
+      g.lineWidth = r === 17 ? 1.42 : 0.72;
+      g.beginPath();
+      g.arc(0, 0, r, a - arc, a + arc);
+      g.stroke();
+    }
+    g.restore();
+  }
+  sparks(g, age, 22, 34, 860);
+  const flash = smooth(age / 89) * (1 - smooth((age - 125) / 195));
+  light(g, 27, 2, '#ffc261', flash);
+  light(g, 7, 7, hot, flash);
   g.restore();
 }

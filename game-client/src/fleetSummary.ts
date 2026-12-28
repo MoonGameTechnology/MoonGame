@@ -98,7 +98,7 @@ export function hullPct(pool: Pool): number {
 }
 
 /** Только видимые пулы для карты, без расчёта атаки, содержания и радара. */
-export function fleetPools(f: Fleet, data: GameData): { hull: Pool; shield: Pool } {
+export function fleetReadout(f: Fleet, data: GameData) {
   const hull: Pool = { cur: 0, max: 0 };
   const shield: Pool = { cur: 0, max: 0 };
   // Корпус и щит считаются ВМЕСТЕ с десантом: бомбардировка бьёт по трюму тоже.
@@ -112,8 +112,15 @@ export function fleetPools(f: Fleet, data: GameData): { hull: Pool; shield: Pool
 
   return {
     hull: { cur: Math.round(hull.cur), max: Math.round(hull.max) },
+    // A sub-point charge can absorb damage. Round only the numbers shown as text.
+    charge: shield,
     shield: { cur: Math.round(shield.cur), max: Math.round(shield.max) },
   };
+}
+
+export function fleetPools(f: Fleet, data: GameData): { hull: Pool; shield: Pool } {
+  const { hull, shield } = fleetReadout(f, data);
+  return { hull, shield };
 }
 
 /** Вся арифметика карточки за один проход. Чистая: ни DOM, ни состояния, ни текста. */

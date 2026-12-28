@@ -1,3 +1,5 @@
+import type { ShuttleHit } from '../../decisions/shuttleHit';
+import { isMineFleet } from '../../packages/shared-core/src/state/minefields';
 import { type DomainEvent, type GameState } from '../../packages/shared-core/src/index';
 import type { ShipShapeId } from '../../packages/client/src/shipShapes';
 import { MAX_LOSS_GLYPHS, paintWingHit, WING_HIT_MS, type WingHit } from './aircraftImpactArt';
@@ -6,10 +8,29 @@ import { data } from './gameData';
 import { motionOn } from './graphicsPrefs';
 import { unworld, visible, world } from './mapCamera';
 import { PD_TRAVEL_MS } from './flakTiers';
-import { fleetKnown, fleetSeen, known } from './mapFog';
+import { fleetKnown, fleetNode, fleetSeen, known } from './mapFog';
+import { lastMineMark } from './mineMarks';
 import { patrolPose } from './patrolPose';
 import type { StrikeTrail } from './strikeTrail';
 import { unitShape } from './unitGlyphs';
+
+export function shuttleTarget(s: GameState, me: string, p: ShuttleHit, location: string | null, cleared: ReadonlySet<string>) {
+  const id = p.targetId;
+  const planet = s.planets[id];
+  if (planet) return { planet, node: id, targetKnown: known(id), to: planet.position };
+  const fleet = s.fleets[id];
+  const node = fleet ? fleetNode(fleet) : location;
+  // The planet may be visible even when the mine on it is not. A road has no
+  // fallback planet at all. Use the same marker as the map, never a hidden mine.
+  if (!fleet) {
+    // A witness can receive the hit without the private mineCleared notice.
+    const to = lastMineMark(id, p.targetOwner, me);
+    if (to || cleared.has(id)) return { node, targetKnown: !!to, to };
+  }
+  const targetKnown = fleet ? (isMineFleet(fleet, data) ? fleetSeen(fleet) : fleetKnown(fleet)) : known(node);
+  const anchor = fleet && (targetKnown || fleet.owner === me) ? fleetAnchor(fleet) : null;
+  return { node, targetKnown, to: anchor ? unworld(anchor) : node ? s.planets[node]?.position : null };
+}
 
 type Point = { x: number; y: number };
 interface Cue extends WingHit {

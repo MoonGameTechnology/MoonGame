@@ -26,7 +26,7 @@ import { battleHostility } from '../../decisions/battleForecast';
 import { paintExchange, type CombatShip } from './fleetExchange';
 import { beginHitFrame, fleetHitAge, noteHitPose, reserveHitSpace } from './fleetHits';
 import { beginWakeFrame, paintFleetWake } from './fleetWake';
-import { beginFleetFrame, rememberHull } from './fleetLosses';
+import { beginFleetFrame, rememberHeroPortrait, rememberHull } from './fleetLosses';
 import type { MapLod } from '../../packages/client/src/mapLod';
 import { t } from '../../localization/runtime';
 import { battleScreenPoint, clashBadgeSide, prepareRoadClashes, rememberApproach, roadClash, smooth, spaceApproaches } from './roadClash';
@@ -257,7 +257,7 @@ export function drawBattleTracers(now: number): void {
 /** Флоты: светящиеся корпуса на кольце орбиты (стоящие) или вдоль дороги, и портреты героев. */
 export function drawFleets(now: number, lod: MapLod, auras: readonly AuraField[] = []): void {
   beginFleetFrame();
-  beginWakeFrame();
+  beginWakeFrame(now);
   const s = game.world();
   const cx = game.ctx();
   const ME = game.me();
@@ -362,7 +362,7 @@ export function drawFleets(now: number, lod: MapLod, auras: readonly AuraField[]
         scale = worldDist(1);
         pace = fleetProvincePace(s, ME, ctx(s.time, s).config);
       }
-      paintFleetWake(cx, s, f.id, fleetLanePoint(f)!, A, scale, pace, col, game.clock(), phase, glowOn(), domK);
+      paintFleetWake(cx, s, f.id, fleetLanePoint(f)!, A, scale, pace, col, game.clock(), phase, glowOn(), domK, now);
     } else if (f.movement) {
       for (let i = 1; i <= 4; i++) {
         const distance = i * (8 + engine * 2) + 9 * (zoom - 1);
@@ -486,7 +486,11 @@ export function drawFleets(now: number, lod: MapLod, auras: readonly AuraField[]
     const f = s.fleets[fleetId]!;
     const anchor = fleetAnchor(f);
     if (!anchor || !visible(anchor, 120)) continue;
-    const hit = drawHeroPortrait(cx, hero, anchor, ownerColor(f.owner), heroPortraitHits, commanderFace(hero.archetype));
-    if (hit) heroPortraitHits.push(hit);
+    const face = commanderFace(hero.archetype);
+    const hit = drawHeroPortrait(cx, hero, anchor, ownerColor(f.owner), heroPortraitHits, face);
+    if (hit) {
+      heroPortraitHits.push(hit);
+      rememberHeroPortrait(fleetId, hero, anchor, hit, face);
+    }
   }
 }

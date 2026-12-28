@@ -299,22 +299,63 @@ describe('REFM-234 — вспышки на карте', () => {
     expect(fx.captureFlashes.has(next.id)).toBe(true);
   });
 
-  it('мины: кольцо у узла или у точки на дороге, растёт и гаснет; за экраном — не рисуется', async () => {
+  it('мины: три разнесённые вспышки на дороге, без лишних колец за экраном', async () => {
     const { fx, env, frame, home, next, at } = await boot();
-    fx.flashMines(next.id, undefined);
     const road = { x: (home.position.x + next.position.x) / 2, y: (home.position.y + next.position.y) / 2 };
     fx.flashMines(home.id, road);
     fx.flashMines('nowhere', FAR);
-    env.now += 600; // середина жизни (1,2 с)
+    env.now += 65;
     fx.drawMineFlashes(env.now);
-    const r = waveRadius(0.5, 60, 1);
-    expect(arcAt(frame.calls, at(next.position), r)).toBe(true);
-    expect(arcAt(frame.calls, at(road), r)).toBe(true);
-    expect(frame.named('arc')).toHaveLength(2);
-    expect(frame.named('stroke').every((k) => k.stroke === `rgba(255,179,71,${0.9 * fadeOf(0.5)})` && k.width === 3)).toBe(true);
-    env.now += 600;
+    expect(frame.named('translate')[0]?.args).toEqual([at(road).x, at(road).y]);
+    const bursts = () => frame.named('arc').filter(c => c.args[3] === 0 && c.args[4] === 2 * Math.PI);
+    expect(bursts()).toHaveLength(1);
+    frame.calls.length = 0;
+    env.now += 430;
+    fx.drawMineFlashes(env.now);
+    expect(bursts()).toHaveLength(3);
+    expect(new Set(bursts().map(b => b.args[0])).size).toBe(3);
+    expect(frame.named('lineTo').length).toBeGreaterThan(3);
+    env.now += 1000;
     fx.drawMineFlashes(env.now);
     expect(fx.mineFlashes.size).toBe(0);
+  });
+
+  it('каскад идёт вдоль видимого борта на орбите и не следует за ушедшим флотом', async () => {
+    const { fx, env, frame, home, at } = await boot();
+    const { beginFleetFrame, rememberHull } = await import('./fleetLosses');
+    const fleet = Object.values(env.world.fleets)[0]!;
+    fleet.location = home.id;
+    fleet.movement = null;
+    const center = at(home.position);
+    const hull = { x: center.x, y: center.y + 37, ang: 0.6 };
+    rememberHull(fleet, hull, 'frigate', '#ffffff', 1, true);
+    fx.flashMines(home.id, undefined, fleet.id);
+    fx.drawMineFlashes(env.now + 65);
+    expect(frame.named('translate')[0]!.args[1]).toBeCloseTo(hull.y);
+    expect(frame.named('rotate')[0]!.args).toEqual([hull.ang]);
+    beginFleetFrame();
+    frame.calls.length = 0;
+    fx.drawMineFlashes(env.now + 280);
+    expect(frame.named('translate')[0]!.args).toEqual([center.x, center.y]);
+    expect(frame.named('rotate')).toHaveLength(0);
+  });
+
+  it('минные вспышки без движения статичны, смена партии убирает их и точки авиаудара', async () => {
+    const { fx, env, frame, next } = await boot();
+    const marks = await import('./mineMarks');
+    const prefs = await import('./graphicsPrefs');
+    vi.spyOn(prefs, 'motionOn').mockReturnValue(false);
+    marks.rememberMineMark('mine', 'p2', 'p1', next.position);
+    expect(marks.lastMineMark('mine', 'p2', 'p3')).toBeUndefined();
+    fx.flashMines(next.id, undefined);
+    fx.drawMineFlashes(env.now + 100);
+    fx.drawMineFlashes(env.now + 640);
+    expect(frame.named('arc')).toHaveLength(2);
+    expect(frame.named('arc')[0]!.args).toEqual(frame.named('arc')[1]!.args);
+    expect(frame.named('lineTo')).toHaveLength(0);
+    fx.clearFlak();
+    expect(fx.mineFlashes.size).toBe(0);
+    expect(marks.lastMineMark('mine', 'p2', 'p1')).toBeUndefined();
   });
 
   it('переход по ссылке плана: пунктирное кольцо над миром сжимается к нему и гаснет', async () => {
@@ -409,7 +450,7 @@ describe('REFM-234 — стык вспышек с main.ts', () => {
     // Захват — событие и предпросмотр волны в инструментах разработчика.
     expect(FEED.match(/\bflashProvince\(/g)).toHaveLength(1);
     expect(MAIN.match(/\bflashProvince\(/g)).toHaveLength(1);
-    expect(FEED).toContain('flashMines(at, p.position as { x: number; y: number } | undefined);');
+    expect(FEED).toContain('flashMines(at, p.position as { x: number; y: number } | undefined, p.fleetId as string');
     expect(FEED).toContain('if (p.owner === ME) flashLanding(s.planets[p.planetId as string]?.position);');
     const install = /export function installMatch\([^)]*\): void \{([\s\S]*?)\n\}/.exec(LIFE)?.[1];
     expect(install).toContain('clearFlak();');

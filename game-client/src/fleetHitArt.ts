@@ -1,3 +1,4 @@
+import { paintShieldFracture } from './fleetShieldArt';
 import { blitGlow, rgba } from '../../packages/client/src/holoDraw';
 import { shipPaths, type ShipShapeId } from '../../packages/client/src/shipShapes';
 
@@ -12,6 +13,7 @@ export interface HitPose {
 }
 export interface Impact {
   shield: boolean;
+  depleted?: boolean;
   hull: boolean;
   lost: number;
 }
@@ -187,7 +189,8 @@ export function paintHit(
     if (hit.shield) {
       g.save();
       g.scale(scale, scale);
-      shield(g, t, glow);
+      if (moving && hit.depleted) paintShieldFracture(g, t, glow);
+      else shield(g, t, glow);
       g.restore();
     }
     const age = t - (hit.shield && moving ? HULL_DELAY / 1000 : 0);

@@ -1,4 +1,4 @@
-import { crossingT, laneRoad, subPolyline, type GameState, type RoadPoint } from '../../packages/shared-core/src/index';
+import { crossingT, laneRoad, subPolyline, type DomainEvent, type Fleet, type GameState, type RoadPoint } from '../../packages/shared-core/src/index';
 import type { ProvincePace } from '../../packages/shared-core/src/state/territoryTravel';
 import { smooth } from './roadClash';
 
@@ -8,13 +8,40 @@ type Segment = RoadPoint & { start: number; dx: number; dy: number };
 
 // Only consecutive visible frames share a throttle. No world positions or particles are retained.
 const engines = new Map<string, { frame: number; clock: number; power: number }>();
+const RETREAT_MS = 2080;
+const departures = new Map<string, { at: number; from: string; to: string; departedAt: number }>();
+
+// A haste buff survives a reconnect or a changed order. A take-off flash does not.
+export function noteRetreat(s: GameState, me: string, event: DomainEvent, at: number): void {
+  const p = event.payload as { owner: string; escaped: boolean; fleetId: string };
+  if (p.owner !== me || !p.escaped) return;
+  const f = s.fleets[p.fleetId];
+  if (!f?.movement || f.owner !== me || f.battleId || (f.retreatHasteUntil ?? 0) <= s.time) return;
+  const { from, to, departedAt } = f.movement;
+  departures.set(f.id, { at, from, to, departedAt });
+}
+
+export function retreatAge(f: Fleet, now: number): number | undefined {
+  const start = departures.get(f.id);
+  if (!start) return;
+  const m = f.movement;
+  if (!m || f.battleId || m.from !== start.from || m.to !== start.to ||
+      m.departedAt !== start.departedAt || now - start.at >= RETREAT_MS) {
+    departures.delete(f.id);
+    return;
+  }
+  return Math.max(0, now - start.at);
+}
+
 let frame = 0;
-export function beginWakeFrame(): void {
+export function beginWakeFrame(now: number): void {
+  for (const [id, cue] of departures) if (now - cue.at >= RETREAT_MS) departures.delete(id);
   for (const [id, engine] of engines) if (engine.frame !== frame) engines.delete(id);
   frame++;
 }
 export function clearWakes(): void {
   engines.clear();
+  departures.clear();
 }
 
 function throttle(id: string, active: boolean, clock: number): number {
@@ -63,7 +90,7 @@ export function wakePath(anchor: Anchor, road: readonly RoadPoint[], t: number, 
 export function paintFleetWake(
   cx: CanvasRenderingContext2D, state: GameState, id: string, lane: Lane, anchor: Anchor,
   scale: number, pace: ProvincePace | undefined, color: string, clock: number, phase: number, glow: boolean,
-  hullScale: number,
+  hullScale: number, now: number,
 ): void {
   const { from, to, t } = lane;
   const road = laneRoad(state, from, to);
@@ -84,8 +111,8 @@ export function paintFleetWake(
   const origin = point(nozzle);
   // Reuse two points for all vertices of the plume and every spark.
   const a = { x: 0, y: 0 }, b = { x: 0, y: 0 };
-  function plume(span: number, width: number, tint: string, alpha: number) {
-    const end = point(nozzle + span, 0, b);
+  function plume(span: number, width: number, tint: string, alpha: number, offset = 0) {
+    const end = point(nozzle + span, offset, b);
     const fade = cx.createLinearGradient(origin.x, origin.y, end.x, end.y);
     fade.addColorStop(0, tint);
     fade.addColorStop(0.52, tint + '91');
@@ -96,7 +123,7 @@ export function paintFleetWake(
     for (const side of [1, -1]) {
       for (let i = 0; i <= 8; i++) {
         const u = side === 1 ? i / 8 : 1 - i / 8;
-        point(nozzle + span * u, side * width * (1 - u), a);
+        point(nozzle + span * u, offset + side * width * (1 - u), a);
         cx.lineTo(a.x, a.y);
       }
     }
@@ -126,6 +153,43 @@ export function paintFleetWake(
       cx.lineTo(b.x, b.y);
       cx.stroke();
     }
+  }
+  const fleet = state.fleets[id];
+  const age = fleet && retreatAge(fleet, now);
+  if (age !== undefined) {
+    const boost = (0.34 + 0.66 * smooth(age / 140)) * smooth((RETREAT_MS - age) / 1120);
+    const span = (32 + 28 * boost) * pulse;
+    for (const side of [-1, 0, 1]) {
+      const offset = side * 4.7 * hullScale;
+      const len = side === 0 ? span : span * 0.72;
+      if (glow) plume(len, 4.6, '#2da7fb', 0.5 * boost, offset);
+      plume(len, 1.94, '#6edaff', 0.83 * boost, offset);
+      plume(len * 0.62, 0.9, '#eaffff', boost, offset);
+    }
+    cx.save();
+    cx.translate(origin.x, origin.y);
+    cx.rotate(anchor.ang);
+    for (const delay of [0, 190]) {
+      const u = (age - delay) / 640;
+      if (u < 0 || u >= 1) continue;
+      const radius = 6 + 20 * (1 - (1 - u) ** 3);
+      cx.globalAlpha = globalAlpha * (1 - u);
+      cx.strokeStyle = '#7ce4ff';
+      cx.lineWidth = 1.4 - u;
+      cx.beginPath();
+      cx.ellipse(-u * 10, 0, radius * 0.33, radius, 0, 0, Math.PI * 2);
+      cx.stroke();
+    }
+    for (let i = 0; i < 16; i++) {
+      const u = (age - (i % 5) * 29) / 850;
+      if (u <= 0 || u >= 1) continue;
+      const x = -(1 - (1 - u) ** 3) * (23 + (i * 13) % 31);
+      const y = Math.sin(i * 42) * (4 + 19 * u);
+      cx.globalAlpha = globalAlpha * (1 - u);
+      cx.fillStyle = '#86edff';
+      cx.fillRect(x, y, 2.4 - 1.5 * u, 1);
+    }
+    cx.restore();
   }
   cx.globalAlpha = globalAlpha;
   cx.globalCompositeOperation = globalCompositeOperation;
