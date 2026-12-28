@@ -117,6 +117,14 @@ describe('конвейер — приостановленное', () => {
     expect(html).toContain('data-arg="p1"');
   });
 
+  it('причина недоступности ставится только на соответствующий заказ', () => {
+    const html = conveyorHtml('C1R1', 'buildings', view({ paused: [
+      ...paused, { id: 8, label: 'Док', progress: 0.3, blocked: 'Нужна верфь' },
+    ] }), labels);
+    expect(html).toContain('data-arg="8" disabled title="Нужна верфь"');
+    expect(html).not.toContain('data-arg="p1" disabled');
+  });
+
   it('процент округляется — дробей игроку не показывают', () => {
     const html = conveyorHtml(
       'C1R1',

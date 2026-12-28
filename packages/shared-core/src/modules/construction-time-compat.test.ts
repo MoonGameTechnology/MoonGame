@@ -42,11 +42,24 @@ function advance(s: GameState, data: GameData, hours: number): GameState {
 const running = (s: GameState) => s.scheduled.find(e => e.type === 'construction.complete')!;
 function legacy(s: GameState): GameState {
   delete (running(s).payload as CompletePayload).durationHours;
+  delete (running(s).payload as CompletePayload).paidCost;
   return s;
 }
 function cancel(s: GameState, data: GameData): GameState {
   return act(s, data, 'construction.cancel', { planetId: 'P', seq: running(s).seq });
 }
+
+it('restores a pre-snapshot pause from the actual refunded balance', () => {
+  const s = world();
+  s.planets.P!.pausedConstruction = [{
+    id: 8, playerId: 'p1', kind: 'unit', unit: 'frigate', count: 1, progress: 0.5,
+    remainingCost: { metal: 30 }, remainingHours: 1.5,
+  }];
+  const resumed = act(s, current, 'construction.resume', { planetId: 'P', id: 8 });
+  expect(resumed.players.p1!.resources.metal).toBe(970);
+  const paused = cancel(advance(resumed, current, 0.75), current);
+  expect(paused.players.p1!.resources.metal).toBe(985);
+});
 
 it.each(['building', 'upgrade'] as const)('retains old %s progress, income threshold and refund across the update and resume', (kind) => {
   const initial = world();
@@ -95,6 +108,30 @@ it('pins new production time even if match pricing subsequently changes', () => 
   s = cancel(s, current);
   expect(s.planets.P!.pausedConstruction![0]).toMatchObject({ progress: 0.5, remainingHours: 3 });
   expect(s.players.p1!.resources.metal).toBe(955);
+});
+
+it('refunds the price actually paid, including after a save, resume and another price change', () => {
+  let s = act(currentWorld(), current, 'unit.build', { planetId: 'P', unit: 'frigate', paidCost: { metal: 2000 } });
+  expect(s.players.p1!.resources.metal).toBe(910);
+  s.pricing = { ...s.pricing, cost: { metal: 4 } };
+  s = cancel(advance(s, current, 3), current);
+  expect(s.players.p1!.resources.metal).toBe(955);
+  s = JSON.parse(JSON.stringify(s)) as GameState;
+  s = act(s, current, 'construction.resume', { planetId: 'P', id: s.planets.P!.pausedConstruction![0]!.id });
+  expect(s.players.p1!.resources.metal).toBe(910);
+  s.pricing = { ...s.pricing, cost: { metal: 2 } };
+  s = cancel(advance(s, current, 4.5), current);
+  expect(s.players.p1!.resources.metal).toBe(932.5);
+});
+
+it('locks the price of a waiting order only when the lane actually pays for it', () => {
+  let s = act(currentWorld(), current, 'unit.build', { planetId: 'P', unit: 'frigate', count: 2 });
+  s.pricing = { ...s.pricing, cost: { metal: 2 } };
+  s = advance(s, current, 6);
+  expect(s.players.p1!.resources.metal).toBe(730);
+  s.pricing = { ...s.pricing, cost: { metal: 3 } };
+  s = cancel(advance(s, current, 9), current);
+  expect(s.players.p1!.resources.metal).toBe(820);
 });
 
 it('authors duration pins itself rather than accepting a client-supplied duration', () => {

@@ -22,7 +22,7 @@ import {
 } from '../../state/fortress';
 import { type GameData, type ResourceBag, buildingLevel } from '../../data/schemas';
 import type { HandlerContext } from '../../kernel/module';
-import { acceptedConstructionHours, buildProgress } from '../../util/construction';
+import { acceptedConstructionHours, constructionProgress } from '../../util/construction';
 import { battleAt } from '../../state/battle';
 import { canAfford, payCost, refundCost } from '../../util/treasury';
 import { constructionModuleSnapshot } from '../../util/arsenalLoadout';
@@ -78,10 +78,8 @@ function scaleCost(cost: ResourceBag, count: number): ResourceBag {
   return out;
 }
 
-/** Recomputes the (duration, cost) an in-flight `construction.complete` payload
- *  represents, from data — the exact same lookups used when the order was first
- *  placed. Null for a malformed/unrecognized payload (fail-secure: cancel/resume
- *  reject rather than guess). */
+/** A waiting order uses current prices. An active order refunds against the
+ *  cost charged at start, falling back to catalogue prices for old saves. */
 export function orderSpec(
   state: Pick<GameState, 'pricing'>,
   data: GameData,
@@ -91,13 +89,13 @@ export function orderSpec(
     const def = data.buildings[p.building];
     if (!def) return null;
     const level1 = buildingLevel(def, 1);
-    return { hours: matchBuildingHours(state, level1.buildTimeHours), cost: matchCost(state, level1.cost, 'building') };
+    return { hours: matchBuildingHours(state, level1.buildTimeHours), cost: p.paidCost ?? matchCost(state, level1.cost, 'building') };
   }
   if (p.kind === 'upgrade' && typeof p.building === 'string' && typeof p.level === 'number') {
     const def = data.buildings[p.building];
     if (!def) return null;
     const next = buildingLevel(def, p.level);
-    return { hours: matchBuildingHours(state, next.buildTimeHours), cost: matchCost(state, next.cost, 'building') };
+    return { hours: matchBuildingHours(state, next.buildTimeHours), cost: p.paidCost ?? matchCost(state, next.cost, 'building') };
   }
   if (p.kind === 'unit' && typeof p.unit === 'string' && typeof p.count === 'number') {
     const def = data.units[p.unit];
@@ -113,7 +111,7 @@ export function orderSpec(
     if (p.troop !== undefined && !troop) return null;
     const perShip = troop ? sumBags(hull, matchUnitCost(state, troop)) : hull;
     const hours = troop ? Math.max(def.buildTimeHours, troop.buildTimeHours) : def.buildTimeHours;
-    return { hours: matchUnitHours(state, hours), cost: scaleCost(perShip, p.count) };
+    return { hours: matchUnitHours(state, hours), cost: p.paidCost ?? scaleCost(perShip, p.count) };
   }
   return null;
 }
@@ -366,14 +364,23 @@ function queuedStillValid(h: HandlerContext, planet: Planet, q: QueuedConstructi
   ).allowed;
 }
 
-/** Назначить повтор попытки старта (правило 4), не плодя дублей. */
-function scheduleQueuePump(h: HandlerContext, planetId: string, lane: BuildLane): void {
-  const pending = h.state.scheduled.some((e) => {
-    if (e.type !== 'construction.queue.pump') return false;
-    const p = e.payload as { planetId?: string; lane?: string };
-    return p.planetId === planetId && p.lane === lane;
-  });
-  if (pending) return;
+/** Only a blocked line needs a retry. A later order must not inherit a stale timer. */
+function syncQueuePump(h: HandlerContext, planetId: string, lane: BuildLane, waiting: boolean): void {
+  const scheduled = h.state.scheduled;
+  // Old saves can carry separate infantry and vehicle timers. Keep only the
+  // first (at, seq) for their shared line while it waits.
+  let pending = false;
+  for (let i = 0; i < scheduled.length; i++) {
+    const e = scheduled[i]!;
+    if (e.type !== 'construction.queue.pump') continue;
+    const p = e.payload as { planetId?: string; lane?: string } | null;
+    if (p?.planetId !== planetId) continue;
+    const target = p.lane === 'infantry' || p.lane === 'vehicles' ? 'mobilization' : p.lane;
+    if (target !== lane) continue;
+    if (waiting && !pending) pending = true;
+    else scheduled.splice(i--, 1);
+  }
+  if (!waiting || pending) return;
   h.schedule(h.ctx.now + hoursToMs(h.ctx, QUEUE_RETRY_HOURS), 'construction.queue.pump', {
     planetId,
     lane,
@@ -410,17 +417,21 @@ export function startNextQueued(h: HandlerContext, planet: Planet, lane: BuildLa
     // Узел не работает — не старт, а пауза. Но пауза с повтором: без него голова очереди,
     // оставшаяся без события завершения (активную стройку отменили посреди боя), не
     // стартовала бы никогда — конец боя и обстрела очередь не будит (замечание Codex на #1416).
-    if ((planet.buildQueue ?? []).some((q) => orderLane(h.ctx.data, q) === lane)) scheduleQueuePump(h, planet.id, lane);
+    // A legacy hero can be the last waiting order even with no buildQueue.
+    const waiting = lane === 'mobilization' ? !!mobilizationHead(h.state, planet.id, h.ctx.data)
+      : (planet.buildQueue ?? []).some(q => orderLane(h.ctx.data, q) === lane);
+    syncQueuePump(h, planet.id, lane, waiting);
     return;
   }
   for (;;) {
     if (lane === 'mobilization' && mobilizationHead(h.state, planet.id, h.ctx.data)?.heroId) {
+      syncQueuePump(h, planet.id, lane, false);
       h.emit('hero.mobilization.pump', { planetId: planet.id, owner: planet.owner });
       return;
     }
     const queue = planet.buildQueue ?? [];
     const head = queue.find((q) => orderLane(h.ctx.data, q) === lane);
-    if (!head) return;
+    if (!head) return syncQueuePump(h, planet.id, lane, false);
     const drop = (): void => {
       planet.buildQueue = (planet.buildQueue ?? []).filter((q) => q.id !== head.id);
       if (planet.buildQueue.length === 0) delete planet.buildQueue;
@@ -437,13 +448,13 @@ export function startNextQueued(h: HandlerContext, planet: Planet, lane: BuildLa
       });
       continue; // следующий заказ той же полосы получает свой шанс в этот же миг
     }
-    if (!canAfford(player.resources, spec.cost)) {
-      scheduleQueuePump(h, planet.id, lane);
-      return;
-    }
+    const affordable = canAfford(player.resources, spec.cost);
+    syncQueuePump(h, planet.id, lane, !affordable);
+    if (!affordable) return;
     payCost(player.resources, spec.cost);
     drop();
     scheduleCompletion(h, spec.hours, {
+      paidCost: spec.cost,
       kind: head.kind,
       planetId: planet.id,
       playerId: head.playerId,
@@ -748,9 +759,7 @@ export function parkActive(h: HandlerContext, planet: Planet, event: ScheduledEv
   const acceptedHours = acceptedConstructionHours(h.state, h.ctx.data, p);
   const totalDurationMs = hoursToMs(h.ctx, acceptedHours);
   const fortressWork = p.kind === 'upgrade' && p.building === FORTRESS_CORE ? planet.fortress?.assembly : undefined;
-  const progress = fortressWork && p.level !== undefined
-    ? Math.max(0, Math.min(1, fortressAssemblyScale(planet, h.ctx.now) - (p.level - 1)))
-    : buildProgress(h.ctx.now, event.at, totalDurationMs);
+  const progress = constructionProgress(planet, p, h.ctx.now, event.at, totalDurationMs);
   const refund = scaleCost(spec.cost, 1 - progress); // linear, NOT the 50% output threshold
   refundCost(player.resources, refund);
   h.state.scheduled = h.state.scheduled.filter((e) => e.seq !== event.seq);
@@ -773,8 +782,11 @@ export function parkActive(h: HandlerContext, planet: Planet, event: ScheduledEv
     moduleSnapshot: p.moduleSnapshot,
     troop: p.troop,
     progress,
-    remainingHours: fortressWork ? Math.max(0, fortressWork.doneAt - h.ctx.now) / hoursToMs(h.ctx, 1)
-      : acceptedHours * (1 - progress),
+    paidCost: spec.cost,
+    durationHours: acceptedHours,
+    // A spy can push the deadline beyond the original build time. The
+    // refundable share caps at 100%, the actual time left does not.
+    remainingHours: Math.max(0, (fortressWork?.doneAt ?? event.at) - h.ctx.now) / hoursToMs(h.ctx, 1),
     remainingCost: refund,
   };
   planet.pausedConstruction = [...(planet.pausedConstruction ?? []), site];

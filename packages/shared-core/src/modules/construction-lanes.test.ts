@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { constructionModule, unitBuildSiteBlocker } from './construction';
+import { heroModule } from './hero';
 import { loadGameData } from '../data/loadGameData';
 import {
   createInitialState,
@@ -251,6 +252,44 @@ describe('BLD-2.1 — пехота не ждёт корабль', () => {
 });
 
 describe('BLD-2.1 — сейв и живая партия времён одной полосы юнитов', () => {
+  it('clears both old ground retries when mobilization empties, keeping the shipyard retry', () => {
+    const kernel = createKernel([constructionModule]);
+    const s = stateWith(0);
+    s.planets.A!.buildQueue = [
+      { id: 1, kind: 'unit', playerId: 'p1', unit: 'trooper', count: 1 },
+      { id: 2, kind: 'unit', playerId: 'p1', unit: 'tank', count: 1 },
+      { id: 3, kind: 'unit', playerId: 'p1', unit: 'cruiser', count: 1 },
+    ];
+    s.scheduleSeq = 10;
+    s.scheduled = ['infantry', 'ships', 'vehicles'].map((lane, i) => ({
+      id: 'evt:' + (i + 4), seq: i + 4, type: 'construction.queue.pump',
+      payload: { planetId: 'A', lane }, at: HOUR + i,
+    }));
+    const cancel = (st: GameState, seq: number) => okApply(kernel.applyAction(st, {
+      id: 'cancel:' + seq, type: 'construction.cancel', playerId: 'p1', issuedAt: 0, payload: { planetId: 'A', seq },
+    }, ctx(0))).state;
+    const waiting = cancel(s, 1);
+    expect(waiting.scheduled).toEqual(s.scheduled.slice(0, 2));
+    const cleared = cancel(waiting, 2);
+    expect(cleared.scheduled).toEqual([s.scheduled[1]]);
+  });
+
+  it('wakes a legacy hero left alone in the line after a cancellation during combat', () => {
+    const kernel = createKernel([heroModule, constructionModule]);
+    const s = okApply(kernel.applyAction(stateWith(100), build('trooper'), ctx(0))).state;
+    const seq = s.scheduled[0]!.seq;
+    s.heroes = { h: { id: 'h', owner: 'p1', location: 'A', alive: false, cooldowns: {}, flagship: 'cruiser',
+      mobilization: { target: 'A', startedAt: 0, readyAt: 0, queued: true, orderId: s.scheduleSeq++ } } };
+    s.battles = { fight: { id: 'fight', location: 'A', phase: 'orbital', sides: [], round: 0 } };
+    const interrupted = okApply(kernel.applyAction(s, {
+      id: 'cancel', type: 'construction.cancel', playerId: 'p1', issuedAt: 0, payload: { planetId: 'A', seq },
+    }, ctx(0))).state;
+    expect(interrupted.heroes?.h?.mobilization?.queued).toBe(true);
+    const resumed = okAdvance(kernel.advanceTo({ ...interrupted, battles: {} }, ctx(HOUR))).state;
+    expect(resumed.heroes?.h?.mobilization).toMatchObject({ startedAt: HOUR, paid: { metal: 10 } });
+    expect(resumed.players.p1?.resources.metal).toBe(90);
+  });
+
   it('корабль, ждавший за пехотой в общей очереди, стартует, когда пехота готова', () => {
     // Состояние BLD-1: идёт пехотинец, за ним в общей полосе `units` ждёт крейсер.
     const kernel = createKernel([constructionModule]);

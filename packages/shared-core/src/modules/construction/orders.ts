@@ -63,7 +63,7 @@ function placeBuildingOrder(h: HandlerContext, planet: Planet, order: {
     return;
   }
   payCost(resources, spec.cost);
-  scheduleCompletion(h, spec.hours, { ...order, planetId: planet.id });
+  scheduleCompletion(h, spec.hours, { ...order, planetId: planet.id, paidCost: spec.cost });
   h.emit('construction.started', {
     kind: order.kind, planetId: planet.id, playerId: order.playerId, building: order.building,
     ...(order.level !== undefined ? { level: order.level } : {}),
@@ -362,7 +362,7 @@ export function registerUnitOrders(api: ModuleSetupApi): void {
       if (!spec) return h.reject('E_UNKNOWN_UNIT');
       if (!canAfford(player.resources, spec.cost)) return h.reject('E_INSUFFICIENT');
       payCost(player.resources, spec.cost);
-      scheduleCompletion(h, spec.hours, { ...order, planetId: planet.id });
+      scheduleCompletion(h, spec.hours, { ...order, planetId: planet.id, paidCost: spec.cost });
       h.emit('construction.started', {
         kind: 'unit', planetId: planet.id, unit: payload.unit, count: 1, playerId: action.playerId,
       });
@@ -443,6 +443,7 @@ export function registerUnitOrders(api: ModuleSetupApi): void {
     if (!site) {
       return h.reject('E_NOT_PAUSED');
     }
+    if (site.playerId !== action.playerId) return h.reject('E_FORBIDDEN');
     if (site.kind === 'building' && typeof site.building === 'string') {
       if (atInstanceCap(h, planet, site.building)) {
         return h.reject('E_ALREADY_BUILT');
@@ -474,7 +475,10 @@ export function registerUnitOrders(api: ModuleSetupApi): void {
     // приостановленная стройка уже хранит свой прогресс и остаток цены отдельно
     // (`PausedConstructionSite`), и заводить ей второе место ожидания значило бы
     // держать одну сущность в двух списках. Игрок возобновит, когда полоса освободится.
-    if (laneBusy(h, planet.id, orderLane(h.ctx.data, site)) || (orderLane(h.ctx.data, site) === 'mobilization' && mobilizationHead(h.state, planet.id, h.ctx.data))) {
+    const lane = orderLane(h.ctx.data, site);
+    const waiting = lane === 'mobilization' ? mobilizationHead(h.state, planet.id, h.ctx.data)
+      : planet.buildQueue?.some(q => orderLane(h.ctx.data, q) === lane);
+    if (laneBusy(h, planet.id, lane) || waiting) {
       return h.reject('E_LANE_BUSY');
     }
     if (!canAfford(player.resources, site.remainingCost)) {
@@ -482,8 +486,15 @@ export function registerUnitOrders(api: ModuleSetupApi): void {
     }
     payCost(player.resources, site.remainingCost);
     planet.pausedConstruction = paused.filter((s) => s.id !== payload.id);
-    const fullHours = site.progress < 1 ? site.remainingHours / (1 - site.progress) : 0;
+    // Legacy paused sites saved the unpaid remainder but not the original
+    // price. Derive it from that balance instead of repricing the job.
+    const share = 1 - site.progress;
+    const fullHours = site.durationHours ?? (share > 0 ? site.remainingHours / share : 0);
+    const paidCost = site.paidCost ?? Object.fromEntries(
+      Object.entries(site.remainingCost).map(([res, amount]) => [res, share > 0 ? amount / share : 0]),
+    );
     scheduleCompletion(h, site.remainingHours, {
+      paidCost,
       kind: site.kind,
       planetId: planet.id,
       playerId: action.playerId,
