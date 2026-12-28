@@ -641,7 +641,7 @@ export {
   type InstallFailure,
 } from './util/fitting';
 export { requireOwnedIdleFleet, nextFleetSeq, type IdleFleet, type FleetSeqState } from './util/fleet';
-export { buildProgress, thresholdRamp, acceptedConstructionHours } from './util/construction';
+export { buildProgress, constructionProgress, thresholdRamp, acceptedConstructionHours } from './util/construction';
 export {
   buildRecap,
   isHighEvent,
@@ -719,7 +719,7 @@ export {
   controlLimitBonus,
   armyUpkeepSurcharge,
 } from './modules/technology';
-export { constructionModule, hasShipyard, orderSpec, unitBuildSiteBlocker, unitYardLevelBlocker } from './modules/construction';
+export { constructionModule, hasShipyard, orderSpec, productionBlocker, unitBuildSiteBlocker, unitYardLevelBlocker } from './modules/construction';
 export { coverPoints, worldDamageReduction } from './util/worldCover';
 export { arsenalSyncModule } from './modules/arsenalSync';
 export { stationModule, STATION_COST, STATION_CORE } from './modules/station';

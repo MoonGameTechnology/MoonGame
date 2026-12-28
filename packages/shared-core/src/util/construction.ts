@@ -6,7 +6,8 @@
 
 import type { GameData } from '../data/schemas';
 import type { CompletePayload } from '../state/construction';
-import type { GameState } from '../state/gameState';
+import type { GameState, Planet } from '../state/gameState';
+import { FORTRESS_CORE, fortressAssemblyScale } from '../state/fortress';
 import { matchHours } from './pricing';
 
 /** Paid orders keep their accepted duration. Older schedules predate category
@@ -30,6 +31,16 @@ export function acceptedConstructionHours(
 export function buildProgress(now: number, completesAt: number, totalDurationMs: number): number {
   if (totalDurationMs <= 0) return 1;
   return Math.max(0, Math.min(1, 1 - (completesAt - now) / totalDurationMs));
+}
+
+/** A delayed fortress upgrade keeps the readiness already paid for. Its
+ *  assembly clock is authoritative for both the refund and the preview. */
+export function constructionProgress(
+  planet: Planet | undefined, p: CompletePayload, now: number, completesAt: number, durationMs: number,
+): number {
+  if (p.kind === 'upgrade' && p.building === FORTRESS_CORE && planet?.fortress?.assembly && p.level !== undefined)
+    return Math.max(0, Math.min(1, fortressAssemblyScale(planet, now) - (p.level - 1)));
+  return buildProgress(now, completesAt, durationMs);
 }
 
 /** The 50%-threshold ramp (GDD: a building starts contributing at the halfway mark,

@@ -169,7 +169,7 @@ describe('REFM-242 — очередь стройки из ядра', () => {
     expect(coreQueue('нет-такого', 'buildings')).toEqual([]);
   });
 
-  it('цена ждущего заказа — правилом `buildOrders.ts` для мира хоста', () => {
+  it('цена ждущего улучшения совпадает с ценой каталога для мира хоста', () => {
     const { s, pid } = busy();
     host(s);
     const q = coreQueue(pid, 'buildings')[0]!;
@@ -178,6 +178,16 @@ describe('REFM-242 — очередь стройки из ядра', () => {
     );
     // Заказ без здания и юнита цены не имеет — строка «ждём» её не покажет.
     expect(buildCost(pid, { ...q, building: undefined, unit: undefined })).toBeUndefined();
+  });
+
+  it('цена ждущего корабля включает каждый установленный модуль', () => {
+    const s = newGame();
+    const pid = home(s);
+    host(s);
+    const order = { id: 7, kind: 'unit' as const, playerId: 'p1', unit: 'cruiser', count: 1 };
+    const bare = buildCost(pid, order)!;
+    const fitted = buildCost(pid, { ...order, modules: ['ion_engine'] })!;
+    expect(fitted.metal).toBeGreaterThan(bare.metal!);
   });
 
   it('идущая стройка — у занятой полосы; свободная полоса — без стройки', () => {

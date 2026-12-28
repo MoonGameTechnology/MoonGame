@@ -78,13 +78,11 @@ export interface FortressState {
   damageCursor?: number;
 }
 
-/** A construction/upgrade/unit order cancelled mid-build: the paid-in-full order was
- *  refunded its unbuilt share and halted rather than lost outright — `resume` pays
- *  `remainingCost` (exactly what was refunded) to re-schedule the same
- *  `remainingHours` and finish from here, not from scratch. `id` is the original
- *  scheduled event's `seq` (stable across cancel → resume). Planet-scoped: buildings,
- *  upgrades and unit orders are all placed against a specific planet. */
+/** A parked order, keyed by its scheduled seq. Resume charges the refunded
+ *  share and keeps both the accepted terms and any remaining sabotage delay. */
 export interface PausedConstructionSite {
+  paidCost?: ResourceBag;
+  durationHours?: number;
   id: number;
   kind: 'building' | 'upgrade' | 'unit';
   playerId: PlayerId;

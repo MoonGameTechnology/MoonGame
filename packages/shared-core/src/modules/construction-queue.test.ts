@@ -259,7 +259,26 @@ describe('BLD-1 — деньги проверяются там же, где ст
     const next = okApply(kernel.applyAction(second, cancel(id), ctx(0))).state;
     expect(next.planets.A?.buildQueue).toBeUndefined();
     expect(next.players.p1?.resources).toEqual({ metal: 5, credits: 0 });
-    expect(next.scheduled.filter(e => e.type === 'construction.complete')).toHaveLength(1);
+    expect(next.scheduled.map(e => e.type)).toEqual(['construction.complete']);
+  });
+
+  it('removing the last waiting order cannot spend a later order’s funds on the old retry', () => {
+    const kernel = createKernel([economyModule, constructionModule]);
+    const st = stateWith({
+      players: [player('p1', { metal: 10, credits: 5 })],
+      planets: [planet('A', 'p1', [{ type: 'mine', level: 1, hp: 10 }])],
+    });
+    const old = okApply(kernel.applyAction(st, construct('shipyard'), ctx(0))).state;
+    const id = old.planets.A!.buildQueue![0]!.id;
+    const waiting = okAdvance(kernel.advanceTo(old, ctx(HOUR / 2))).state;
+    const cancelled = okApply(kernel.applyAction(waiting, cancel(id), ctx(HOUR / 2))).state;
+    const next = okApply(kernel.applyAction(cancelled, construct('fort'), ctx(HOUR / 2))).state;
+    const early = okAdvance(kernel.advanceTo(next, ctx(HOUR))).state;
+    expect(early.players.p1!.resources.metal).toBeCloseTo(20);
+    expect(early.planets.A?.buildQueue?.[0]?.building).toBe('fort');
+    const started = okAdvance(kernel.advanceTo(early, ctx(1.5 * HOUR))).state;
+    expect(started.players.p1!.resources.metal).toBeCloseTo(5);
+    expect(started.scheduled).toMatchObject([{ type: 'construction.complete', payload: { building: 'fort' } }]);
   });
 
   it('улучшение на свободной площадке стартует после накопления ресурсов', () => {

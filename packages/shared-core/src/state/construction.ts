@@ -1,4 +1,4 @@
-import type { GameData } from '../data/schemas';
+import type { GameData, ResourceBag } from '../data/schemas';
 import type { GameState } from './gameState';
 import { type BuildLane, orderLane, unitLane } from './buildLane';
 import { mobilizationBusy, queuedHeroCount } from './mobilization';
@@ -40,6 +40,8 @@ export interface BuildUnitPayload {
 /** Payload of the internal `construction.complete` schedule (we author it, so
  *  it is well-formed; the handler still guards types and is fail-secure). */
 export interface CompletePayload {
+  /** Full cost charged when this order started. Absent on older schedules. */
+  paidCost?: ResourceBag;
   /** Accepted full duration, with match pricing applied; retained on pause/resume. */
   durationHours?: number;
   kind?: 'building' | 'unit' | 'upgrade';
