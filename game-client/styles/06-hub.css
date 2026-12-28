@@ -1,10 +1,11 @@
 /* --- meta-shell hub: post-login home + bottom nav (docs/main-menu.md) --- */
 #hub{position:fixed;inset:0;z-index:52;display:none;flex-direction:column;
   background:radial-gradient(130% 80% at 50% 0%,#06161e,#010409);color:var(--ink);}
-/* «Скачать APK» — рядом с позывным, в любом браузере, кроме iPhone/iPad и
+/* «Скачать APK» — рядом с позывным, на сайте выпуска APK, кроме iPhone/iPad и
    самого APK (decisions/apkOffer.ts). Зелёный Android выделяет кнопку из бирюзы интерфейса;
    раз в пять секунд по ней проходит блик и стрелка кивает вниз — движение редкое, а не сплошное.
    QR для телефона генерируется при сборке и открывается наведением мыши на ПК. */
+#connect .capk[hidden],#hub .hub-apk[hidden]{display:none;}
 #hub .hub-apk{position:relative;flex:0 0 auto;display:flex;margin-left:6px;}
 #hub .hub-apk-btn{position:relative;display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 16px;
   border:1px solid rgba(61,220,132,.8);border-radius:999px;color:#d4ffe6;text-decoration:none;

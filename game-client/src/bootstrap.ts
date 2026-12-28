@@ -213,6 +213,7 @@ createPlatform({
   .then(
     () => {
       document.body.classList.remove('app-starting');
+      document.body.classList.add('app-ready');
       offerDevNotice();
       // PTM-1.2: игра загрузилась и отвечает — сколько это заняло и у кого.
       getPlatform().analytics.emit(

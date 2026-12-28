@@ -427,7 +427,7 @@ import { detach } from './detach';
 import { claimIntent, matchIdFrom } from '../../decisions/matchAddress';
 import { toggleInSelection } from '../../decisions/fleetSelection';
 import { fleetsUnderTap } from '../../decisions/tapTargets';
-import { apkOfferShown } from '../../decisions/apkOffer';
+import { initApkSite } from './apkSite';
 import { radarContacts } from './snapshotIngest';
 import { GOTO_MIN_ZOOM } from './mapJump';
 import { aaRings, type RangeRing } from './combatRanges';
@@ -3517,6 +3517,4 @@ document.addEventListener('visibilitychange', () => {
 // --- in-app APK auto-update -------------------------------------------------
 // Вся проводка (и оба решения под ней — что сказать про исход и когда проверять) —
 // в `apkUpdate.ts`. Вне APK вызов тихо ничего не делает.
-// «Скачать APK» в шапке хаба: не внутри самого APK и не на iPhone/iPad (`decisions/apkOffer.ts`).
-if (!apkOfferShown({ insideApk: currentBuild() !== null, userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints ?? 0 }))
-  document.getElementById('hub-android')?.remove();
+initApkSite();

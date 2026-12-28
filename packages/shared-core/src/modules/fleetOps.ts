@@ -132,7 +132,7 @@ export const fleetOpsModule: GameModule = {
   // 1.15.1: раскол и слияние сохраняют часы кораблей (задержку щитов, перезарядку ПРО,
   //         срыв поля); из двух сроков залпа обстрела остаётся поздний.
   // 1.16.4: fleet.launch preserves troop pools, fittings, service and pending loads.
-  version: '1.16.6',
+  version: '1.16.7',
   setup(api) {
     api.onAction('fleet.launch', launchFleet);
 
@@ -451,6 +451,9 @@ export const fleetOpsModule: GameModule = {
         });
         // Тот же сигнал, что у начала участка: модули перехвата на линиях узнают о новом флоте.
         h.emit('fleet.leg', { fleetId: id });
+      } else if (fleet.edge) {
+        // У стоящего отряда нет своего участка полёта, но он тоже перехватывает.
+        h.emit('fleet.parked', { fleetId: id, edge: fleet.edge });
       }
       h.emit('fleet.split', {
         from: payload.fleetId,

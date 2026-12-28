@@ -233,6 +233,7 @@ try {
     await page.goto(base + '/');
     await waitForApp(page);
     if (!(await page.locator('#cwnick').isVisible())) await page.click('#clogin');
+    await page.locator('#cwnick').waitFor({ state: 'visible' });
     await page.fill('#cwnick', NICK);
     // Сервер без аккаунтов: пароль новичку не раскрывают. Строка спрятана статичным
     // `style="display:none"` — его и резала политика (PT-02).
@@ -367,8 +368,7 @@ try {
       await devPage.goto(`${base}/dev`);
       await waitForApp(devPage);
       assert.deepEqual(await (await readyProbe).json(), { ready: true }, 'hosted game checks readiness at startup');
-      // `waitForApp` ждёт снятия `app-starting`, а ставит его сам скрипт: не запустись он,
-      // ждать было бы нечего. Покров BOOT-1 стоит в разметке, и снимает его только скрипт.
+      // После сигнала готовности проверяем, что скрипт снял покров BOOT-1.
       assert.equal(
         await devPage.evaluate(() => document.body.classList.contains('app-booting')),
         false,

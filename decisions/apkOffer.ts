@@ -1,5 +1,5 @@
 /**
- * Кому предлагать «Скачать APK» — кнопка в шапке хаба, рядом со знаком игры.
+ * Когда показывать «Скачать APK» на входе и в хабе.
  *
  * Заказ владельца 2026-10-25: кнопка жила карточкой с QR только в ПК-браузере, а нужна и
  * в мобильных — с телефона её и качают; в самом APK она не нужна. Как кнопка выглядит
@@ -11,12 +11,15 @@
  * 2. **iPhone и iPad — нет.** iOS не ставит APK, кнопка вела бы к файлу, который нечем
  *    открыть. iPadOS с 13-й версии представляется Mac'ом — его выдаёт сенсорный экран:
  *    у настоящего Mac `maxTouchPoints` равен нулю.
- * 3. **Всем остальным — да.** Android качает файл прямо на телефон, ПК — на компьютер и
+ * 3. APK подключается к своему серверу. Только соответствующий сайт предлагает его.
+ * 4. **Остальным на этом сайте — да.** Android качает файл прямо на телефон, ПК — на компьютер и
  *    показывает QR для телефона. Незнакомую систему не прячем: лишняя кнопка дешевле, чем
  *    Android, который не узнали по строке браузера.
  */
 
 export interface ApkOfferEnv {
+  pageOrigin: string;
+  downloadOrigin: string;
   /** Страница открыта внутри установленного APK (`currentBuild()` не пуст). */
   insideApk: boolean;
   /** `navigator.userAgent`. */
@@ -31,7 +34,7 @@ export function isAppleMobile(userAgent: string, maxTouchPoints: number): boolea
 }
 
 /** Показывать ли кнопку «Скачать APK». */
-export function apkOfferShown({ insideApk, userAgent, maxTouchPoints }: ApkOfferEnv): boolean {
-  if (insideApk) return false;
+export function apkOfferShown({ insideApk, userAgent, maxTouchPoints, pageOrigin, downloadOrigin }: ApkOfferEnv): boolean {
+  if (insideApk || pageOrigin !== downloadOrigin) return false;
   return !isAppleMobile(userAgent, maxTouchPoints);
 }

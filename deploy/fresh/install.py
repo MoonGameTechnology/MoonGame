@@ -2,6 +2,7 @@
 """Interactive first installation. No branch for adopting an existing game."""
 import fcntl
 import getpass
+import json
 import os
 from pathlib import Path
 import re
@@ -49,6 +50,15 @@ def private_write(path, data):
         tmp.flush()
         os.fsync(tmp.fileno())
     os.replace(tmp.name, path)
+    sync_directory(path.parent)
+
+
+def sync_directory(path):
+    fd = os.open(path, os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
 
 
 def domain(raw):
@@ -102,7 +112,13 @@ def settings():
     if registry:
         registry = field(registry, 'GitHub')
         token = password('Токен только для чтения образов >')
-    apk = input('Публиковать готовые APK из GitHub? [да/Нет] > ').strip().lower() in ('да', 'y', 'yes')
+    release_site = json.loads((REPO/'mobile/distribution.json').read_text())['origin']
+    apk = False
+    if 'https://' + name == release_site:
+        apk = input('Публиковать готовые APK из GitHub? [да/Нет] > ').strip().lower() in ('да', 'y', 'yes')
+    else:
+        print('Готовые APK подключаются к', release_site + '. На этом домене скачивание и QR скрыты.')
+        print('Для отдельного сервера нужна своя сборка Android и канал обновлений.')
     if apk:
         apk_token = password('Отдельный токен для чтения APK >')
     print('Новая пустая игра на', name, '· защищённый плейтест, независимый бэкап отложен.')
@@ -164,15 +180,77 @@ def require_host():
 
 def store_settings(revision):
     values, registry, token = settings()
-    WORK.mkdir(mode=0o700)
-    STATE.mkdir(mode=0o700)
-    private_write(STATE/'server.env', ''.join(k + '=' + v + '\n' for k, v in values.items()))
-    if registry:
-        private_write(STATE/'registry.env', 'VOID_REGISTRY_USER=%s\nVOID_REGISTRY_TOKEN=%s\n' % registry)
-    if token:
-        APK.parent.mkdir(mode=0o700)
-        private_write(APK, token + '\n')
-    private_write(WORK/'revision', revision + '\n')
+    # Publish a complete, resumable job in one rename. A crash before it leaves
+    # neither WORK nor any host configuration for a retry to adopt.
+    with tempfile.TemporaryDirectory(dir=WORK.parent, prefix='.averion-start-') as draft:
+        job = Path(draft)
+        state = job/'settings'
+        state.mkdir(mode=0o700)
+        private_write(job/'revision', revision + '\n')
+        private_write(state/'server.env', ''.join(k + '=' + v + '\n' for k, v in values.items()))
+        if registry:
+            private_write(state/'registry.env', 'VOID_REGISTRY_USER=%s\nVOID_REGISTRY_TOKEN=%s\n' % registry)
+        if token:
+            private_write(job/'apk-token', token + '\n')
+        require(not os.path.lexists(WORK), 'Уже существует каталог установки.')
+        job.rename(WORK)
+        sync_directory(WORK.parent)
+    finish_settings()
+
+
+def publish_apk_token(token):
+    # /etc may be another filesystem. Publish the entire directory there too.
+    require(not token.is_symlink() and token.is_file(), 'Проверьте доступ для публикации APK.')
+    if not os.path.lexists(APK.parent):
+        with tempfile.TemporaryDirectory(dir=APK.parent.parent, prefix='.averion-apk-') as draft:
+            private_write(Path(draft)/APK.name, token.read_text())
+            Path(draft).rename(APK.parent)
+            sync_directory(APK.parent.parent)
+    require(not APK.parent.is_symlink() and APK.parent.stat().st_uid == os.geteuid()
+            and APK.parent.stat().st_mode & 0o077 == 0 and list(APK.parent.iterdir()) == [APK]
+            and not APK.is_symlink() and APK.is_file() and APK.stat().st_mode & 0o077 == 0
+            and APK.read_bytes() == token.read_bytes(),
+            'Проверьте каталог публикации APK. Существующий доступ сохранён.')
+
+
+def finish_settings():
+    # WORK and STATE are siblings in /var/lib. Only the complete directory
+    # crosses into STATE, so a retry never regenerates half of a set of keys.
+    staged = WORK/'settings'
+    token = WORK/'apk-token'
+    if os.path.lexists(staged):
+        require(not staged.is_symlink() and staged.is_dir() and (staged/'server.env').is_file()
+                and all(f.name in ('server.env', 'registry.env') and not f.is_symlink() and f.is_file()
+                        for f in staged.iterdir())
+                and not os.path.lexists(STATE) and not (WORK/'host').exists(),
+                'Обнаружено неожиданное состояние до запуска. Проверьте с оператором.')
+        if os.path.lexists(token):
+            publish_apk_token(token)
+        else:
+            require(not os.path.lexists(APK.parent), 'Обнаружен неожиданный каталог публикации APK.')
+        staged.rename(STATE)
+        sync_directory(STATE.parent)
+        sync_directory(WORK)
+    require(not STATE.is_symlink() and (STATE/'server.env').is_file() and not (STATE/'server.env').is_symlink(),
+            'Проверьте конфигурацию сервера. Повторная инициализация запрещена.')
+    if os.path.lexists(token):
+        require(os.path.lexists(APK.parent), 'Проверьте каталог публикации APK.')
+        publish_apk_token(token)
+        token.unlink()
+        sync_directory(WORK)
+
+
+def resume_settings(revision):
+    require(not WORK.is_symlink() and WORK.is_dir() and WORK.stat().st_uid == os.geteuid()
+            and WORK.stat().st_mode & 0o077 == 0 and not os.path.lexists(WORK/'complete')
+            and not (WORK/'revision').is_symlink() and (WORK/'revision').is_file()
+            and (WORK/'revision').read_text().strip() == revision,
+            'Установка завершена или состояние не совпало. Проверьте ревизию и этапы с оператором.')
+    require_space(resume=True)
+    require(input('Продолжить прерванную установку с теми же ключами? [да/Нет] > ') == 'да',
+            'Отменено.')
+    finish_settings()
+    retry_access()
 
 
 def retry_access():
@@ -246,14 +324,7 @@ def main():
     with Path('/run/averion-fresh.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if os.path.lexists(WORK):
-            require(not WORK.is_symlink() and WORK.stat().st_uid == 0 and WORK.stat().st_mode & 0o077 == 0
-                    and not (WORK/'complete').exists() and (WORK/'revision').is_file()
-                    and (WORK/'revision').read_text().strip() == revision,
-                    'Установка уже завершена или состояние не совпало. Повторная инициализация запрещена.')
-            require_space(resume=True)
-            require(input('Продолжить прерванную установку с теми же ключами? [да/Нет] > ') == 'да',
-                    'Отменено.')
-            retry_access()
+            resume_settings(revision)
         else:
             fresh()
             require_space(resume=False)

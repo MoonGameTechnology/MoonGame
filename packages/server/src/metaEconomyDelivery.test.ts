@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createInitialState, type GameState, type Planet } from '@void/shared-core';
-import { MemoryArsenalStore, MemoryDropStore, MemoryMatchStore, MemoryReceiptStore, type MatchSnapshot } from './store';
+import { MemoryProfileStore } from './profileStore';
+import { MemoryCommanderStore, MemoryArsenalStore, MemoryDropStore, MemoryMatchStore, MemoryReceiptStore, type MatchSnapshot } from './store';
 import { commitMatch } from './matchCommit';
 import { MemoryMetaMarket } from './metaMarket';
 import { MemoryMetaEconomyStore } from './metaEconomyStore';
@@ -75,6 +76,48 @@ function fixture() {
 }
 
 describe('reward delivery from persisted match facts', () => {
+  it.each(['neither', 'xp', 'profile'])(
+    'recovers terminal progression after a crash with %s credited, exactly once',
+    async (prior) => {
+      const { create, matches, onError } = fixture();
+      const commanderStore = new MemoryCommanderStore();
+      const profileStore = new MemoryProfileStore();
+      const final = ended(snapshot());
+      await matches.save(final);
+      if (prior === 'xp') await commanderStore.creditMatch(final.matchId, [{ accountId: 'account', xp: 100 }]);
+      if (prior === 'profile')
+        await profileStore.credit(final.matchId, [{ accountId: 'account', progress: { matches: 1 } }]);
+      expect(await matches.ongoingMatchIds()).toEqual([]);
+      const restart = () => create(1000, { progression: { commanderStore, profileStore } }).sweep();
+      await restart();
+      await restart();
+      expect(onError).not.toHaveBeenCalled();
+      expect(await commanderStore.xpOf('account')).toBe(100);
+      expect((await profileStore.progress('account')).matches).toBe(1);
+    },
+  );
+
+  it('recovers progression independently of a failed projection and skips a reassigned login', async () => {
+    const { create, matches, onError } = fixture();
+    const commanderStore = new MemoryCommanderStore();
+    const profileStore = new MemoryProfileStore();
+    const final = ended(snapshot());
+    final.career = { since: 0, owners: { p1: { accountId: 'account', claimedAt: 1 } }, players: {} };
+    await matches.save(final);
+    vi.spyOn(profileStore, 'credit').mockRejectedValueOnce(Error('temporarily offline'));
+    const progression = { commanderStore, profileStore };
+    await create(1000, { progression, seats: () => async () => ({ p1: 'someone-else' }) }).sweep();
+    expect(await commanderStore.xpOf('someone-else')).toBe(0);
+    expect(profileStore.credit).not.toHaveBeenCalled();
+    await create(2000, { progression }).sweep();
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(await commanderStore.xpOf('account')).toBe(100);
+    expect((await profileStore.progress('account')).matches).toBeUndefined();
+    await create(3000, { progression }).sweep();
+    expect(await commanderStore.xpOf('account')).toBe(100);
+    expect((await profileStore.progress('account')).matches).toBe(1);
+  });
+
   it('pins the treasury as of match end before retries and never substitutes the new corporation', async () => {
     const { create, settle } = fixture();
     const old = { corpId: 'old', name: 'Old', login: 'Alice' };

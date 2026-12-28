@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createKernel } from '../kernel/kernel';
 import { movementModule } from './movement';
+import { diplomacyModule } from './diplomacy';
 import { combatModule } from './combat';
 import { interceptModule } from './intercept';
 import { captureOnArrivalModule } from './captureOnArrival';
@@ -61,6 +62,7 @@ const kernel = createKernel([
   movementModule,
   combatModule,
   interceptModule,
+  diplomacyModule,
   captureOnArrivalModule,
 ]);
 
@@ -233,6 +235,24 @@ describe('ROADS-3 — засада на развилке', () => {
 });
 
 describe('ROADS-3 — встреча на общем стволе', () => {
+  it('объявление войны, когда оба уже на общем стволе, назначает одну встречу', () => {
+    const s = world();
+    for (const id of ['p1', 'p2'])
+      s.players[id] = { id, name: id, faction: 'x', status: 'active', resources: {} };
+    setStance(s, 'p1', 'p2', 'peace');
+    put(s, 'f1', 'p1', 'A');
+    put(s, 'g1', 'p2', 'B');
+    const a = order(s, 'f1', 'p1', 'B', 0);
+    const b = order(until(a.state, 24).state, 'g1', 'p2', 'C', 24 * HOUR);
+    const mid = until(b.state, 25).state;
+    const war = ok(kernel.applyAction(mid, {
+      id: 'war', playerId: 'p2', type: 'diplomacy.declare',
+      payload: { target: 'p1', stance: 'war' }, issuedAt: mid.time,
+    }, ctx(mid.time)));
+    expect(war.state.scheduled.filter(e => e.type === 'fleet.meet')).toHaveLength(1);
+    expect(started(until(war.state, 25.5).events)).toHaveLength(1);
+  });
+
   it('идущие навстречу по стволу с разных дорог сходятся посреди него', () => {
     // f1 идёт A→B: развилку проходит на 21-м часу, к миру приходит на 27-м. g1 выходит из
     // B на C на 24-м часу. Встреча, когда 10·(T−24) = 60 − 10·(T−21): T = 25.5 ч, в 15

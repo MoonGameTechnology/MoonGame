@@ -90,6 +90,13 @@ export function fuseFleets(h: HandlerContext, fromId: string, intoId: string, ow
     delete autoAssault[fromId];
     if (Object.keys(autoAssault).length === 0) delete h.state.autoAssault;
   }
+  // При явном слиянии сохраняется приказ цели. Несовместимые приказы
+  // при автоматическом слиянии исключены в autoMerge.
+  const retreat = h.state.autoRetreat;
+  if (retreat?.[fromId]) {
+    retreat[intoId] ??= retreat[fromId];
+    delete retreat[fromId];
+  }
   // Шаттлы в трюме едут вместе с кораблями (SHU-5.1): без этой строки эскадры
   // сплавленного флота исчезали бы молча вместе с его записью.
   if (from.hangar?.length) into.hangar = [...(into.hangar ?? []), ...from.hangar];

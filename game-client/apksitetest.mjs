@@ -26,7 +26,20 @@ const testKey=generateKeyPairSync('ed25519'),strangerKey=generateKeyPairSync('ed
 const testPublic=Buffer.from(testKey.publicKey.export({format:'jwk'}).x,'base64url').toString('base64');
 const withTestKey=html=>{const out=html.toString().replace(/manifestPublicKey:"[^"]*"/,`manifestPublicKey:"${testPublic}"`);assert.notEqual(out,html.toString(),'built page must carry the baked manifest key');return out;};
 const signed=(m,key=testKey.privateKey)=>{const payload=Buffer.from(JSON.stringify(m));return {payload:payload.toString('base64'),signature:sign(null,payload,key).toString('base64')};};
-const pages=await serve({'/':withTestKey(builtPage()),'/player':withTestKey(builtPage('void-dominion-player.html'))});
+const fixtures={'/':withTestKey(builtPage()),'/player':withTestKey(builtPage('void-dominion-player.html'))};
+const pages=await serve(fixtures);
+// Serve the production origin entirely in memory. All other requests stay blocked.
+async function openSite(page, profile) {
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== config.origin) return route.abort();
+    if (url.pathname === profile) return route.fulfill({ contentType: 'text/html', body: fixtures[profile] });
+    if (url.pathname === '/auth/status') return route.fulfill({ contentType: 'application/json', body: '{"enabled":false}' });
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await page.goto(config.origin + profile);
+  await waitForApp(page);
+}
 const browser=await launchBrowser();
 const errors=[];mkdirSync('.playwright-mcp',{recursive:true});
 try {
@@ -34,6 +47,9 @@ try {
     const page=await browser.newPage({viewport:{width:1366,height:1000},locale});page.on('pageerror',e=>errors.push(e.message));
     await selectLanguage(page, locale);
     await page.goto(pages.url+profile);await waitForApp(page);
+    assert.equal(await page.locator('#capk,#hub-android').count(),0,'another site cannot offer the main APK');
+    await openSite(page,profile);
+    assert.equal(await page.locator('#capk').getAttribute('href'),link);
     await enterHub(page,'APK download probe');
     // The button sits beside the callsign; hovering it on a mouse PC opens the QR.
     await page.locator('.hub-id #hub-android-download').waitFor({state:'visible'});
@@ -54,7 +70,7 @@ try {
     for(const width of [390,360,320]) {
       const phone=await browser.newPage({viewport:{width,height:844},hasTouch:true,isMobile:true,userAgent:ANDROID_UA,locale});phone.on('pageerror',e=>errors.push(e.message));
       await selectLanguage(phone, locale);
-      await phone.goto(pages.url+profile);await waitForApp(phone);
+      await openSite(phone,profile);
       await enterHub(phone,'APK phone probe',true);
       const btn=await phone.locator('.hub-id #hub-android-download').boundingBox(),nick=await phone.locator('#hub-name').boundingBox();
       assert.ok(btn&&nick,'phone profile shows the APK button');
@@ -68,8 +84,8 @@ try {
     // iOS cannot install an APK: no button that leads to a file nothing can open.
     const iphone=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,userAgent:IPHONE_UA,locale});
     await selectLanguage(iphone, locale);
-    await iphone.goto(pages.url+profile);await waitForApp(iphone);await enterHub(iphone,'APK iPhone probe',true);
-    assert.equal(await iphone.locator('#hub-android').count(),0,'iPhone must not be offered an APK');
+    await openSite(iphone,profile);await enterHub(iphone,'APK iPhone probe',true);
+    assert.equal(await iphone.locator('#capk,#hub-android').count(),0,'iPhone must not be offered an APK');
     await iphone.close();
   }
   for(const lane of ['alpha','player']) {
@@ -86,7 +102,7 @@ try {
       const blocked=scenario==='newer'||scenario==='stale';
       if(!blocked)await waitForApp(page);
       await page.waitForFunction(()=>document.getElementById('cver')?.textContent?.includes('installed-42'));
-      if(!blocked)assert.equal(await page.locator('#hub-android').count(),0,'APK must not advertise another installation');
+      if(!blocked)assert.equal(await page.locator('#capk,#hub-android').count(),0,'APK must not advertise another installation');
       if(scenario==='newer'||scenario==='stale') {
         await page.locator('#updbar').waitFor({state:'visible'});assert.notEqual(await page.locator('#ub-go').getAttribute('href'),apkUrl,'no unverified plain-link download');
         const copy=(await page.locator('#updbar').innerText()).replace(/\s+/g,' ').trim();

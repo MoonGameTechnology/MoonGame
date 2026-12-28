@@ -38,7 +38,7 @@ const canMeet = (h: HandlerContext, f: Fleet): boolean => !f.battleId || roadEng
  * window's ends (never dividing by a tiny rate). The intercept re-validates when
  * it fires, so a re-route before contact harmlessly no-ops a stale crossing.
  */
-function scanLaneIntercepts(h: HandlerContext, fleetId: string): void {
+function scanLaneIntercepts(h: HandlerContext, fleetId: string, candidates?: readonly string[]): void {
   const fleet = h.state.fleets[fleetId];
   if (!fleet || !canMeet(h, fleet) || !fleet.units.some((s) => s.count > 0)) {
     return;
@@ -50,7 +50,7 @@ function scanLaneIntercepts(h: HandlerContext, fleetId: string): void {
   const now = h.ctx.now;
   // Sorted (BF-13): each hit schedules an event, and the schedule's (at, seq)
   // tiebreak follows CALL order — key order must not depend on the JSONB store.
-  for (const id of Object.keys(h.state.fleets).sort()) {
+  for (const id of candidates ?? Object.keys(h.state.fleets).sort()) {
     if (id === fleetId) {
       continue;
     }
@@ -120,14 +120,14 @@ function scanLaneIntercepts(h: HandlerContext, fleetId: string): void {
  * included), so one meeting is never scheduled twice. Scheduled as `fleet.meet`; the
  * melee module re-validates and fights it.
  */
-function scanTrunkIntercepts(h: HandlerContext, fleetId: string): void {
+function scanTrunkIntercepts(h: HandlerContext, fleetId: string, candidates?: readonly string[]): void {
   const fleet = h.state.fleets[fleetId];
   if (!fleet || !canMeet(h, fleet) || !fleet.units.some((s) => s.count > 0)) return;
   const mine = trunkOccupancies(h.state, fleet);
   if (mine.length === 0) return;
   const now = h.ctx.now;
   // Sorted (BF-13): the schedule's tiebreak follows call order.
-  for (const id of Object.keys(h.state.fleets).sort()) {
+  for (const id of candidates ?? Object.keys(h.state.fleets).sort()) {
     if (id === fleetId) continue;
     const other = peek(h.state.fleets, id); // только чтение, как у полосы
     if (!other || !canMeet(h, other) || !isHostile(h, fleet.owner, other.owner)) continue;
@@ -174,7 +174,7 @@ function scanTrunkIntercepts(h: HandlerContext, fleetId: string): void {
 export const interceptModule: GameModule = {
   id: 'intercept',
   // 1.3.0: две стоящие точки не встречаются, если одна из них — мина (SM-3.6).
-  version: '1.3.1',
+  version: '1.3.2',
   setup(api) {
     // Lane combat: a fleet just began a leg / parked on a lane → look for a hostile
     // fleet it will cross ON the lane (not only at a node), or on a trunk it shares with
@@ -188,6 +188,33 @@ export const interceptModule: GameModule = {
       const { fleetId } = event.payload as { fleetId: string };
       scanLaneIntercepts(h, fleetId);
       scanTrunkIntercepts(h, fleetId);
+    });
+    // Объявление войны в пути меняет только эту пару сторон. На узлах их
+    // сводит combat, на дорогах пересчитываем каждую пару флотов один раз.
+    api.on('diplomacy.changed', (event, h) => {
+      const { a, b } = event.payload as { a: string; b: string };
+      if (!isHostile(h, a, b)) return;
+      const fleetsA: string[] = [];
+      const fleetsB: string[] = [];
+      for (const id of Object.keys(h.state.fleets).sort()) {
+        const f = peek(h.state.fleets, id);
+        if (!f || (!f.edge && !f.movement)) continue;
+        if (f.owner === a) fleetsA.push(id);
+        else if (f.owner === b) fleetsB.push(id);
+      }
+      if (!fleetsA.length || !fleetsB.length) return;
+      // После короткого перемирия в очереди могут остаться сроки прошлой войны.
+      h.state.scheduled = h.state.scheduled.filter(e => {
+        if (e.type !== 'fleet.intercept' && e.type !== 'fleet.meet') return true;
+        const pair = e.payload as { a: string; b: string };
+        const x = peek(h.state.fleets, pair.a)?.owner;
+        const y = peek(h.state.fleets, pair.b)?.owner;
+        return !((x === a && y === b) || (x === b && y === a));
+      });
+      for (const id of fleetsA) {
+        scanLaneIntercepts(h, id, fleetsB);
+        scanTrunkIntercepts(h, id, fleetsB);
+      }
     });
     // Бой завязался на дороге: те, кто уже едет по ней, считали встречу с флотами, пока
     // те ехали, — теперь флоты боя стоят в другой точке. Пересчитать встречи от них,

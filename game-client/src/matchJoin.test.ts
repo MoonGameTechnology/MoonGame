@@ -135,7 +135,6 @@ async function boot() {
       return netSetup;
     },
     retryNetJoin: (message?: string) => void calls.push(['retryNetJoin', message]),
-    openSetup: (from: string) => void calls.push(['openSetup', from]),
     enterNetSetup: (matchId: string, mapId: string | undefined, offer: unknown) => {
       calls.push(['enterNetSetup', matchId, mapId, offer]);
       netSetup = { matchId };
@@ -283,7 +282,7 @@ describe('REFM-217 — выбор места', () => {
     const opening = join.openSeatPicker('m1');
     page.get('seatpick-cancel')!.click();
     await opening;
-    expect(of('openSetup')).toEqual([]);
+    expect(of('enterNetSetup')).toEqual([]);
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -318,7 +317,6 @@ describe('REFM-217 — выбор места', () => {
     await join.openSeatPicker('m1');
     expect(overlay().style.display).toBe('none');
     expect(calls).toEqual([
-      ['openSetup', 'hub'],
       ['enterNetSetup', 'm1', 'nexus', {
         free: 2,
         houses: ['veyr', 'azure'],
@@ -347,7 +345,7 @@ describe('REFM-217 — выбор места', () => {
     expect(overlay().style.display).toBe('flex');
     expect(list().innerHTML).toContain(t('seatpick.load-failed'));
     expect(list().innerHTML).toContain('color:var(--red)');
-    expect(of('openSetup')).toEqual([]);
+    expect(of('enterNetSetup')).toEqual([]);
   });
 
   it('обрыв связи: та же красная заглушка', async () => {
@@ -358,7 +356,7 @@ describe('REFM-217 — выбор места', () => {
     await join.openSeatPicker('m1');
     expect(overlay().style.display).toBe('flex');
     expect(list().innerHTML).toContain(t('seatpick.load-failed'));
-    expect(of('openSetup')).toEqual([]);
+    expect(of('enterNetSetup')).toEqual([]);
   });
 
   it('без адреса сервера оверлей не поднимается и ничего не спрашивается', async () => {

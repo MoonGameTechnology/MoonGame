@@ -171,17 +171,19 @@ const metaEconomy = new MetaEconomy({ moduleData: data, store: stores.metaEconom
     void refreshGrantedArsenal(event.accountId).catch((error) => process.stderr.write(`meta live catalog refresh failed: ${String(error)}\n`));
   },
 });
+const rewardSeats = (matchId: string): SeatAccounts => async () => {
+  if (!auth || !signSession) return {};
+  const session = await stores.sessionStore.byMatch(matchId);
+  return session
+    ? Object.fromEntries(Object.entries(session.seats).map(([account, player]) => [player, account]))
+    : nickSeatAccounts(stores.accountStore, stores.userStore, matchId)();
+};
 const rewardDelivery = createMetaRewardDelivery({
+  progression: { commanderStore: stores.commanderStore, profileStore: stores.profileStore },
   career: (snapshot) => stores.profileStore.creditCareer?.(snapshot) ?? Promise.resolve(),
   store: stores.metaEconomy,
   matches: stores.store,
-  seats: (matchId) => async () => {
-    if (!auth || !signSession) return {};
-    const session = await stores.sessionStore.byMatch(matchId);
-    return session
-      ? Object.fromEntries(Object.entries(session.seats).map(([account, player]) => [player, account]))
-      : nickSeatAccounts(stores.accountStore, stores.userStore, matchId)();
-  },
+  seats: rewardSeats,
   rewardCorpAt: matchTreasury(stores),
   settle: (facts) => metaEconomy.settle(facts),
   activeDay: (accountId, day, matchId) => metaEconomy.settleActiveDay(accountId, day, matchId),
@@ -205,17 +207,8 @@ const loadMatch = createMatchLoader({
     const session = await stores.sessionStore.byMatch(matchId);
     return session ? Object.fromEntries(Object.entries(session.seats).map(([account,player])=>[player,account])) : nickSeatAccounts(stores.accountStore, stores.userStore, matchId)();
   },
-  onTerminalState: async (matchId, state) => {
-    if (!auth || !signSession) return;
-    const session = await stores.sessionStore.byMatch(matchId);
-    const seats = session
-        ? async () =>
-            Object.fromEntries(
-              Object.entries(session.seats).map(([account, player]) => [player, account]),
-            )
-      : nickSeatAccounts(stores.accountStore, stores.userStore, matchId);
-    await creditProfileMatch(stores.profileStore, seats, matchId, state);
-  },
+  onTerminalState: (matchId, state) =>
+    creditProfileMatch(stores.profileStore, rewardSeats(matchId), matchId, state),
   gateFactory,
   // LARS-1: a unit.build the boot-time snapshot would reject gets one fresh live
   // read before that — a module bought mid-match becomes buildable without a new

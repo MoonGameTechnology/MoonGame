@@ -30,7 +30,7 @@ import { primeLayout, type MapId } from './mapCatalog';
 import { serverLayout } from './serverLayout';
 import { connect, targetMatch } from './netSession';
 import { seatView, type SeatView } from './seatList';
-import { enterNetSetup, netSetup, openSetup, retryNetJoin, updateNetOffer } from './setupScreen';
+import { enterNetSetup, netSetup, retryNetJoin, updateNetOffer } from './setupScreen';
 
 /** Что входу в партию нужно от игры. Живёт в `main.ts`. */
 export interface MatchJoinHost {
@@ -150,13 +150,13 @@ export function fetchSeats(base: string, matchId: string, nick: string): Promise
 
 /** M5.3: the board the server drew for this match becomes the preview's, so the phone does
  *  not redraw it. Any miss — the preview draws it itself, as before. */
-async function takeServerLayout(base: string, matchId: string, nick: string, mapId?: string, seed?: string): Promise<void> {
+async function takeServerLayout(base: string, request: { matchId: string }, nick: string, mapId?: string, seed?: string): Promise<void> {
   if (!isGeneratedMap(mapId) || seed === undefined) return;
   try {
     const pass = tokenFor(localStorage, base, nick);
-    const res = await fetch(layoutUrl(base, matchId, nick), pass ? { headers: { authorization: `Bearer ${pass}` } } : {});
+    const res = await fetch(layoutUrl(base, request.matchId, nick), pass ? { headers: { authorization: `Bearer ${pass}` } } : {});
     const layout = res.ok ? serverLayout(await res.json(), mapId, seed) : null;
-    if (layout) primeLayout(mapId, seed, layout);
+    if (opening === request && layout) primeLayout(mapId, seed, layout);
   } catch {
     /* связь моргнула — превью нарисует карту само */
   }
@@ -242,10 +242,9 @@ export async function openSeatPicker(matchId: string): Promise<void> {
       entryTerms?: import('../../packages/protocol/src/index').MatchSummary['entryTerms'] };
     if (opening !== request) return;
     const offer = entryOffer(body.seats ?? [], body.houses);
-    if (!body.randomSpawn) await takeServerLayout(srv.base, matchId, srv.nick, body.mapId, body.layoutSeed);
+    if (!body.randomSpawn) await takeServerLayout(srv.base, request, srv.nick, body.mapId, body.layoutSeed);
     if (opening !== request) return;
     closeSeatPicker();
-    openSetup('hub'); // сбрасывает режим — сетевой ставим сразу после
     enterNetSetup(matchId, body.mapId, offer, body.layoutSeed, body.randomSpawn, body.entryTerms);
     startNetSetupPoll(srv.base, matchId, srv.nick);
   } catch {
