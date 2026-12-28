@@ -1425,6 +1425,28 @@ it.each([false, true])('captures the actual missile-defense volley and impact po
   expect(missiles(result.state)).toHaveLength(0);
 });
 
+it('credits the same planetary battery when planets reload in a different order', () => {
+  const s = world();
+  setStance(s, 'p', 'ally', 'war');
+  for (const [id, owner, x] of [['C', 'q', 278], ['D', 'ally', 285]] as const) {
+    s.planets[id] = {
+      ...structuredClone(s.planets.B!), id, owner, position: { x, y: 0 },
+      buildings: [{ type: 'zonal_aa', hp: 30, level: 1 }], links: [],
+    };
+  }
+  const launch = armed(s);
+  const reload = structuredClone(launch);
+  reload.planets = Object.fromEntries(Object.entries(reload.planets).reverse());
+  function intercept(start: GameState) {
+    const result = kernel.advanceTo(start, { now: missiles(start)[0]!.flight!.arrivesAt, data });
+    if (!result.ok) throw Error(result.code);
+    return result.events.filter(e => e.type === 'rocketMine.intercepted');
+  }
+  const shots = intercept(launch);
+  expect(shots).toHaveLength(1);
+  expect(intercept(reload)).toEqual(shots);
+});
+
 it('shows a nonlethal ship volley, then the planetary intercept after the missile leaves the map', () => {
   const s = world();
   s.fleets.target!.units = [{ unit: 'light_guard', count: 1 }];

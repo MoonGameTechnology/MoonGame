@@ -11,19 +11,25 @@ import { effectiveStats } from '../util/loadout';
 import { timeScaleOf } from '../action/types';
 import { ownFleet } from '../util/combat';
 import { rejectMine } from '../util/fleet';
+import { applyMarchWear, type MarchWearRate } from '../util/repair';
 
 const HOUR = 3_600_000;
 
 export const FORCED_MARCH_MULT = 1.5;
 export const FORCED_MARCH_WEAR = 0.05; // share of max HP per game-hour
 
+const marchWear: MarchWearRate = (fleet, state) =>
+  fleet.movement && state.forcedMarch?.[fleet.id] === true ? FORCED_MARCH_WEAR : 0;
+
 export const forcedMarchModule: GameModule = {
   id: 'forced-march',
   // 1.1.0: мине приказы не отдаются (`E_MINE_PASSIVE`, ревью #1411).
   // 1.2.0: переключение в пути объявляет `fleet.paceChanged` — движение пересчитывает
   // текущий отрезок, и марш ускоряет его сразу, а выключенный марш перестаёт ускорять.
-  version: '1.2.0',
+  // 1.3.0: hull maintenance combines wear with concurrent repairs.
+  version: '1.3.0',
   setup(api) {
+    api.provideCapability('fleet.marchWear', marchWear);
     api.onAction('fleet.forcemarch', (action, h) => {
       const p = action.payload as { fleetId?: unknown; on?: unknown };
       if (typeof p?.fleetId !== 'string' || typeof p?.on !== 'boolean') return h.reject('E_BAD_PAYLOAD');
@@ -55,23 +61,24 @@ export const forcedMarchModule: GameModule = {
       const span = to - from;
       if (span <= 0 || !h.state.forcedMarch) return;
       const hours = (span / HOUR) * timeScaleOf(h.ctx);
+      // Maintenance owns the combined calculation when present. Keep the
+      // standalone wear path for kernels without it, and always sweep dead ids.
+      const maintained = h.capability<boolean>('fleet.hullMaintenance');
       for (const fid of Object.keys(h.state.forcedMarch)) {
         const f = h.state.fleets[fid];
         if (!f) {
           delete h.state.forcedMarch[fid]; // dead fleet — sweep the flag with it
           continue;
         }
-        if (!f.movement) continue; // parked = no wear (the march is the cost)
+        if (maintained) continue;
+        const wear = marchWear(f, h.state);
+        if (!wear) continue;
         for (const stack of f.units) {
           if (stack.count <= 0) continue;
           const def = h.ctx.data.units[stack.unit];
           if (!def) continue;
           const per = effectiveStats(def, stack, h.ctx.data).hp ?? 0;
-          if (per <= 0) continue;
-          const full = stack.count * per;
-          const pool = Math.min(stack.hp ?? full, full);
-          const minPool = (stack.count - 1) * per + 1; // last hull stays alive
-          stack.hp = Math.max(Math.min(minPool, pool), pool - full * FORCED_MARCH_WEAR * hours);
+          applyMarchWear(stack, per, hours, wear);
         }
       }
       if (Object.keys(h.state.forcedMarch).length === 0) delete h.state.forcedMarch;

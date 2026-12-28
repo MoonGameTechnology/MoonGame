@@ -55,6 +55,7 @@ import {
   FLEET_CLOCKS_SOLO_MIGRATION as fleetClocks,
   FIRE_TIMERS_SOLO_MIGRATION as fireTimers,
   AIR_COVER_SOLO_MIGRATION as airCover,
+  BATTLE_RELEASE_SOLO_MIGRATION as battleRelease,
   MISSILES_SOLO_MIGRATION as missiles,
   ANNIHILATE_PEACE_SOLO_MIGRATION as annihilatePeace,
   PAUSED_SLOTS_SOLO_MIGRATION as pausedSlots,
@@ -221,6 +222,27 @@ it.each([fleetClocks, fireTimers, airCover])('saved fleets keep their timers und
     hangar: [{ id: 'cover', units: [{ unit: 'interceptor', count: 2 }], readyAt: 1_800_000 }],
     bombarding: true, bombardNextAt: 3_600_000, lastDamagedAt: 100, pdCooldownUntil: 200, retreatHasteUntil: 300 };
   expect(parseCompatibleSoloSave(serializeSoloSave(before, pair.fromRules), pair.toRules)).toEqual(before);
+});
+
+it('releases only orphaned fleet locks and preserves a live battle and its clocks', () => {
+  const before = oldSave();
+  before.state.version = { data: battleRelease.fromData, dataHash: battleRelease.fromDataHash, manifest: '1' };
+  for (const id of ['A', 'B', 'C']) before.state.fleets[id] = {
+    id, owner: id === 'B' ? 'p2' : 'p1', location: 'A', movement: null,
+    units: [{ unit: 'frigate', count: 1 }], traits: [], battleId: id === 'C' ? 'battle:0' : 'battle:1',
+  };
+  before.state.battles['battle:1'] = {
+    id: 'battle:1', phase: 'orbital', location: 'A', round: 2, nextRoundAt: 7_200_000,
+    sides: [
+      { ref: { kind: 'fleet', fleetId: 'A' }, owner: 'p1', role: 'attacker', nextAttackAt: 7_200_000 },
+      { ref: { kind: 'fleet', fleetId: 'B' }, owner: 'p2', role: 'defender' },
+    ],
+  };
+  before.state.scheduled.push({ id: 'evt:5', seq: before.state.scheduleSeq++, type: 'combat.tick',
+    at: 7_200_000, payload: { battleId: 'battle:1' } });
+  const raw = serializeSoloSave(before, battleRelease.fromRules);
+  before.state.fleets.C!.battleId = null;
+  expect(parseCompatibleSoloSave(raw, battleRelease.toRules)).toEqual(before);
 });
 
 it('the annihilate-peace patch preserves a saved world unchanged', () => {
@@ -468,7 +490,7 @@ describe('the audited release chain (0.1.66 → 0.1.67 → 0.1.68)', () => {
   });
 
   it('registers every audited release in order', () => {
-    expect(SOLO_MIGRATIONS).toEqual([migration, corpFormats, career, reconHalt, spyPrices, spyDelay, reconLayers, spyDisrupt, spyExposed, spyCrew, spyTurn, landingCancel, slowAviation, researchQueue, hospitalWounds, productionLanes, woundedTransport, standUp, bombardVolley, halfModules, fortressModel, loadFirst, heroMobilization, echelons, moduleProgression, armySelection, capitalVictory, spyDevelopment, interceptTurret, cloakField, starLadder, combatContinuity, spyNoWar, controlLimit, controlRecheck, integration, rampSettlement, controlTech, viceroy, technologyPrices, fleetMergeOrders, fortressPrice, longRangeOptics, productionWorkbench, buildProductionTimes, paceRelief, fleetClocks, missiles, annihilatePeace, pausedSlots, pausedUpkeep, accretionDisk, spyTravel, spyLevels, spySalary, spyFog, forcedMarchPace, broodHold, scheduleOrder, rallyAnyWorld, spyDefector, captiveCarrier, squadronRefuel, orbitalTimeOrder, patrolDive, starProvince, volleyOverflow, linePerPower, arrearsInstant, fogInstant, botFavourLine, volleyStep, fleetLine, closedSky, timeValue, speedup, celestialRings, resourcePurchase, fortressSky, capitalShare, spyWay, forkPlanet, spyFeeTenfold, heroPrice, spyFoothold, spyLines, marketFloors, zeroSpies, missileResearch, factionContact, cards, buildQueue, energyWeight, missileSilos, siegeLance, scoutOptics, cruiseDamage, airbornePayload, aircraftLoading, provinceSight, capitol, spyRetry, heroReserve, moduleCycles, progressiveStars, picketOptics, tacticalBalance, provinceTreaties, withdrawOffer, sessionTrade, scoutPassage, fleetOrders, combinedFleetRules, scoutBombardment, pursuit, heroCards, formationSpeed, captureColour, planetAssault, heroTree, flagshipHulls, resourcePrices, starForge, patrolRadius, patrolStation, patrolOrbit, patrolPd, flagshipModules, corporateModules, attackPath, heroRules, treatyRules, marketBudget, fleetFollow, stay, exploration, retireRingworld, fleetTransfer, fireTimers, airCover]);
+    expect(SOLO_MIGRATIONS).toEqual([migration, corpFormats, career, reconHalt, spyPrices, spyDelay, reconLayers, spyDisrupt, spyExposed, spyCrew, spyTurn, landingCancel, slowAviation, researchQueue, hospitalWounds, productionLanes, woundedTransport, standUp, bombardVolley, halfModules, fortressModel, loadFirst, heroMobilization, echelons, moduleProgression, armySelection, capitalVictory, spyDevelopment, interceptTurret, cloakField, starLadder, combatContinuity, spyNoWar, controlLimit, controlRecheck, integration, rampSettlement, controlTech, viceroy, technologyPrices, fleetMergeOrders, fortressPrice, longRangeOptics, productionWorkbench, buildProductionTimes, paceRelief, fleetClocks, missiles, annihilatePeace, pausedSlots, pausedUpkeep, accretionDisk, spyTravel, spyLevels, spySalary, spyFog, forcedMarchPace, broodHold, scheduleOrder, rallyAnyWorld, spyDefector, captiveCarrier, squadronRefuel, orbitalTimeOrder, patrolDive, starProvince, volleyOverflow, linePerPower, arrearsInstant, fogInstant, botFavourLine, volleyStep, fleetLine, closedSky, timeValue, speedup, celestialRings, resourcePurchase, fortressSky, capitalShare, spyWay, forkPlanet, spyFeeTenfold, heroPrice, spyFoothold, spyLines, marketFloors, zeroSpies, missileResearch, factionContact, cards, buildQueue, energyWeight, missileSilos, siegeLance, scoutOptics, cruiseDamage, airbornePayload, aircraftLoading, provinceSight, capitol, spyRetry, heroReserve, moduleCycles, progressiveStars, picketOptics, tacticalBalance, provinceTreaties, withdrawOffer, sessionTrade, scoutPassage, fleetOrders, combinedFleetRules, scoutBombardment, pursuit, heroCards, formationSpeed, captureColour, planetAssault, heroTree, flagshipHulls, resourcePrices, starForge, patrolRadius, patrolStation, patrolOrbit, patrolPd, flagshipModules, corporateModules, attackPath, heroRules, treatyRules, marketBudget, fleetFollow, stay, exploration, retireRingworld, fleetTransfer, fireTimers, airCover, battleRelease]);
   });
 
   it('reads a 0.1.67 save under 0.1.68 with only its version pin moved', () => {

@@ -15,7 +15,7 @@ const data = parseGameData({
   version: '0.1.0',
   resources: ['metal'],
   units: {
-    hero: { faction: 'x', stats: { attack: 0, defense: 0, speed: 5, hp: 120 }, traits: ['hero'], slots: { weapon: 1, defense: 1, utility: 1 } },
+    hero: { faction: 'x', stats: { attack: 0, defense: 0, speed: 5, hp: 120, shield: 10 }, traits: ['hero'], slots: { weapon: 1, defense: 1, utility: 1 } },
     hero_raider: { faction: 'x', stats: { attack: 9, defense: 0, speed: 9, hp: 90 }, traits: ['hero', 'flagship'], slots: { weapon: 1, defense: 0, utility: 2 } },
   },
   modules: {
@@ -64,6 +64,21 @@ function world(over: Partial<Hero> = {}, at = 'A'): GameState {
 const install = (moduleId: string, seq = 1) => act('hero.install', { heroId: 'h1', moduleId }, seq);
 
 describe('переоснащение героя (HPR-1.6.1)', () => {
+  it('смена навыка сохраняет остаток щита, а корпус без щита его не наследует', () => {
+    const st = world();
+    st.fleets.HF!.units[0]!.shieldHp = 4;
+    const edit = (type: string, payload: object) => {
+      const start = ok(kernel.applyAction(st, act(type, { heroId: 'h1', ...payload }), ctx(0)));
+      const done = kernel.advanceTo(start.state, ctx(2 * HOUR));
+      if (!done.ok) throw new Error(done.code);
+      return done.state.fleets.HF!.units[0]!;
+    };
+    expect(edit('hero.equip', { abilityId: 'warp' })).toMatchObject({ hp: 40, shieldHp: 4 });
+    const raider = edit('hero.flagship', { unit: 'hero_raider', modules: [] });
+    expect(raider.unit).toBe('hero_raider');
+    expect(raider.shieldHp).toBeUndefined();
+  });
+
   it('резерв — бесплатно и сразу', () => {
     const st = world({ fleetId: undefined, alive: undefined });
     delete st.fleets.HF;

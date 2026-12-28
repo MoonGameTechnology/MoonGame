@@ -3,6 +3,7 @@ import { createKernel } from '../kernel/kernel';
 import type { GameModule } from '../kernel/module';
 import { ASSAULT_LANDING_HOURS, combatModule } from './combat';
 import { orbitalModule } from './orbital';
+import { constructionModule } from './construction';
 import { interceptModule } from './intercept';
 import { diplomacyModule } from './diplomacy';
 import { movementModule } from './movement';
@@ -1035,6 +1036,18 @@ describe('fleet retreat', () => {
     const { state } = engaged([['fighter', 2]]);
     const r = okApply(kernel.applyAction(state, retreat('A'), ctx(0)));
     expect(r.state.fleets.A?.retreatHasteUntil).toBeGreaterThan(0);
+  });
+
+  it('starts the shield cooldown when retreat itself causes the first damage', () => {
+    const { state } = engaged([['aegis', 1]]);
+    const k = createKernel([...combatFamily, constructionModule]);
+    const left = okApply(k.applyAction(state, retreat('A'), ctx(0))).state;
+    expect(left.fleets.A!.units[0]!.shieldHp).toBeCloseTo(9);
+    const waiting = okAdvance(k.advanceTo(left, ctx(HOUR))).state;
+    expect(waiting.fleets.A!.units[0]!.shieldHp).toBeCloseTo(9);
+    const charging = okAdvance(k.advanceTo(waiting, ctx(2 * HOUR))).state;
+    expect(charging.fleets.A!.units[0]!.shieldHp).toBeCloseTo(9.9);
+    expect(charging.fleets.A!.units[0]!.hp).toBeCloseTo(30);
   });
 
   it.each([1, 24])('haste ends after three game hours even midway along a lane at ×%i', scale => {

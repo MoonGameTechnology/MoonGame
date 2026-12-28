@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { registerConstructionMaintenance } from './maintenance';
-import type { EventHandler, HandlerContext, ModuleSetupApi } from '../../kernel/module';
-import type { DomainEvent } from '../../action/types';
+import type { EventHandler } from '../../kernel/module';
+import { Rng } from '../../rng/rng';
 import { createInitialState } from '../../state/gameState';
 import { parseGameData } from '../../data/schemas';
 
@@ -25,12 +25,18 @@ it('enumerates worlds a bounded number of times per maintenance step, independen
     ownKeys(target) { scans++; return Reflect.ownKeys(target); },
   });
   let advance: EventHandler | undefined;
-  registerConstructionMaintenance({ on(type, handler) {
-    if (type === 'time.advanced') advance = handler;
-  } } as ModuleSetupApi, () => { throw new Error('unexpected infected world'); });
+  registerConstructionMaintenance({
+    provideCapability() {}, onAction() {}, hook() {},
+    on(type, handler) {
+      if (type === 'time.advanced') advance = handler;
+    },
+  }, () => { throw new Error('unexpected infected world'); });
   expect(advance).toBeDefined();
-  advance!({ type: 'time.advanced', payload: { from: 0, to: 3_600_000 } } as DomainEvent,
-    { state, ctx: { now: 3_600_000, data } } as HandlerContext);
+  advance!({ type: 'time.advanced', payload: { from: 0, to: 3_600_000 } }, {
+    state, ctx: { now: 3_600_000, data }, rng: new Rng(state.rng),
+    capability: () => undefined, hook: (_, base) => base,
+    emit() {}, schedule() {}, reject(code) { throw new Error(code); },
+  });
   expect(scans).toBeLessThanOrEqual(5);
   expect(Object.values(state.fleets).every((fleet) => fleet.units[0]?.hp === undefined)).toBe(true);
 });

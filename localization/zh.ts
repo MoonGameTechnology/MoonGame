@@ -4879,7 +4879,6 @@ export const zh: Record<string, string> = {
   'side.fleet.in-orbit': '在轨',
   'side.fleet.ambush': '⟟ 埋伏于{planet}岔口 · 拦截所有前往{exits}的舰船',
   'side.fleet.on-lane': '⟜ 驻守{lane}航线 · 行进{p}%',
-  'side.fleet.repair.instant.title': '用信用点立即修复全部耐久',
   'side.fleet.mines.installing': '布设中：{in}',
   'side.fleet.mines.lay': '布雷',
   'side.fleet.mines.cooldown': '{in}后可布雷',

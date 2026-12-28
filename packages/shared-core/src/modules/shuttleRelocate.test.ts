@@ -14,6 +14,7 @@
 import { describe, expect, it } from 'vitest';
 import { createKernel } from '../kernel/kernel';
 import { shuttleModule } from './shuttle';
+import { fleetOpsModule } from './fleetOps';
 import {
   createInitialState,
   type Fleet,
@@ -349,6 +350,23 @@ describe('SHU-6.4 — приказ перелёта', () => {
 });
 
 describe('SHU-6.4 — новая база не приняла', () => {
+  it('при гибели цели перелёта находит исходный носитель и после слияния', () => {
+    let s = withShip(world([]), 'CV', { x: 0, y: 0 }, { hangar: [sq('sq:i', 'interceptor', 2)] });
+    s = withShip(s, 'escort', { x: 0, y: 0 }, { location: 'n:CV' });
+    s = withShip(s, 'dest', { x: 200, y: 0 });
+    const sent = apply(s, relocate('sq:i', { toFleetId: 'dest' }, { fleetId: 'CV' }));
+    const merged = createKernel([fleetOpsModule, shuttleModule]).applyAction(
+      sent, act('fleet.merge', { from: 'CV', into: 'escort' }), { now: 0, data },
+    );
+    if (!merged.ok) throw new Error(merged.code);
+    expect(fleetHoldFree(merged.state, merged.state.fleets.escort!, data)).toBe(8);
+    const back = until(sink(merged.state, 'dest'), 2);
+    // Возврат имеет приоритет над более близким портом B и занимает место по факту разворота.
+    expect(flight(back)?.base).toEqual({ kind: 'fleet', id: 'escort' });
+    expect(fleetHoldFree(back, back.fleets.escort!, data)).toBe(6);
+    expect(docked(until(back, 4).fleets.escort)).toBe(2);
+  });
+
   it('КОРАБЛЬ-ЦЕЛЬ ПОГИБ — ЭСКАДРА ДОЛЕТАЕТ ДО ЕГО ТОЧКИ И ВОЗВРАЩАЕТСЯ ДОМОЙ', () => {
     let s = withShip(world([sq('sq:i', 'interceptor', 2)]), 'CV', { x: 200, y: 0 });
     s = sink(until(apply(s, relocate('sq:i', { toFleetId: 'CV' })), 1), 'CV');
@@ -419,6 +437,37 @@ describe('SHU-6.4 — новая база не приняла', () => {
 });
 
 describe('SHU-6.4 — база пропала, пока эскадра в воздухе', () => {
+  it('при нехватке мест на посадке не вытесняет уже стоявшие в ангаре машины', () => {
+    let s = withShip(world([]), 'CV', { x: 200, y: 0 }, {
+      units: [{ unit: 'carrier', count: 2 }],
+      hangar: [sq('rest', 'bomber', 3), sq('raid', 'bomber', 3), sq('watch', 'interceptor', 2)],
+    });
+    s = apply(s, act('shuttle.strike', { fleetId: 'CV', squadronId: 'raid', targetPlanetId: 'Z' }));
+    s = apply(s, act('shuttle.patrol', { fleetId: 'CV', squadronId: 'watch', at: { x: 200, y: 150 } }));
+    s = structuredClone(until(s, 2));
+    // Осталось 4 места: 3 заняты, 2 обещаны патрулю. Бомбардировщикам не сесть.
+    s.fleets.CV!.units[0]!.count = 1;
+    const result = run(s, 4);
+    expect(docked(result.state.fleets.CV)).toBe(3);
+    expect(docked(result.state.planets.B)).toBe(3);
+    expect(payloads(result.events, 'shuttle.lost')).toEqual([]);
+    expect(payloads(result.events, 'shuttle.landed')).toMatchObject([{ baseId: 'B' }]);
+  });
+
+  it('при частичной посадке записывает в потери только не поместившиеся машины', () => {
+    let s = withShip(world([]), 'CV', { x: 200, y: 0 }, {
+      units: [{ unit: 'carrier', count: 2 }],
+      hangar: [sq('rest', 'bomber', 2), sq('raid', 'bomber', 4)],
+    });
+    s = apply(s, act('shuttle.strike', { fleetId: 'CV', squadronId: 'raid', targetPlanetId: 'Z' }));
+    s = structuredClone(until(s, 2));
+    s.fleets.CV!.units[0]!.count = 1;
+    const result = run(s, 3);
+    expect(docked(result.state.fleets.CV)).toBe(4);
+    expect(payloads(result.events, 'shuttle.landed')).toMatchObject([{ baseId: 'CV' }]);
+    expect(payloads(result.events, 'shuttle.lost')).toMatchObject([{ owner: 'p1', baseId: 'CV', count: 2 }]);
+  });
+
   it('УДАР, ЧЕЙ КОРАБЛЬ ПОГИБ, САДИТСЯ НА БЛИЖАЙШИЙ СВОЙ ПОРТ', () => {
     // Корабль у D(200,0) бьёт мир Z(300,100) и гибнет. Удар состоялся, домой некуда — от Z
     // до B 100 единиц, до A ≈ 316: эскадра садится на B.

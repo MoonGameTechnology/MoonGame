@@ -2,20 +2,16 @@
 import { isVisibleTo } from '../../state/visibility';
 import type { ModuleSetupApi } from '../../kernel/module';
 import {
-  type BaseView,
   CHASE_STEP_MINUTES,
-  fleetBase,
   flightOf,
   hourMs,
   nextSquadronId,
   noteBase,
-  planetBase,
   refuelUntil,
   rejoinOf,
   reorder,
   scheduleChase,
   schedulePatrolTick,
-  withHangar,
 } from './kit';
 import type { HandlerContext } from '../../kernel/module';
 import { MS_PER_HOUR } from '../../util/time';
@@ -27,7 +23,7 @@ import {
   resolveOutLeg,
   resumeHold,
 } from './aloft';
-import type { Squadron } from '../../state/gameState';
+import type { Planet, Squadron } from '../../state/gameState';
 import { basePosition, homePosition, strikePosition } from '../../state/strikePosition';
 import { battleLocations } from '../../state/battle';
 import { chaseRadius, chaseStep } from '../../state/chase';
@@ -36,16 +32,15 @@ import {
   divert,
   landingSpot,
   strikeSpeed,
-  trimCargoToSurvivors,
   turnHome,
 } from './flight';
 import { dockHullRate, fleetHangarRepairRate } from '../../util/repair';
 import { fleetPositionAt } from '../../state/fleetPosition';
 import { forkSiteInBattle } from '../../state/forkSite';
-import { fleetHangarCapacity, hangarUsed, squadronDurability, squadronReach, stacksSize, trimHangar } from '../../state/shuttle';
+import { fleetHangarCapacity, hangarSize, hangarUsed, shuttleBayAt, squadronDurability, squadronReach, squadronSize, trimHangar } from '../../state/shuttle';
 import { closedSky, crossesClosedSky } from '../../state/closedSky';
 import { indexServiceSites, serviceSitesForFleet } from '../../state/fortress';
-import { isAllied } from '../../util/combat';
+import { isAllied, type ReconcileFleetHangar } from '../../util/combat';
 import { recordValues } from '../../util/records';
 import { timeScaleOf } from '../../action/types';
 
@@ -57,6 +52,8 @@ export function registerFlightEvents(api: ModuleSetupApi): void {
       // Эскадра сохраняет и базу возврата, и занятые места в общем трюме.
       if (strike.owner === owner && strike.base.kind === 'fleet' && strike.base.id === from)
         strike.base.id = into;
+      if (strike.owner === owner && strike.origin?.kind === 'fleet' && strike.origin.id === from)
+        strike.origin.id = into;
       if (strike.leg === 'out' && strike.target.kind === 'fleet' && strike.target.id === from &&
           isVisibleTo({ ...h.state, time: h.ctx.now }, strike.owner, { fleetId: into }, h.ctx.data))
         strike.target.id = into;
@@ -88,40 +85,42 @@ export function registerFlightEvents(api: ModuleSetupApi): void {
     // Посадка — домой после удара или патруля, на новую базу при перелёте. У корабля
     // места считаются БЕЗ этого вылета (своё место он занимает сам), но с остальными,
     // ещё летящими: их места заняты до их собственной посадки.
-    const spot = landingSpot(h, strike.owner, strike.base, strike.id);
+    const spot = landingSpot(h, strike.owner, strike.base, strike);
     // База пропала, пока эскадра летела (снесённый порт, сбитый корабль, захваченный
     // мир), — или перелёту не хватает места: садиться сюда некуда, эскадра ищет другую
     // базу (SHU-6.4). Вернувшийся домой удар при нехватке места садится, чем влезет
     // (`trimHangar`): место за ним держалось с взлёта, и не хватить его может, только
     // если сам корабль потерял корпуса.
-    if (
-      !spot ||
-      (strike.target.kind === 'base' && spot.room < stacksSize(strike.units, h.ctx.data))
-    ) {
+    // Бронь других вылетов после потери корпуса может превысить остаток трюма.
+    // Она ограничивает только прибывших, уже стоящие в ангаре машины не списываем.
+    const arriving: Squadron = {
+      id: strike.squadronId,
+      units: strike.units,
+      ...(strike.cargo?.length ? { cargo: strike.cargo } : {}),
+      ...(strike.damage && strike.damage > 0 ? { damage: strike.damage } : {}),
+    };
+    const [landed] = spot ? trimHangar([arriving], spot.room, h.ctx.data) : [];
+    const lost = squadronSize(arriving) - (landed ? squadronSize(landed) : 0);
+    if (!spot || !landed || (strike.target.kind === 'base' && lost > 0)) {
       return divert(h, strike, homePosition(strike, h.state, h.ctx.now) ?? strike.to, strike.base);
     }
     h.state.strikes = strikes.filter((s) => s.id !== strikeId);
     const base = spot.base;
+    if (lost > 0)
+      h.emit('shuttle.lost', { baseId: base.ref.id, baseKind: base.ref.kind, owner: strike.owner, count: lost });
     // Эскадра встаёт в ангар ПОД СВОИМ ИМЕНЕМ (SHU-4.2): она уходила соединением и
     // возвращается им же. Если её id за время полёта занят (перегрузка, слияние —
     // ангар живёт своей жизнью, пока машины летят), соединение садится под свежим,
     // потому что двух эскадр с одним именем в модели быть не может.
     const taken = base.hangar.some((q) => q.id === strike.squadronId);
-    // Боец перелетевшего десантного челнока сходит в ангар вместе с бортом (SHU-6.4) —
-    // по одному на уцелевший борт, как и при высадке.
-    trimCargoToSurvivors(strike);
-    const cargo = (strike.cargo ?? []).filter((st) => st.count > 0);
     // Удерживаемый патруль (SHU-6.6) садится с удержанием и правилом целей (SHU-6.18).
     // Точка у МИРА — та, из которой он повернул домой, или та, которую он покинул ради
     // броска на флот (`rejoinOf`); отзыв удержание снимает, а потерявший базу перестаёт
     // быть патрулём. У КОРАБЛЯ точки нет: патруль встанет над ним самим.
     const rejoin = rejoinOf(strike);
     const home: Squadron = {
-      id: taken ? nextSquadronId(h, strike.owner) : strike.squadronId,
-      units: strike.units.map((st) => ({ ...st })),
-      ...(cargo.length > 0 ? { cargo: cargo.map((st) => ({ ...st })) } : {}),
-      // Недобитый урон вылета остаётся на машинах (SHU-5.3), а не забывается на посадке.
-      ...(strike.damage && strike.damage > 0 ? { damage: strike.damage } : {}),
+      ...landed, // trimHangar оставляет одного бойца на каждый уцелевший борт.
+      id: taken ? nextSquadronId(h, strike.owner) : landed.id,
       ...(rejoin
         ? {
             hold: {
@@ -131,9 +130,9 @@ export function registerFlightEvents(api: ModuleSetupApi): void {
           }
         : {}),
       // Севшая эскадра заправляется (решение владельца 2026-11-17): до `readyAt` не взлетит.
-      ...refuelUntil(h, strike.units),
+      ...refuelUntil(h, landed.units),
     };
-    base.setHangar(trimHangar([...base.hangar, home], spot.bay, h.ctx.data));
+    base.setHangar([...base.hangar, home]);
     h.emit('shuttle.landed', {
       baseId: base.ref.id,
       baseKind: base.ref.kind,
@@ -286,53 +285,36 @@ export function registerFlightEvents(api: ModuleSetupApi): void {
 
 /** Базы: ангары без базы, ремонт в ангаре, захват мира, гибель станции. */
 export function registerBaseUpkeep(api: ModuleSetupApi): void {
-  /**
-   * АНГАР НЕ ПЕРЕЖИВАЕТ СВОЮ БАЗУ (SHU-1.1, распространено на носители в SHU-2.1).
-   * Челнок стоит ВНУТРИ космопорта или носителя, поэтому снесённый порт и сбитые
-   * корпуса носителя забирают его с собой, а упавшая вместимость оставляет ровно
-   * столько, сколько теперь помещается.
-   *
-   * Правило висит на `time.advanced`, а не на событии «здание разрушено», намеренно:
-   * база исчезает НЕСКОЛЬКИМИ путями — бомбардировка, наземный штурм, гибель корпусов
-   * в бою, — а вместимость может упасть и от смены уровня. Реакция на одно событие
-   * закрыла бы один путь и оставила остальные, и в состоянии остались бы челноки,
-   * которым негде стоять. Здесь же ловится захват: мир сменил владельца — ангар
-   * прежнего хозяина пуст (`planet.captured` ниже снимает его сразу, это лишь
-   * страховка того же правила).
-   *
-   * Флот, погибший ЦЕЛИКОМ, отдельного правила не требует: ангар лежит НА флоте, и
-   * удаление флота уносит его с собой — осиротеть здесь нечему. Вылет, чья база
-   * исчезла за время полёта, ловится на повороте к ней или на посадке и ищет, где сесть
-   * (`divert`, SHU-6.4): решение в точке расписания, а не здесь, на нарезке хоста.
-   */
-  api.on('time.advanced', (_event, h: HandlerContext) => {
-    // Вид базы собирается только там, где есть ангар (`withHangar`): пустой ангар
-    // пропускался и раньше, а вид на каждый мир и флот стоил на каждом отрезке времени.
-    const bases: BaseView[] = [
-      ...recordValues(h.state.planets)
-        .filter(withHangar)
-        .map((planet) => ({
-          ...planetBase(planet, h.ctx.data),
-          // Ничей мир не держит ангар: вместимость нейтрального мира читается как 0.
-          bay: planet.owner === null ? 0 : planetBase(planet, h.ctx.data).bay,
-        })),
-      ...recordValues(h.state.fleets)
-        .filter(withHangar)
-        .map((fleet) => fleetBase(fleet, h.state, h.ctx.data, h.ctx.now, fleetHangarCapacity(fleet, h.ctx.data))),
-    ];
-    for (const base of bases) {
-      if (base.hangar.length === 0) continue;
-      const kept = trimHangar(base.hangar, base.bay, h.ctx.data);
-      const lost = hangarUsed({ hangar: base.hangar }) - hangarUsed({ hangar: kept });
-      if (lost <= 0) continue;
-      base.setHangar(kept);
-      h.emit('shuttle.lost', {
-        baseId: base.ref.id,
-        baseKind: base.ref.kind,
-        owner: base.owner,
-        count: lost,
-      });
-    }
+  // Считаем только машины на борту. Вылет ищет место при возврате, а
+  // загружаемое звено до конца погрузки остаётся в ангаре космопорта.
+  const resize: ReconcileFleetHangar = (h, fleet) => {
+    if (!fleet.hangar?.length) return;
+    const bay = fleetHangarCapacity(fleet, h.ctx.data);
+    if (hangarSize(fleet, h.ctx.data) <= bay) return;
+    const before = hangarUsed(fleet);
+    fleet.hangar = trimHangar(fleet.hangar, bay, h.ctx.data);
+    h.emit('shuttle.lost', {
+      baseId: fleet.id, baseKind: 'fleet', owner: fleet.owner, count: before - hangarUsed(fleet),
+    });
+  };
+  api.provideCapability<ReconcileFleetHangar>('shuttle.resizeHangar', resize);
+
+  const checkPort = (h: HandlerContext, planet: Planet) => {
+    if (!planet.hangar?.length || (planet.owner !== null && shuttleBayAt(planet, h.ctx.data) > 0)) return;
+    const count = hangarUsed(planet);
+    planet.hangar = [];
+    if (count) h.emit('shuttle.lost', { baseId: planet.id, baseKind: 'planet', owner: planet.owner, count });
+  };
+  api.on('building.destroyed', (event, h) => {
+    const { planetId } = event.payload as { planetId?: string };
+    const planet = planetId && h.state.planets[planetId];
+    if (planet) checkPort(h, planet);
+  });
+
+  // Подстраховка для старых сохранений и изменений вместимости вне боя.
+  api.on('time.advanced', (_event, h) => {
+    for (const planet of recordValues(h.state.planets)) checkPort(h, planet);
+    for (const fleet of recordValues(h.state.fleets)) resize(h, fleet);
   });
 
   /**
@@ -382,7 +364,7 @@ export function registerBaseUpkeep(api: ModuleSetupApi): void {
    *  захватчику (резолюция владельца 2026-09-08). Сразу, не дожидаясь тика: между
    *  захватом и следующим `time.advanced` ангар иначе числился бы за новым хозяином. */
   api.on('planet.captured', (event, h: HandlerContext) => {
-    const { planetId } = event.payload as { planetId?: string };
+    const { planetId, from } = event.payload as { planetId?: string; from?: string | null };
     if (typeof planetId !== 'string') return;
     const planet = h.state.planets[planetId];
     const lost = hangarUsed({ hangar: planet?.hangar });
@@ -391,7 +373,7 @@ export function registerBaseUpkeep(api: ModuleSetupApi): void {
     h.emit('shuttle.lost', {
       baseId: planetId,
       baseKind: 'planet',
-      owner: planet.owner,
+      owner: from, // planet.owner уже сменился, но погиб ангар прежнего хозяина
       count: lost,
     });
   });

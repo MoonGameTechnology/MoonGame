@@ -318,6 +318,28 @@ describe('combat — orbital AA (time.advanced)', () => {
     expect(r.events.some((e) => e.type === 'planet.bombarded')).toBe(false);
   });
 
+  it.each(['diplomacy.changed', 'planet.captured'])('cancels the old bombard order on %s without stopping another siege', (type) => {
+    const kernel = createKernel([...combatFamily]);
+    const f = fleet('F', 'p1', 'P', [['fighter', 2]], { orbit: 'near', bombarding: true });
+    const other = fleet('G', 'p1', 'Q', [['fighter', 2]], { orbit: 'near', bombarding: true });
+    f.bombardNextAt = other.bombardNextAt = HOUR;
+    const st = baseState([f, other], [planet('P', type === 'planet.captured' ? 'p1' : 'p2'), planet('Q', 'p3')]);
+    st.diplomacy = { 'p1|p2': 'peace', 'p1|p3': 'war' };
+    const payload = type === 'planet.captured' ? { planetId: 'P', owner: 'p1', from: 'p2' } : { a: 'p1', b: 'p2' };
+    st.scheduled = [{ seq: 0, id: 'peace', type, at: 1, payload }];
+    st.scheduleSeq = 1;
+    const stopped = okAdvance(kernel.advanceTo(st, ctx(1))).state;
+    expect(stopped.fleets.F!.bombarding).toBe(false);
+    expect(stopped.fleets.F!.bombardNextAt).toBeUndefined();
+    expect(stopped.fleets.G!.bombardNextAt).toBe(HOUR);
+    const again = structuredClone(stopped);
+    again.planets.P!.owner = 'p2';
+    again.diplomacy = { 'p1|p2': 'war', 'p1|p3': 'war' };
+    const result = okAdvance(kernel.advanceTo(again, ctx(HOUR)));
+    expect(result.events.filter(e => e.type === 'planet.bombarded').map(e => e.payload))
+      .toMatchObject([{ planetId: 'Q' }]);
+  });
+
   it('AA scales with time span', () => {
     const kernel = createKernel([...combatFamily]);
     const f = fleet('F', 'p1', 'P', [['fighter', 2]], { orbit: 'near' });

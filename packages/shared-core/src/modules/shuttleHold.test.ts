@@ -164,6 +164,21 @@ const resumes = (s: GameState) =>
   s.scheduled.filter((e) => e.type === 'shuttle.patrol.resume').map((e) => e.at / H);
 
 describe('SHU-6.6 — приказ «Держать патруль»', () => {
+  it.each([4, 24, 150, 3600])('при ×%i вылет, патруль, возврат и заправка идут по часам матча', timeScale => {
+    const config = { timeScale };
+    const hour = H / timeScale;
+    const start = kernel.applyAction(world([sq('sq:s', 'sentry', 2)]), held('sq:s'), { now: 0, data, config });
+    if (!start.ok) throw new Error(start.code);
+    expect(patrolOf(start.state)?.arrivesAt).toBe(1.5 * hour);
+    // Полтора часа в каждую сторону, два на посту и пять на заправку.
+    const home = kernel.advanceTo(start.state, { now: 5 * hour, data, config });
+    if (!home.ok) throw new Error(home.code);
+    expect(hangarOf(home.state)[0]?.readyAt).toBe(10 * hour);
+    const next = kernel.advanceTo(JSON.parse(JSON.stringify(home.state)), { now: 10 * hour, data, config });
+    if (!next.ok) throw new Error(next.code);
+    expect(patrolOf(next.state)?.departedAt).toBe(10 * hour);
+  });
+
   it('ФЛАГ В ПРИКАЗЕ: патруль уходит с удержанием', () => {
     const s = apply(world([sq('sq:i', 'interceptor', 2)]), held('sq:i'));
     expect(patrolOf(s)?.patrol).toEqual({ hours: 4, radius: 60, hold: true });
@@ -279,6 +294,37 @@ describe('SHU-6.6 — приёмка: удерживаемый патруль с
     expect(again.patrol?.hold).toBe(true);
   });
 
+  it.each([1, 3600])('при ×%i закончившийся во время заправки бой или ремонт не задерживает патруль', timeScale => {
+    const hour = H / timeScale;
+    const rules = structuredClone(data);
+    rules.units.interceptor!.stats.refuelMinutes = 30;
+    const ctx = { data: rules, config: { timeScale } };
+    for (const carrier of [true, false]) {
+      const advance = (s: GameState, now: number) => {
+        const r = kernel.advanceTo(s, { ...ctx, now });
+        if (!r.ok) throw new Error(r.code);
+        return r.state;
+      };
+      const wing = [sq('sq:i', 'interceptor', 2)];
+      const s = carrier ? withCarrier(wing) : world(wing);
+      const order = held('sq:i', P, carrier ? { fleetId: 'CV' } : { planetId: 'A' });
+      const start = kernel.applyAction(s, order, { ...ctx, now: 0 });
+      if (!start.ok) throw new Error(start.code);
+      const returning = advance(start.state, 7 * hour - 1);
+      if (carrier) returning.fleets.CV!.battleId = 'battle';
+      else returning.planets.A!.buildings[0]!.hp = 10;
+      const home = advance(returning, 7 * hour);
+      const readyAt = 7.5 * hour;
+      expect(hangarOf(home, carrier ? 'CV' : 'A')[0]?.readyAt).toBe(readyAt);
+      expect(patrolOf(advance(home, readyAt))).toBeUndefined();
+      const cleared = advance(JSON.parse(JSON.stringify(home)), readyAt - 1);
+      if (carrier) cleared.fleets.CV!.battleId = null;
+      else cleared.planets.A!.buildings[0]!.hp = 30;
+      expect(patrolOf(cleared)).toBeUndefined();
+      expect(patrolOf(advance(cleared, readyAt))?.departedAt).toBe(readyAt);
+    }
+  });
+
   it('КОРАБЛЬ В БОЮ НЕ ВЫПУСКАЕТ — удержание пробует раз в час, а не снимается', () => {
     const s = apply(withCarrier([sq('sq:cv', 'interceptor', 2)]), held('sq:cv', { x: 0, y: 150 }, {
       fleetId: 'CV',
@@ -323,6 +369,29 @@ describe('SHU-6.6 — приёмка: удерживаемый патруль с
     expect(payloads(events, 'shuttle.hold.ended')).toEqual([
       { owner: 'p1', baseId: 'A', baseKind: 'planet', squadronId: 'sq:i', code: 'E_OUT_OF_RANGE' },
     ]);
+  });
+
+  it('не возобновляет патруль после захвата порта или потери трюма во время заправки', () => {
+    for (const carrier of [true, false]) {
+      const wing = [sq('sq:s', 'sentry', 2)];
+      const s = carrier ? withCarrier(wing) : world(wing);
+      const order = held('sq:s', P, carrier ? { fleetId: 'CV' } : { planetId: 'A' });
+      const waiting = until(apply(s, order), 6);
+      expect(resumes(waiting)).toEqual([10]);
+      if (carrier) waiting.fleets.CV!.units = [{ unit: 'freighter', count: 1 }];
+      else {
+        waiting.planets.A!.owner = 'p2';
+        waiting.scheduled.push({
+          id: 'capture', at: 7 * H, seq: ++waiting.scheduleSeq, type: 'planet.captured',
+          payload: { planetId: 'A', from: 'p1', to: 'p2' },
+        });
+      }
+      const { state, events } = run(waiting, 11);
+      expect(payloads(events, 'shuttle.lost')).toMatchObject([{ owner: 'p1', count: 2 }]);
+      expect(hangarOf(state, carrier ? 'CV' : 'A')).toEqual([]);
+      expect(payloads(events, 'shuttle.launched')).toEqual([]);
+      expect(resumes(state)).toEqual([]);
+    }
   });
 
   it('НАРЕЗКА ВРЕМЕНИ НЕ МЕНЯЕТ ИСХОД: срок подъёма назначает расписание, а не хост', () => {

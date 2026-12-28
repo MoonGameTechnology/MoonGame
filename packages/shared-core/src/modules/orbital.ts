@@ -6,8 +6,9 @@ import { buildingLevel } from '../data/schemas';
 import { hoursToMs, type Context } from '../action/types';
 import { cappedUnitStat } from '../util/stacks';
 import { requireOwnedIdleFleet } from '../util/fleet';
-import { canShellFromOrbit, isActivelyBombarding } from '../state/orbit';
-import { hasOrbit } from '../state/sectorKind';
+import { canShellFromOrbit, isActivelyBombarding, validBombardOrder } from '../state/orbit';
+import { hasOrbit, isBombardable } from '../state/sectorKind';
+import { peekValues } from '../util/draft';
 import { isMineFleet } from '../state/minefields';
 import { BLACKOUT_MULT } from '../state/visibility';
 import {
@@ -274,6 +275,13 @@ function armBombard(h: HandlerContext, fleet: Fleet): void {
   fleet.bombardNextAt = h.ctx.now + bombardInterval(h, fleet);
 }
 
+function cancelInvalidBombard(h: HandlerContext, fleet: Fleet): void {
+  if (!fleet.bombarding || validBombardOrder(h.state, fleet, (a, b) => isHostile(h, a, b), h.ctx.data)) return;
+  fleet.bombarding = false;
+  delete fleet.bombardNextAt;
+  h.emit('fleet.bombard', { fleetId: fleet.id, on: false, owner: fleet.owner });
+}
+
 /** Every bombardment volley due by `to` — before it, or also on it when `closed` — in
  *  (instant, fleet id) order. The clock is absolute (`fleet.bombardNextAt`), so one long
  *  span and many short ones see the same volleys at the same instants. A fleet that stopped
@@ -287,7 +295,7 @@ function dueBombardVolleys(
 ): Array<{ at: number; fleet: Fleet }> {
   const due: Array<{ at: number; fleet: Fleet }> = [];
   for (const f of recordValues(h.state.fleets)) {
-    if (f.bombarding && !f.units.some(stack => canShellFromOrbit(stack, h.ctx.data))) f.bombarding = false;
+    cancelInvalidBombard(h, f);
     if (!f.bombarding) {
       if (f.bombardNextAt !== undefined) delete f.bombardNextAt;
       continue;
@@ -439,8 +447,36 @@ export const orbitalModule: GameModule = {
   // 1.9.0: каждый залп — свой шаг мира: хук `time.stop` режет отрезок на следующем залпе, а
   //        залп на конце отрезка ложится на `time.stopped`, когда ремонт и щиты всех модулей
   //        за отрезок уже начислены. Залпы и ремонт идут вперемешку при любой нарезке.
-  version: '1.11.0',
+  // 1.11.1: stop invalid orders and their clocks as soon as the target becomes friendly.
+  // 1.11.2: dropping the last capable hull immediately disarms the fleet.
+  version: '1.11.2',
   setup(api) {
+    // Another action (e.g. a merge) can arrive before time advances again.
+    // Scouts left behind must never transfer the old firing deadline to it.
+    api.on('fleet.split', (event, h) => {
+      const { from } = event.payload as { from: string };
+      const fleet = h.state.fleets[from];
+      if (fleet) cancelInvalidBombard(h, fleet);
+    });
+    api.on('unit.died', (event, h) => {
+      const { fleetId } = event.payload as { fleetId?: string };
+      const fleet = fleetId && h.state.fleets[fleetId];
+      if (fleet) cancelInvalidBombard(h, fleet);
+    });
+    api.on('planet.captured', (event, h) => {
+      const { planetId } = event.payload as { planetId?: string };
+      for (const f of peekValues(h.state.fleets)) {
+        if (f.bombarding && f.location === planetId) cancelInvalidBombard(h, h.state.fleets[f.id]!);
+      }
+    });
+    api.on('diplomacy.changed', (event, h) => {
+      const { a, b } = event.payload as { a?: string; b?: string };
+      if (!a || !b || isHostile(h, a, b)) return;
+      for (const f of peekValues(h.state.fleets)) {
+        if (f.bombarding && (f.owner === a || f.owner === b)) cancelInvalidBombard(h, h.state.fleets[f.id]!);
+      }
+    });
+
     // A single orbit (GDD §7.4): arriving = stationed in orbit, not bombarding
     // until ordered. Registered BEFORE the melee module in the manifest, so this
     // runs first on `fleet.arrived` — the same stamp-then-engage sequence the
@@ -494,11 +530,8 @@ export const orbitalModule: GameModule = {
         if (!planet) {
           return h.reject('E_NO_PLANET');
         }
-        // Only a province WITH an orbital layer can be shelled from above (owner's
-        // rule: a planet and a space fortress, nothing else). The shared predicate
-        // repeats this — this gate exists so the player gets a reason instead of a
-        // switch that flips on and quietly does nothing.
-        if (!hasOrbit(h.ctx.data, planet)) {
+        // A fortress can have an orbit for flak while prohibiting bombardment.
+        if (!hasOrbit(h.ctx.data, planet) || !isBombardable(h.ctx.data, planet)) {
           return h.reject('E_WRONG_SECTOR');
         }
         if (planet.owner === fleet.owner) {

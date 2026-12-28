@@ -516,7 +516,6 @@ body.holo-ui #holo-selection-window.fleet-console .fc-vitals{grid-column:comp/en
 .fc-bar i{display:block;height:100%;border-radius:4px;background:#2fe39a;}
 .fc-vital.shield .fc-bar i{background:#5fb4ff;}
 .fc-vital.low .fc-bar i{background:var(--red);}
-.fc-repair{display:flex;gap:6px;flex:0 0 auto;}
 /* С #side: иначе `#side b` из `styles/` перекрасит числа обратно в белый. */
 #side :is(.fc-vv.buff,.fc-stat.buff b){color:var(--up);}
 #side :is(.fc-vv.debuff,.fc-stat.debuff b){color:var(--dn);}

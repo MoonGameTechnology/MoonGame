@@ -41,7 +41,6 @@ export const ACTION_TYPES = new Set([
   'fleet.deployRocketMine',
   'fleet.engage',
   'fleet.forcemarch',
-  'fleet.instantRepair',
   'fleet.launch',
   'fleet.layMines',
   'fleet.radarPulse',

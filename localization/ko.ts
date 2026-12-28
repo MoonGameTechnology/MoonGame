@@ -4879,7 +4879,6 @@ export const ko: Record<string, string> = {
   'side.fleet.in-orbit': '궤도 상공',
   'side.fleet.ambush': '⟟ {planet} 분기점 매복 · {exits} 방향 교통 전부 요격',
   'side.fleet.on-lane': '⟜ {lane} 항로 대기 · 진행 {p}%',
-  'side.fleet.repair.instant.title': '크레딧으로 내구도 즉시 전체 수리',
   'side.fleet.mines.installing': '설치 중: {in}',
   'side.fleet.mines.lay': '마인 설치',
   'side.fleet.mines.cooldown': '마인 {in} 후',

@@ -1,23 +1,38 @@
-/**
- * Fleet hull-repair math — shared by `modules/instantRepair.ts` (paid-in-credits,
- * anywhere), `modules/construction.ts` (the dock's gradual repair) and the retreat
- * rules. A pure utility (not a `GameModule`) so modules can share it without
- * importing each other (invariant #3). Was ported from the prototype's
- * `instantRepair.ts` (`missingHull`/`instantRepairCost`, REFP-17) and
- * `econScrews.ts` (`fleetAtOwnDock`, REFP-18); since CONV-1/CONV-2 those files are
- * gone and this is the only copy of the math.
- *
- * The paid-in-metal dock top-up (`fleet.repair`, ECON-3) is gone (owner's order
- * 2026-11-01: «убрать полное лечение кораблей за металл»): at a dock the hull mends
- * only gradually, at the dock's `shipRepair` rate.
- */
-import type { Fleet, GameState, Planet } from '../state/gameState';
+/** Shared hull and dock calculations for maintenance, retreat and host-issued repair. */
+import type { Fleet, GameState, Planet, UnitStack } from '../state/gameState';
 import type { GameData } from '../data/schemas';
 import { effectiveStat, effectiveStats } from './loadout';
 import { buildingLevel } from '../data/schemas';
 import { serviceSitesForFleet } from '../state/fortress';
 
-export const INSTANT_REPAIR_CREDITS_PER_HP = 1;
+const REPAIR_EPS = 1e-9;
+
+/** Repeated fractional ticks can leave a few trillionths of a point missing. */
+export function poolRestored(value: number, full: number): boolean {
+  return full - value <= REPAIR_EPS;
+}
+
+/** Optional `fleet.marchWear` capability, in fractions of maximum hull per game-hour. */
+export type MarchWearRate = (fleet: Fleet, state: GameState) => number;
+
+/** Integrate simultaneous march wear and repair before clamping. The bay can
+ *  restart partway through a span, so the stack may hit the survival floor and
+ *  then start healing again. Wear alone can never kill or heal a ship. */
+export function applyMarchWear(
+  stack: UnitStack, perHull: number, hours: number, wear: number,
+  repairRate = 0, bayRate = 0, bayHours = 0,
+): void {
+  if (stack.count <= 0 || perHull <= 0) return;
+  const full = stack.count * perHull;
+  const initial = Math.min(stack.hp ?? full, full);
+  const floor = Math.min(initial, (stack.count - 1) * perHull + 1);
+  const active = bayRate > 0 ? Math.min(hours, bayHours) : 0;
+  const net = repairRate - wear;
+  const before = Math.max(floor, Math.min(full, initial + full * net * (hours - active)));
+  const after = Math.max(floor, before + full * (net + bayRate) * active);
+  if (poolRestored(after, full)) delete stack.hp;
+  else stack.hp = after;
+}
 
 /** Missing hull of the fleet (ships + carried landing force), by effective (fitted)
  *  hp — a stack with `hp === undefined` is at full health and contributes nothing. */
@@ -58,12 +73,6 @@ export function hullFraction(f: Fleet, data: GameData): number {
   const full = maxHull(f, data);
   if (!(full > 0)) return 1;
   return Math.max(0, Math.min(1, (full - missingHull(f, data)) / full));
-}
-
-/** Price of an instant (credits) repair — 0 = nothing to repair. One formula for
- *  both the server gate and the client's price display. */
-export function instantRepairCost(f: Fleet, data: GameData): number {
-  return Math.ceil(missingHull(f, data) * INSTANT_REPAIR_CREDITS_PER_HP);
 }
 
 /**

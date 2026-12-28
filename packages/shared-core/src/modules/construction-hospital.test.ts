@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { createKernel } from '../kernel/kernel';
 import { constructionModule } from './construction';
 import { economyModule } from './economy';
+import { battleAt, battleLocations } from '../state/battle';
+import { forkSiteInBattle } from '../state/forkSite';
 import {
   createInitialState,
   type Fleet,
@@ -254,6 +256,34 @@ const cruiser = (
 };
 
 describe('ship hull repair + shield recharge', () => {
+  it('finishes both pools on time even when the last repair tick lands just below capacity', () => {
+    let s = shipScene(cruiser(90, 'base', {}, 28.2));
+    for (let i = 1; i <= 12; i++) s = okAdvance(shipKernel.advanceTo(s, shipCtx(i * HOUR / 12)));
+    const stack = s.fleets.F!.units[0]!;
+    expect(stack.hp).toBeUndefined();
+    expect(stack.shieldHp).toBeUndefined();
+  });
+
+  it.each(['road', 'orbit'])('a fight in the same province pauses only the actual battle site (%s)', where => {
+    const s = shipScene(cruiser(20, 'base', {}, 10));
+    for (const id of ['guard', 'raider']) {
+      s.fleets[id] = cruiser(40, 'base', { id, owner: id, battleId: 'duel',
+        ...(where === 'road' ? { location: null, edge: { from: 'base', to: 'deep', t: 0.3 } } : {}) }, 5);
+    }
+    s.battles.duel = { id: 'duel', phase: 'orbital', location: 'base', round: 1, sides: [
+      { ref: { kind: 'fleet', fleetId: 'guard' }, role: 'defender', owner: 'guard' },
+      { ref: { kind: 'fleet', fleetId: 'raider' }, role: 'attacker', owner: 'raider' },
+    ] };
+    const st = okAdvance(shipKernel.advanceTo(s, shipCtx(HOUR)));
+    const blocked = where === 'orbit';
+    expect(st.fleets.F!.units[0]!.hp).toBeCloseTo(blocked ? 20 : 30);
+    expect(st.fleets.F!.units[0]!.shieldHp).toBeCloseTo(blocked ? 10 : 11.8);
+    expect(st.fleets.guard!.units[0]).toMatchObject({ hp: 40, shieldHp: 5 });
+    expect(battleAt(st, 'base')).toBe(blocked);
+    expect(battleLocations(st).has('base')).toBe(blocked);
+    expect(forkSiteInBattle(st, { stationHost: 'base' })).toBe(blocked);
+  });
+
   it('regenerates the shield for free anywhere between fights', () => {
     const s = shipScene(cruiser(null, 'deep', {}, 10)); // full hull, shield 10/30, neutral world
     const state = okAdvance(shipKernel.advanceTo(s, shipCtx(HOUR)));

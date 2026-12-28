@@ -34,7 +34,8 @@ export function fleetIdle(fleet: Fleet): boolean {
 }
 
 /** One CC-1 chain step. `move` — fly to a world; `wait` — hold N game-hours;
- *  `assault` — storm the world under the fleet; `ability` — the fleet's hero casts
+ *  `assault` — storm the last waypoint if reached, or the current world if no move
+ *  preceded this step; `ability` — the fleet's hero casts
  *  `abilityId` once the fleet is free (`target` — a world for ranged casts; the
  *  `hero.ability` handler re-gates everything). A step runs when the fleet is free,
  *  so "arrive then storm" = [move, assault] and a waypoint route is just several
@@ -50,6 +51,9 @@ export type ChainStep =
 export interface FleetChain {
   steps: ChainStep[];
   waitUntil?: number;
+  /** Last consumed move's destination for pending assaults. Older chains and
+   *  standalone assaults have no waypoint. */
+  assaultAt?: string;
 }
 export const MAX_CHAIN_STEPS = 8;
 /** One wait is capped at 14 game-days — enough for any real plan, too short to

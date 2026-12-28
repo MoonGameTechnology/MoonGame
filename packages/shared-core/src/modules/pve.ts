@@ -38,6 +38,7 @@ import type { ModePve } from '../data/schemas';
 import { hoursToMs } from '../action/types';
 import { setStance } from '../state/diplomacy';
 import { mergeStacks } from '../util/stacks';
+import { inheritFleetClocks } from '../util/fleetMerge';
 import { campaignWaveId, producedForcesAt, waveStagingWorld } from '../util/pveStaging';
 import { isForkSite } from '../state/forkSite';
 
@@ -269,7 +270,8 @@ export const pveModule: GameModule = {
   id: 'pve',
   // 1.6.0 — PVR-4.7: the boss joins the last wave when the host asks for it.
   // 1.7.0 — FORT-6.1: крепость на развилке не держит место в раздаче усилений.
-  version: '1.7.0',
+  // 1.7.1 — при сборе волны корабли сохраняют перезарядку, как при обычном слиянии.
+  version: '1.7.1',
   setup(api) {
     // Флоты NPC-стороны идут со множителем режима (`npcSpeedFactor`, решение владельца
     // 2026-09-25). Сторона — засеянная (`state.pve`), до засева — та же, что засеет модуль.
@@ -366,6 +368,7 @@ export const pveModule: GameModule = {
         for (const produced of producedForcesAt(h.state, h.ctx.data, pve.npcPlayerId, at)) {
           const from = h.state.fleets[produced]!;
           fleet.units = mergeStacks(fleet.units, from.units);
+          inheritFleetClocks(h, fleet, from);
           const hold = mergeStacks(fleet.landing ?? [], from.landing ?? []);
           if (hold.length > 0) fleet.landing = hold;
           delete h.state.fleets[produced];

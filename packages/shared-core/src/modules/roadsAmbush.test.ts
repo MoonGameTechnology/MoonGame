@@ -15,6 +15,8 @@ import { parseGameData, type GameData } from '../data/schemas';
 import { setStance } from '../state/diplomacy';
 import type { Action, AdvanceResult, ApplyResult, Context, DomainEvent } from '../action/types';
 import { fleetPositionAt } from '../state/fleetPosition';
+import { battleLocations } from '../state/battle';
+import { forkSiteInBattle } from '../state/forkSite';
 import { deriveRoads, forkAt, forkTAtEnd, forkTAtStart, snapToFork } from '../state/roads';
 import { readFileSync, readdirSync } from 'node:fs';
 import { loadGameData } from '../data/loadGameData';
@@ -382,6 +384,9 @@ describe('ROADS-3 — бой на дороге не у планеты', () => {
     expect(r.state.fleets.m1!.location).toBe('B');
     expect(r.state.fleets.m1!.battleId ?? null).toBeNull();
     expect(r.state.fleets.k1!.battleId ?? null).toBeNull();
+    expect(battleLocations(r.state).has('B')).toBe(false);
+    expect(forkSiteInBattle(r.state, { stationHost: 'B' })).toBe(false);
+    expect(forkSiteInBattle(r.state, { fork: { province: 'B', trail: 0 } })).toBe(true);
     expect(r.events.some((e) => e.type === 'battle.joined')).toBe(false);
   });
 

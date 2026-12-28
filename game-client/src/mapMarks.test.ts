@@ -412,6 +412,24 @@ describe('REFM-234 — ракеты и мины', () => {
     expect(frame.calls).toHaveLength(0);
   });
 
+  it.each(['solo', 'network'])('keeps the missile marker without a path or ETA for a hidden target in %s', async mode => {
+    const { marks, env, frame, home, next, put, at, patch } = await boot();
+    const { drawFlightTags } = await import('./flightTag');
+    const flight = {
+      from: home.position, to: next.position, departedAt: env.world.time, arrivesAt: env.world.time + 48_000,
+      ...(mode === 'network' && { endpointHidden: true as const }),
+    };
+    if (mode === 'solo') {
+      const enemy = Object.values(env.world.fleets).find(f => f.owner === 'p2')!;
+      patch({ ordnance: { guidance: { rocket: { fleetId: enemy.id } } } });
+    }
+    put({ ...squad('rocket', 'p1', home.id, 'missile'), flight });
+    marks.drawMissiles();
+    drawFlightTags(frame.ctx);
+    expect(frame.named('fillText')).toHaveLength(1);
+    expect(frame.named('lineTo').map(c => c.args)).not.toContainEqual([at(next.position).x, at(next.position).y]);
+  });
+
   it('groups coincident visible missiles and updates the formation when a missile leaves the salvo', async () => {
     const { marks, env, frame, home, next, put } = await boot();
     const { drawFlightTags } = await import('./flightTag');

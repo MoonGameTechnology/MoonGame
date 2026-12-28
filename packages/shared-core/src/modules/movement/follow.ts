@@ -94,7 +94,7 @@ export function registerFollow(
     const f = h.state.fleets[fleetId];
     const previous = f?.follow;
     if (!f || !previous || previous.nextAt !== nextAt) return;
-    if (f.battleId || (f.movement && !f.movement.attackApproach)) {
+    if ((f.battleId && !f.resume?.attackApproach) || (f.movement && !f.movement.attackApproach)) {
       delete f.follow;
       return;
     }
@@ -103,6 +103,13 @@ export function registerFollow(
       delete f.follow;
       // Preserve the last confirmed destination, at ordinary speed.
       if (f.movement) h.emit('fleet.paceChanged', { fleetId });
+      return;
+    }
+    if (f.battleId) {
+      // Refresh only the remembered destination. Combat releases the fleet
+      // through fleet.course, which checks the route and speed at departure.
+      f.resume = { ...contact.goal, attackApproach: true, ...(f.resume?.ordered ? { ordered: true } : {}) };
+      follow(h, f, contact);
       return;
     }
     const same = JSON.stringify(contact.goal) === JSON.stringify(previous.goal);

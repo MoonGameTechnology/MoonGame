@@ -3,6 +3,7 @@ import { createKernel } from '../kernel/kernel';
 import { movementModule } from './movement';
 import { combatModule } from './combat';
 import { interceptModule } from './intercept';
+import { minefieldModule } from './minefield';
 import { captureOnArrivalModule } from './captureOnArrival';
 import {
   createInitialState,
@@ -47,8 +48,11 @@ const data: GameData = parseGameData({
     brute: { faction: 'x', stats: { attack: 50, defense: 50, speed: 10, hp: 200 } },
     // Живучий: бой с ним идёт долго — хватает, чтобы успеть отступить или помириться.
     hulk: { faction: 'x', stats: { attack: 1, defense: 1, speed: 10, hp: 100 } },
+    fast: { faction: 'x', stats: { attack: 1, defense: 1, speed: 12, hp: 100 } },
     // Не наносит урона вовсе: двое таких упираются в предохранитель раундов.
     dove: { faction: 'x', stats: { attack: 0, defense: 0, speed: 10, hp: 10 } },
+    mine: { faction: 'x', traits: ['immobile', 'issued', 'mine'],
+      stats: { attack: 0, defense: 0, speed: 0, hp: 20, mineHit: 0.2 } },
   },
   factions: {},
   buildings: {},
@@ -56,7 +60,7 @@ const data: GameData = parseGameData({
 });
 const HOUR = 3_600_000;
 const ctx = (now: number): Context => ({ now, data });
-const kernel = createKernel([movementModule, combatModule, interceptModule, captureOnArrivalModule]);
+const kernel = createKernel([movementModule, combatModule, interceptModule, minefieldModule, captureOnArrivalModule]);
 
 function planet(id: string, x: number, y: number, links: string[]): Planet {
   return {
@@ -229,6 +233,70 @@ describe('ROADS-8 — победитель боя на дороге продол
 });
 
 describe('ROADS-8 — кто марш НЕ продолжает', () => {
+  it.each(['mine', 'hulk'])('a stop en route delays the fork encounter with a %s', unit => {
+    let s = world();
+    put(s, 'g1', 'p2', { from: 'B', to: 'A', t: forkTAtStart(s, 'B', 'A') }, unit);
+    put(s, 'f1', 'p1', 'C', 'hulk');
+    s = until(move(s, 'f1', 'p1', 'B', 0).state, 1).state;
+    s = act(s, 'p1', 'fleet.stop', { fleetId: 'f1' }, HOUR).state;
+    s = move(until(s, 3).state, 'f1', 'p1', 'B', 3 * HOUR).state;
+    // The old ETA (hour 21) is still scheduled, but the ship is 20 units short.
+    const early = until(s, 22).state;
+    expect(early.fleets.f1!.movement).toBeTruthy();
+    expect(early.fleets.f1!.units[0]!.hp).toBeUndefined();
+    const arrived = until(early, 23).state;
+    if (unit === 'mine') expect(arrived.fleets.f1!.units[0]!.hp).toBe(80);
+    else expect(arrived.fleets.f1!.battleId).toBeTruthy();
+  });
+
+  it('does not rejoin a three-fleet battle still in progress when leaving it', () => {
+    const s = headOn('hulk', 'hulk');
+    put(s, 'f2', 'p1', 'D', 'hulk');
+    const fight = until(move(s, 'f2', 'p1', 'B', 0).state, 16).state;
+    const id = fight.fleets.f1!.battleId!;
+    expect(fight.battles[id]!.sides).toHaveLength(3);
+    const left = act(fight, 'p1', 'fleet.retreat', { fleetId: 'f1', to: 'D' }, 16 * HOUR);
+    const after = until(left.state, 17).state;
+    expect(after.fleets.f1!.movement?.to).toBe('D');
+    expect(after.battles[id]!.sides).toHaveLength(2);
+  });
+
+  it.each(['fleet.retreat', 'battle.retreat'])('%s does not trigger a new volley at the departure point', type => {
+    const engaged = until(headOn('hulk', 'hulk'), 16).state;
+    const target = type === 'fleet.retreat' ? { fleetId: 'f1' } : { battleId: engaged.fleets.f1!.battleId };
+    const left = act(engaged, 'p1', type, { ...target, to: 'D' }, 16 * HOUR).state;
+    const after = until(JSON.parse(JSON.stringify(left)), 17);
+    expect(count(after.events, 'battle.started')).toBe(0);
+    expect(after.state.fleets.f1!.units).toEqual(left.fleets.f1!.units);
+    expect(fleetPositionAt(after.state, after.state.fleets.f1!, 17 * HOUR)!.x).toBeLessThan(
+      fleetPositionAt(after.state, after.state.fleets.g1!, 17 * HOUR)!.x);
+  });
+
+  it('the faster pursuer can catch up after the three-hour head start expires', () => {
+    const fight = until(headOn('hulk', 'fast'), 14).state;
+    const leave = act(fight, 'p1', 'fleet.retreat', { fleetId: 'f1', to: 'D' }, 14 * HOUR);
+    // 3 hours at +3 units/hour, then 4.5 hours at -2 units/hour.
+    const flight = until(leave.state, 21.49);
+    expect(count(flight.events, 'battle.started')).toBe(0);
+    const caught = until(flight.state, 21.51);
+    expect(count(caught.events, 'battle.started')).toBe(1);
+    expect(caught.state.fleets.f1!.battleId).toBe(caught.state.fleets.g1!.battleId);
+  });
+
+  it('can withdraw from a shared trunk, then be intercepted on turning back', () => {
+    let s = world();
+    put(s, 'f1', 'p1', 'A', 'hulk');
+    put(s, 'g1', 'p2', 'B', 'hulk');
+    s = until(move(s, 'f1', 'p1', 'B', 0).state, 24).state;
+    s = until(move(s, 'g1', 'p2', 'C', 24 * HOUR).state, 26).state;
+    expect(s.fleets.f1!.battleId).toBeTruthy();
+    const left = act(s, 'p1', 'fleet.retreat', { fleetId: 'f1', to: 'A' }, 26 * HOUR);
+    const flight = until(left.state, 27);
+    expect(count(flight.events, 'battle.started')).toBe(0);
+    const turn = move(flight.state, 'f1', 'p1', 'B', 27 * HOUR);
+    expect(count(until(turn.state, 28).events, 'battle.started')).toBe(1);
+  });
+
   it('ничья по предохранителю: оба стоят, и та же пара не сходится заново', () => {
     // Иначе оба пошли бы дальше из одной точки, тут же встретились бы снова и начали тот
     // же нулевой бой — ровно тот круг, который закрывает `MAX_COMBAT_ROUNDS` (CMB-6).
@@ -260,6 +328,7 @@ describe('ROADS-8 — кто марш НЕ продолжает', () => {
     const g1 = retreat.state.fleets.g1!;
     expect(g1.resume).toBeUndefined();
     expect(g1.movement?.to).toBe('D');
+    expect(count(until(retreat.state, 17).events, 'battle.started')).toBe(0);
   });
 
   it('перемирие посреди боя: оба идут дальше, каждый своей дорогой', () => {

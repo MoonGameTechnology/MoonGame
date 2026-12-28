@@ -26,6 +26,7 @@ import { availableHeroSkillSlots } from '../../util/heroSkillPreset';
 import { heroFlagshipUnit } from '../../state/heroFlagship';
 import { heroRefitMode } from '../../state/heroRefit';
 import { heroShipStack } from '../../util/heroLoadout';
+import { effectiveStat } from '../../util/loadout';
 import { canAfford, payCost, refundCost } from '../../util/treasury';
 import { deepClone } from '../../util/clone';
 
@@ -73,10 +74,15 @@ function restampHeroShip(h: HandlerContext, hero: Hero, fleet: Fleet, oldUnit: s
   const sameHull = oldUnit === unit && old.unit === unit &&
       (hero.modules?.length ?? 0) === (old.modules?.length ?? 0) &&
       (hero.modules ?? []).every((id, i) => old.modules?.[i] === id);
-  const { modules: _m, moduleStars: _s, moduleRarity: _r, hp: _hp, ...rest } = old;
+  const { modules: _m, moduleStars: _s, moduleRarity: _r, hp: _hp, shieldHp, ...rest } = old;
   // A reinstalled module can keep its id but have new stars or rarity.
   const updated = heroShipStack(h, hero, unit);
   if (sameHull && old.hp !== undefined) updated.hp = old.hp;
+  // Keep a partial charge only if the new fit can carry it. Full pools are implicit.
+  const def = h.ctx.data.units[unit];
+  if (shieldHp !== undefined && def && shieldHp < (effectiveStat(def, updated, h.ctx.data, 'shield') ?? 0)) {
+    updated.shieldHp = shieldHp;
+  }
   fleet.units[index] = { ...rest, ...updated };
 }
 

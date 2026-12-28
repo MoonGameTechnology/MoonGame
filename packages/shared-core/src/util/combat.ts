@@ -69,11 +69,17 @@ export function beachheadOf(
   return state.planets[planetId]?.beachheads?.find((b) => b.owner === owner);
 }
 
-export function setSideUnits(state: GameState, ref: CombatantRef, units: UnitStack[]): void {
+/** Resolve the carried aircraft before a wiped fleet disappears from the world. */
+export type ReconcileFleetHangar = (h: HandlerContext, fleet: Fleet) => void;
+
+function setSideUnits(h: HandlerContext, ref: CombatantRef, units: UnitStack[]): void {
+  const { state } = h;
   switch (ref.kind) {
     case 'fleet': {
       const f = state.fleets[ref.fleetId];
-      if (f) f.units = units;
+      if (!f) return;
+      f.units = units;
+      if (f.hangar?.length) h.capability<ReconcileFleetHangar>('shuttle.resizeHangar')?.(h, f);
       return;
     }
     case 'landing': {
@@ -652,7 +658,7 @@ export function applyDamageToSide(
       : null;
   if (!laid) {
     const { survivors, unspent } = applyDamageCounted(h, units, dmg, data, source);
-    setSideUnits(h.state, ref, survivors);
+    setSideUnits(h, ref, survivors);
     if (site) for (const body of survivors) refreshFortressBody(site, body, data);
     return unspent;
   }
@@ -665,7 +671,7 @@ export function applyDamageToSide(
       ...(!unitHasTrait(data, d.unit, MISSILE_TRAIT) ? { lossCost: costs[index] ?? {} } : {}),
     });
   }
-  setSideUnits(h.state, ref, laid.survivors);
+  setSideUnits(h, ref, laid.survivors);
   return laid.unspent;
 }
 
@@ -692,6 +698,15 @@ export function ownFleet(state: GameState, id: string): Fleet | undefined {
 
 /** |Δfraction| below which two fleets on a lane count as co-located (a crossing). */
 export const INTERCEPT_TOL = 1e-6;
+
+/** The departing fleet and its former opponents still occupy one point at
+ * the instant of retreat. The opponents either resumed or remain in combat.
+ * The next crossing, even during the speed boost, is a real interception. */
+export function withdrawalContact(a: Fleet, b: Fleet, now: number): boolean {
+  const left = (f: Fleet) => f.lastCombatExitAt === now;
+  return (left(a) && (a.retreatHasteUntil ?? 0) > now && (left(b) || !!b.battleId))
+    || (left(b) && (b.retreatHasteUntil ?? 0) > now && (left(a) || !!a.battleId));
+}
 
 /**
  * A fleet's occupancy of a lane as a linear function of time: its normalized
@@ -830,6 +845,16 @@ export function trunkOccupancies(state: GameState, fleet: Fleet): TrunkOcc[] {
     }
   }
   return out;
+}
+
+/** A previous course may have scheduled a meeting while the ship is still
+ * on a branch. trunkPosAt clamps to the fork outside the occupancy window. */
+export function trunkContactAt(state: GameState, a: Fleet, b: Fleet, key: string, now: number): TrunkOcc | undefined {
+  const present = (o: TrunkOcc) => o.key === key && o.t0 <= now && now <= o.t1;
+  const first = trunkOccupancies(state, a).find(present);
+  const second = trunkOccupancies(state, b).find(present);
+  return first && second && Math.abs(trunkPosAt(first, now) - trunkPosAt(second, now)) <= INTERCEPT_TOL
+    ? first : undefined;
 }
 
 /** Share of the trunk an occupant is at, at time `t` (constant if parked). */

@@ -340,6 +340,19 @@ describe('закрытое небо — путь домой', () => {
   }
   const strikeC = act('shuttle.strike', { fleetId: 'CV', squadronId: 'sq:b', targetPlanetId: 'C' });
 
+  it('отменённый перелёт не возвращается через звезду к ушедшему носителю, если есть открытый порт', () => {
+    const s = carrierWorld();
+    s.planets.C = planet('C', 'p1', -200, 200, true);
+    const flying = apply(s, act('shuttle.relocate', { fleetId: 'CV', squadronId: 'sq:b', toPlanetId: 'C' }));
+    const captured = {
+      ...flying, planets: { ...flying.planets, C: { ...flying.planets.C!, owner: 'p2' } },
+    };
+    const { state, events } = run(captured, 6);
+    expect(payloads(events, 'shuttle.diverted')).toMatchObject([{ fromId: 'C', baseId: 'F' }]);
+    expect(state.planets.F?.hangar?.[0]?.units[0]?.count).toBe(2);
+    expect(run(unstarred(captured), 6).state.fleets.CV?.hangar?.[0]?.units[0]?.count).toBe(2);
+  });
+
   it('НОСИТЕЛЬ УШЁЛ ЗА ЗВЕЗДУ: эскадра садится на ближайшую базу, путь к которой открыт', () => {
     const { state, events } = run(apply(carrierWorld(), strikeC), 6);
     expect(payloads(events, 'shuttle.diverted')).toEqual([

@@ -44,8 +44,7 @@ import {
   isHostile,
   laneOccupancy,
   posAt,
-  trunkOccupancies,
-  trunkPosAt,
+  trunkContactAt,
 } from '../util/combat';
 import { nextFleetSeq, requireOwnedUnengagedFleet } from '../util/fleet';
 import { fleetPositionAt, fleetNodeAt } from '../state/fleetPosition';
@@ -308,7 +307,7 @@ export const minefieldModule: GameModule = {
   // 2.1.0: ревью #1411 — мина не ставит мины; мины одной точки дороги срабатывают одним
   // подрывом с общим потолком; пополнение не назначает вторую встречу.
   // 2.2.0: заряды не вливаются в ракетную мину той же точки — она тоже отряд (SM-3.7a).
-  version: '2.3.0',
+  version: '2.3.1',
   setup(api) {
     api.onAction('fleet.layMines', (action, h) => {
       const { fleetId } = (action.payload ?? {}) as { fleetId?: unknown };
@@ -405,10 +404,7 @@ export const minefieldModule: GameModule = {
       const { a, b, trunk } = event.payload as { a: string; b: string; trunk: string };
       const pair = mineAndVictim(h, a, b);
       if (!pair) return;
-      const oa = trunkOccupancies(h.state, h.state.fleets[a]!).find((o) => o.key === trunk);
-      const ob = trunkOccupancies(h.state, h.state.fleets[b]!).find((o) => o.key === trunk);
-      if (!oa || !ob) return;
-      if (Math.abs(trunkPosAt(oa, h.ctx.now) - trunkPosAt(ob, h.ctx.now)) > INTERCEPT_TOL) return;
+      if (!trunkContactAt(h.state, h.state.fleets[a]!, h.state.fleets[b]!, trunk, h.ctx.now)) return;
       detonateOnRoad(h, pair.victim, pair.mine);
     });
 

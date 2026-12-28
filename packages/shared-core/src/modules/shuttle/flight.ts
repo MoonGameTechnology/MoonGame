@@ -29,6 +29,7 @@ import { type GroundVolley, groundVolley, shuttleGroundDamage } from '../../util
 import type { HandlerContext } from '../../kernel/module';
 import {
   hangarSize,
+  fleetHangarCapacity,
   hasMissiles,
   hullShare,
   squadronFerryRange,
@@ -170,10 +171,8 @@ export function trimCargoToSurvivors(strike: ShuttleStrike): void {
  *  · мир чужой и НЕОБОРОНЯЕМЫЙ → он берётся сразу, десант становится гарнизоном;
  *  · мир чужой и обороняемый → встаёт ПЛАЦДАРМ и начинается наземный бой; если свой
  *    плацдарм там уже есть, груз доливается в него (переброска под огонь);
- *  · за мир уже дерётся КТО-ТО ДРУГОЙ → сесть некуда: один наземный бой на гарнизон
- *    (то же правило, что отбивает второй штурм кодом `E_UNDER_ASSAULT`), и груз гибнет
- *    вместе с машинами. Это не молчаливая потеря: о ней говорит `shuttle.landed`
- *    с `landed: 0`.
+ *  · за мир уже дерётся КТО-ТО ДРУГОЙ → десант вступает в общий бой со своего
+ *    плацдарма. Очерёдность высадки учитывается при занятии мира (MSB-4).
  */
 /**
  * Поставить высаженных бойцов в список стеков (SHU-5.7). Побитый челнок отдаёт бойцу свою
@@ -209,6 +208,31 @@ export function landCargo(h: HandlerContext, strike: ShuttleStrike, planet: Plan
   } else if (friendly) {
     landStacks(planet.garrison, cargo, share, h.ctx.data);
     mode = 'reinforce';
+  } else if (!isCapturable(h.ctx.data, planet)) {
+    landed = []; // пустое пространство не занимают пехотой
+  } else if (
+    !planet.garrison.some((st) => st.count > 0) &&
+    !others &&
+    !groundBattleAt(h, planet.id)
+  ) {
+    // Fail-secure: тихо занять мир можно, только если за него НИКТО не дерётся. Чужой
+    // плацдарм или идущий наземный бой (например, высадка с флота) означают, что мир
+    // спорный, — тогда ниже заводится свой берег, а не захват без боя.
+    const previous = planet.owner;
+    planet.owner = owner;
+    // После перемирия на пустом мире мог остаться наш десант. Он входит в
+    // гарнизон без фиктивного боя и без лишнего стажа за пустой штурм.
+    planet.garrison = own?.units.filter((st) => st.count > 0) ?? [];
+    delete planet.beachheads;
+    landStacks(planet.garrison, cargo, share, h.ctx.data);
+    h.emit('planet.captured', {
+      planetId: planet.id,
+      owner,
+      by: planet.id,
+      from: previous,
+      via: 'assault',
+    });
+    mode = 'capture';
   } else if (own) {
     // Свой плацдарм уже на земле — подкрепление в идущий бой. Ссылка стороны адресует
     // ПАРУ (мир, владелец), а не снимок стеков, поэтому подошедшие войска считаются со
@@ -228,28 +252,6 @@ export function landCargo(h: HandlerContext, strike: ShuttleStrike, planet: Plan
     if (!fighting && (planet.owner === null || isHostile(h, owner, planet.owner))) {
       h.emit('beachhead.landed', { planetId: planet.id, owner });
     }
-  } else if (!isCapturable(h.ctx.data, planet)) {
-    landed = []; // пустое пространство не занимают пехотой
-  } else if (
-    !planet.garrison.some((st) => st.count > 0) &&
-    !others &&
-    !groundBattleAt(h, planet.id)
-  ) {
-    // Fail-secure: тихо занять мир можно, только если за него НИКТО не дерётся. Чужой
-    // плацдарм или идущий наземный бой (например, высадка с флота) означают, что мир
-    // спорный, — тогда ниже заводится свой берег, а не захват без боя.
-    const previous = planet.owner;
-    planet.owner = owner;
-    planet.garrison = [];
-    landStacks(planet.garrison, cargo, share, h.ctx.data);
-    h.emit('planet.captured', {
-      planetId: planet.id,
-      owner,
-      by: planet.id,
-      from: previous,
-      via: 'assault',
-    });
-    mode = 'capture';
   } else {
     // MSB-4: СВОЙ берег у каждого штурмующего (решение владельца §0.0 №3). Раньше здесь
     // стоял отказ «за мир дерётся другой — садиться некуда»: плацдарм был один, и второй
@@ -274,8 +276,7 @@ export function landCargo(h: HandlerContext, strike: ShuttleStrike, planet: Plan
   });
 }
 
-/** Идёт ли на этом мире наземный бой — то же правило «один бой на гарнизон», которым
- *  `fleet.assault` отбивает второй штурм. */
+/** Идущий наземный бой не даёт занять мир до разрешения штурма. */
 function groundBattleAt(h: HandlerContext, planetId: string): boolean {
   for (const id of Object.keys(h.state.battles).sort()) {
     const b = h.state.battles[id];
@@ -336,24 +337,25 @@ export function strikeSpeed(strike: ShuttleStrike, ctx: Context): number {
  * ПОСАДОЧНОЕ МЕСТО БАЗЫ (SHU-6.4) — одно правило на посадку, приказ перелёта и поиск
  * запасной базы: три копии разъехались бы ровно там, где игрок теряет эскадру.
  *
- * `bay` — сколько мест ангар базы может занять после посадки, `room` — сколько из них
- * свободно сейчас. У порта места без предела. У корабля — трюм за вычетом мест, которые
- * держат за собой ДРУГИЕ вылеты, летящие к нему (`except` — сам садящийся: своё место он
- * занимает сам). `null` — сесть нельзя вовсе: базы нет, она чужая, порт снесён, трюма нет.
+ * У порта места без предела. При потере части трюма уже летящие к этому носителю
+ * машины сохраняют бронь. Погрузка ещё на планете и при завершении проверит остаток.
+ * Новый перелёт или поиск запасной базы учитывает все действующие заявки.
  */
 export function landingSpot(
   h: HandlerContext,
   owner: string,
   ref: StrikeBase,
-  except?: string,
-): { base: BaseView; bay: number; room: number } | null {
+  incoming?: ShuttleStrike,
+): { base: BaseView; room: number } | null {
   const base = baseOf(ref, h.state, h.ctx.data, h.ctx.now);
   if (!base || base.owner !== owner) return null;
-  const bay =
-    ref.kind === 'fleet' ? base.bay - strikesReserved(h.state, ref.id, h.ctx.data, except) : base.bay;
+  if (ref.kind === 'planet') return base.bay > 0 ? { base, room: base.bay } : null;
+  const fleet = h.state.fleets[ref.id]!;
+  const reserved = incoming?.base.kind === 'fleet' && incoming.base.id === ref.id;
+  const capacity = reserved ? fleetHangarCapacity(fleet, h.ctx.data) : base.bay - aircraftLoadingPlaces(fleet);
+  const bay = capacity - strikesReserved(h.state, ref.id, h.ctx.data, incoming?.id);
   if (bay <= 0) return null;
-  const boarding = ref.kind === 'fleet' ? aircraftLoadingPlaces(h.state.fleets[ref.id]!) : 0;
-  return { base, bay, room: bay - hangarSize({ hangar: base.hangar }, h.ctx.data) - boarding };
+  return { base, room: bay - hangarSize(fleet, h.ctx.data) };
 }
 
 /**
@@ -392,7 +394,7 @@ function nearestBase(
     if (d > reach || d >= bestDist) continue;
     // Перелёт и без приказа не идёт над звездой и её кольцом (`closedSky.ts`).
     if (crossesClosedSky(sky, from, c.at)) continue;
-    const spot = landingSpot(h, strike.owner, c.ref, strike.id);
+    const spot = landingSpot(h, strike.owner, c.ref, strike);
     if (!spot || spot.room < need) continue;
     best = c.ref;
     bestDist = d;
@@ -458,8 +460,13 @@ export function divert(
   const need = Math.max(1, stacksSize(strike.units, h.ctx.data));
   const origin = strike.origin;
   delete strike.origin;
-  const home = origin ? landingSpot(h, strike.owner, origin, strike.id) : null;
-  const dest = origin && home && home.room >= need ? origin : nearestBase(h, strike, from, need);
+  const home = origin ? landingSpot(h, strike.owner, origin, strike) : null;
+  // За время перелёта исходный носитель мог уйти за звезду. Как на обычном
+  // возврате, летим к нему через закрытое небо лишь при отсутствии открытой базы.
+  const homeAt = home && home.room >= need ? home.base.position : null;
+  const dest = homeAt && !crossesClosedSky(closedSky(h.state, h.ctx.data), from, homeAt)
+    ? origin
+    : nearestBase(h, strike, from, need) ?? (homeAt ? origin : null);
   if (!dest) {
     h.state.strikes = (h.state.strikes ?? []).filter((st) => st.id !== strike.id);
     h.emit('shuttle.lost', {
@@ -514,7 +521,7 @@ function landElsewhere(
  */
 export function turnHome(h: HandlerContext, strike: ShuttleStrike): void {
   const from = strike.at ?? strike.to;
-  if (!landingSpot(h, strike.owner, strike.base, strike.id)) {
+  if (!landingSpot(h, strike.owner, strike.base, strike)) {
     return divert(h, strike, from, strike.base);
   }
   const home = basePosition(strike.base, h.state, h.ctx.now);

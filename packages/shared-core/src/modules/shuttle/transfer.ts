@@ -77,6 +77,7 @@ export function registerTransfers(api: ModuleSetupApi): void {
         ports.find((site) => shuttleBayAt(site, h.ctx.data) > 0));
     if (!planet) return h.reject('E_NO_PLANET');
     if (planet.owner !== action.playerId) return h.reject('E_FORBIDDEN');
+    if (shuttleBayAt(planet, h.ctx.data) <= 0) return h.reject('E_NO_CAPACITY');
     return { fleet, planet, squadronId: p.squadronId };
   };
 
@@ -106,9 +107,26 @@ export function registerTransfers(api: ModuleSetupApi): void {
       if (
         port &&
         squad &&
+        shuttleBayAt(port, h.ctx.data) > 0 &&
         stacksSize(squad.units, h.ctx.data) <= fleetHoldFree(h.state, fleet, h.ctx.data)
       )
         board(h, fleet, port, squad);
+    }
+  });
+
+  // Capture, bombardment and station loss all clear the port's hangar. A
+  // diverted flight can also emit shuttle.lost without affecting parked wings.
+  api.on('shuttle.lost', (event, h) => {
+    const { baseId, baseKind } = event.payload as { baseId: string; baseKind: string };
+    if (baseKind !== 'planet') return;
+    const port = h.state.planets[baseId];
+    for (const fleet of Object.values(h.state.fleets)) {
+      if (!fleet.aircraftLoading?.length) continue;
+      fleet.aircraftLoading = fleet.aircraftLoading.filter(claim =>
+        claim.from !== baseId ||
+        (port?.owner === fleet.owner && port.hangar?.some(sq => sq.id === claim.squadronId)),
+      );
+      if (!fleet.aircraftLoading.length) delete fleet.aircraftLoading;
     }
   });
 
@@ -122,7 +140,6 @@ export function registerTransfers(api: ModuleSetupApi): void {
     const { fleet, planet, squadronId } = transfer(action, h);
     const squad = fleet.hangar?.find((entry) => entry.id === squadronId);
     if (!squad) return h.reject('E_NO_SQUADRON');
-    if (shuttleBayAt(planet, h.ctx.data) <= 0) return h.reject('E_NO_CAPACITY');
     moveSquadron(fleet, planet, squad);
     h.emit('shuttle.unloaded', {
       fleetId: fleet.id,

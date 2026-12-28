@@ -22,6 +22,7 @@
 import { describe, expect, it } from 'vitest';
 import { createKernel } from '../kernel/kernel';
 import { attackerOf } from '../state/battle';
+import { setStance } from '../state/diplomacy';
 import { shuttleModule } from './shuttle';
 import { combatModule } from './combat';
 import { constructionModule } from './construction';
@@ -38,6 +39,7 @@ import type { Action, Context, DomainEvent } from '../action/types';
 const data: GameData = parseGameData({
   version: '0.1.0',
   resources: ['metal'],
+  sectorKinds: { empty: { capturable: false, buildable: false, orbit: false } },
   units: {
     cruiser: { faction: 'x', domain: 'space', stats: { attack: 20, defense: 5, speed: 6, hp: 200 } },
     // Десантный челнок: ноль урона, один боец внутри (SHU-5.2).
@@ -243,6 +245,81 @@ describe('ROS-1.5 — приказ: кого и с чем можно посла�
 });
 
 describe('ROS-1.5 — высадка (правила 3–6)', () => {
+  it('при ×4 часовой рейс доставляет десант ровно через 15 реальных минут', () => {
+    const config = { timeScale: 4 };
+    const out = kernel.applyAction(world(), drop()[0]!, { now: 0, data, config });
+    if (!out.ok) throw new Error(out.code);
+    const before = kernel.advanceTo(out.state, { now: HOUR / 4 - 1, data, config });
+    if (!before.ok) throw new Error(before.code);
+    expect(before.state.planets.B?.owner).toBe('p2');
+    const landed = kernel.advanceTo(before.state, { now: HOUR / 4, data, config });
+    if (!landed.ok) throw new Error(landed.code);
+    expect(landed.state.planets.B?.owner).toBe('p1');
+    expect(count(landed.state.planets.B?.garrison, 'militia')).toBe(2);
+  });
+
+  it('в известный пустой космос десант не отправляется', () => {
+    const s = world({ target: { owner: null } });
+    s.planets.B!.kind = 'empty';
+    expect(code(s, drop())).toBe('E_NOT_CAPTURABLE');
+    s.fog = {};
+    s.surveyed = { p1: { B: { kind: 'empty', at: 0 } } };
+    expect(code(s, drop())).toBe('E_NOT_CAPTURABLE');
+  });
+
+  it('неизвестную местность приказ не раскрывает, над пустым космосом десант разворачивается', () => {
+    const s = world({ target: { owner: null } });
+    s.planets.B!.kind = 'empty';
+    s.fog = {};
+    const { state, events } = advance(apply(s, drop()), 3);
+    expect(events.some((e) => e.type === 'planet.captured')).toBe(false);
+    expect(state.planets.A?.hangar?.find((sq) => sq.id === 'sq:a')?.cargo).toEqual([
+      { unit: 'militia', count: 2 },
+    ]);
+  });
+
+  it('мир перешёл к мирному соседу за время полёта — десант возвращается с бойцами', () => {
+    const s = world();
+    s.players.p3 = player('p3');
+    setStance(s, 'p1', 'p3', 'peace');
+    const air = apply(s, drop());
+    const { state } = advance({
+      ...air, planets: { ...air.planets, B: { ...air.planets.B!, owner: 'p3' } },
+    }, 3);
+    expect(state.planets.B).toMatchObject({ owner: 'p3', garrison: [] });
+    expect(state.planets.B?.beachheads).toBeUndefined();
+    expect(state.planets.A?.hangar?.find((sq) => sq.id === 'sq:a')?.cargo).toEqual([
+      { unit: 'militia', count: 2 },
+    ]);
+  });
+
+  it('при захвате порта потери его ангара засчитываются прежнему владельцу', () => {
+    const s = world({ target: { buildings: ['spaceport'] } });
+    s.planets.B!.hangar = [{ id: 'sq:enemy', units: [{ unit: 'bomber', count: 4 }] }];
+    const { state, events } = advance(apply(s, drop()), 2);
+    expect(state.planets.B).toMatchObject({ owner: 'p1', hangar: [] });
+    expect(events.filter((e) => e.type === 'shuttle.lost').map((e) => e.payload)).toEqual([
+      { baseId: 'B', baseKind: 'planet', owner: 'p2', count: 4 },
+    ]);
+  });
+
+  it('при совместном штурме мир получает первый десант, выжившие союзники пополняют гарнизон', () => {
+    const s = world({ target: { garrison: [['militia', 1]] } });
+    s.players.p3 = player('p3');
+    setStance(s, 'p1', 'p3', 'alliance');
+    s.planets.C = planet('C', 'p3', 50, { buildings: ['spaceport'], hangar: 4 });
+    // У союзника путь вдвое короче. Он высаживается первым, хотя приказ отдан позже.
+    const join = {
+      ...order('shuttle.strike', { planetId: 'C', squadronId: 'sq:a', targetPlanetId: 'B' }),
+      playerId: 'p3',
+    };
+    const { state, events } = advance(apply(s, [...drop(), join]), 40);
+    expect(events.filter((e) => e.type === 'battle.joined')).toHaveLength(1);
+    expect(state.planets.B?.owner).toBe('p3');
+    expect(state.planets.B?.beachheads).toBeUndefined();
+    expect(count(state.planets.B?.garrison, 'militia')).toBe(4);
+  });
+
   it('ПУСТОЙ ЧУЖОЙ МИР БЕРЁТСЯ СРАЗУ: десант становится гарнизоном, боя нет', () => {
     const { state, events } = advance(apply(world(), drop()), 2);
     expect(state.planets.B?.owner).toBe('p1');
@@ -409,6 +486,32 @@ describe('SHU-5.2 — челнок строится с бойцом внутри
 });
 
 describe('подкрепление берегу без боя (замечание Codex на #1409)', () => {
+  it('плацдарм союзника на пустой планете не создаёт фиктивную победу над гарнизоном', () => {
+    const s = world();
+    s.players.p3 = player('p3');
+    setStance(s, 'p1', 'p3', 'alliance');
+    setStance(s, 'p2', 'p3', 'peace');
+    s.planets.B!.beachheads = [{ owner: 'p3', units: [{ unit: 'tank', count: 1, hp: 15 }] }];
+    const { state, events } = advance(apply(s, drop()), 2);
+    expect(events.filter(e => e.type === 'battle.started')).toEqual([]);
+    expect(events.filter(e => e.type === 'planet.captured')).toHaveLength(1);
+    expect(state.planets.B?.owner).toBe('p1');
+    expect(state.planets.B?.beachheads).toBeUndefined();
+    expect(state.planets.B?.garrison).toContainEqual({ unit: 'tank', count: 1, hp: 15 });
+    expect(count(state.planets.B?.garrison, 'militia')).toBe(2);
+  });
+
+  it('если гарнизон ушёл, прежний десант и подкрепление занимают мир вместе', () => {
+    const s = world();
+    s.planets.B!.beachheads = [{ owner: 'p1', units: [{ unit: 'tank', count: 1, hp: 15 }] }];
+    const { state, events } = advance(apply(s, drop()), 2);
+    expect(events.some((e) => e.type === 'battle.started')).toBe(false);
+    expect(state.planets.B?.owner).toBe('p1');
+    expect(state.planets.B?.beachheads).toBeUndefined();
+    expect(state.planets.B?.garrison).toContainEqual({ unit: 'tank', count: 1, hp: 15 });
+    expect(count(state.planets.B?.garrison, 'militia')).toBe(2);
+  });
+
   it('челнок довёз войска к своему берегу, стоящему без боя, — штурм продолжается', () => {
     const s = world({ target: { garrison: [['militia', 2]] } });
     // Свой берег на земле без боя — так остаётся плацдарм после ничьей.

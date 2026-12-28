@@ -113,6 +113,23 @@ const payloads = (events: DomainEvent[], type: string) =>
   events.filter((e) => e.type === type).map((e) => e.payload as Record<string, unknown>);
 
 describe('посадка на борт не уводит трюм в минус (замечание Codex на #1409)', () => {
+  it('если гарнизон исчез до высадки, свой старый плацдарм остаётся вместе с подкреплением', () => {
+    const kernel = createKernel([orbitalModule, combatModule]);
+    const a = fleet('A', 'p1', [['fighter', 1]], stacks([['marine', 2]]));
+    const st = world([a], [['militia', 1]]);
+    const veteran = { unit: 'marine', count: 1, hp: 7, battles: 3 };
+    st.planets.P!.beachheads = [{ owner: 'p1', units: [veteran] }];
+    const s = structuredClone(okApply(kernel.applyAction(st, assault('A'), ctx(0))).state);
+    s.planets.P!.garrison = [];
+    const r = okAdvance(kernel.advanceTo(s, ctx(LANDED)));
+    expect(payloads(r.events, 'planet.captured')).toHaveLength(1);
+    expect(r.state.planets.P!.owner).toBe('p1');
+    expect(r.state.planets.P!.beachheads).toBeUndefined();
+    expect(r.state.planets.P!.garrison).toContainEqual(veteran);
+    expect(marines(r.state.planets.P!.garrison)).toBe(3);
+    expect(marines(r.state.fleets.A?.landing)).toBe(0);
+  });
+
   it('при частичном возврате союзников делит здоровье между трюмом и гарнизоном', () => {
     const kernel = createKernel([orbitalModule, combatModule, interceptModule]);
     const a = fleet('A', 'p1', [['fighter', 1]], stacks([['marine', 2]]));
@@ -357,6 +374,21 @@ describe('захват и продолжение штурма — берегам
     const s = siege([['marine', 1]], [['p1', [['marine', 6]]]], [['p3', [['marine', 2]]]], true);
     const r = run(s);
     expect(r.state.planets.P?.owner).toBe('p1');
+  });
+
+  it('возврат после перемирия не забирает первенство у десанта, продолжавшего штурм', () => {
+    const s = siege([['militia', 1]], [['p1', [['marine', 6]]]], [['p3', [['marine', 2]]]], true);
+    setStance(s, 'p3', 'p0', 'war');
+    s.fleets.A = fleet('A', 'p3', [['transport', 1]], stacks([['marine', 1]]));
+    // Подкрепление к старому плацдарму успевает раньше следующего залпа p1.
+    s.battles.b1!.sides[0]!.nextAttackAt = LANDED + 1;
+    s.scheduled[0]!.at = LANDED + 1;
+    const started = okApply(siegeKernel.applyAction(s, assault('A', 'p3'), ctx(0)));
+    const r = run(started.state);
+    expect(payloads(r.events, 'battle.joined').map(p => p.owner)).toEqual(['p3']);
+    expect(payloads(r.events, 'planet.captured').map(p => p.owner)).toEqual(['p1']);
+    expect(r.state.planets.P!.owner).toBe('p1');
+    expect(marines(r.state.planets.P!.garrison)).toBe(6);
   });
 
   it('гарнизон жив, один берег выбит — бой продолжают уцелевшие берега этого боя', () => {

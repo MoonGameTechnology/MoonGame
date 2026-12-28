@@ -8,6 +8,7 @@ import {
   sameLane,
   trunkOccupancies,
   trunkPosAt,
+  withdrawalContact,
 } from '../util/combat';
 import { isMineFleet } from '../state/minefields';
 import { peek } from '../util/draft';
@@ -90,8 +91,11 @@ function scanLaneIntercepts(h: HandlerContext, fleetId: string): void {
       let dStart = posAt(occA, start) - posAt(occB, start);
       for (const end of [...breaks, hi]) {
         const dEnd = posAt(occA, end) - posAt(occB, end);
-        if (Math.abs(dStart) <= INTERCEPT_TOL) tc = start;
-        else if (Math.abs(dEnd) <= INTERCEPT_TOL) tc = end;
+        if (Math.abs(dStart) <= INTERCEPT_TOL) {
+          // Ignore just the shared origin. A change of pace at the border
+          // can still bring the pursuer back into contact on this leg.
+          if (!withdrawalContact(fleet, other, start)) tc = start;
+        } else if (Math.abs(dEnd) <= INTERCEPT_TOL) tc = end;
         else if (dStart < 0 !== dEnd < 0) {
           tc = start + ((end - start) * Math.abs(dStart)) / (Math.abs(dStart) + Math.abs(dEnd));
         }
@@ -170,7 +174,7 @@ function scanTrunkIntercepts(h: HandlerContext, fleetId: string): void {
 export const interceptModule: GameModule = {
   id: 'intercept',
   // 1.3.0: две стоящие точки не встречаются, если одна из них — мина (SM-3.6).
-  version: '1.3.0',
+  version: '1.3.1',
   setup(api) {
     // Lane combat: a fleet just began a leg / parked on a lane → look for a hostile
     // fleet it will cross ON the lane (not only at a node), or on a trunk it shares with

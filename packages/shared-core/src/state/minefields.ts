@@ -65,15 +65,17 @@ export function mineDetectionRange(mine: Pick<Fleet, 'units'>, data: GameData): 
  * её не раскрывают — иначе мина перестала бы быть ловушкой. Свои мины и ракеты сенсором
  * не служат: у боеприпаса нет глаз (SM-3.7b).
  */
-export function mineFleetVisible(state: GameState, mine: Fleet, viewer: string, data: GameData): boolean {
+export function mineFleetVisible(
+  state: GameState, mine: Fleet, viewer: string, data: GameData, now = state.time,
+): boolean {
   if (mine.owner === viewer) return true;
-  const at = fleetPositionAt(state, mine, state.time);
+  const at = fleetPositionAt(state, mine, now);
   if (!at) return false;
   const reach = mineDetectionRange(mine, data);
   return recordValues(state.fleets).some((f) => {
     if (f.owner !== viewer || !f.units.some((u) => u.count > 0)) return false;
     if (isMineFleet(f, data) || isMissileFleet(f, data)) return false;
-    const pos = fleetPositionAt(state, f, state.time);
+    const pos = fleetPositionAt(state, f, now);
     return !!pos && (pos.x - at.x) ** 2 + (pos.y - at.y) ** 2 <= reach ** 2;
   });
 }

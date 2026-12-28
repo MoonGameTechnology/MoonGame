@@ -134,16 +134,16 @@ Recovery-письма обоих хостов форматирует `scripts/re
 | 6 | `integration` | `integration.ts` | — | `planet.captured`, `integration.complete`, `planet.destroyed` | `economy.production`, `construction.requirement` | — | sched: `integration.complete` |
 | 7 | `hunger` | `hunger.ts` | — | — | `combat.damage` | — | — |
 | 8 | `economy` | `economy.ts` | — | `time.advanced` | `time.stop` | — | — |
-| 9 | `movement` | `movement.ts` | `fleet.move`, `fleet.stop` | `fleet.split`, `fleet.arrival`, `diplomacy.changed`, `fleet.paceChanged` | — | `fleet.course`, `fleet.reconcileVisibility` | `fleet.halted`, `fleet.leg`, `fleet.parked`, `fleet.departed`, `fleet.fork`, `fleet.arrived`, `fleet.transit`, `fleet.stranded` · sched: `fleet.arrival` |
+| 9 | `movement` | `movement.ts` | `fleet.move`, `fleet.stop` | `fleet.split`, `fleet.arrival`, `diplomacy.changed`, `fleet.paceChanged`, `fleet.instantRepaired` | — | `fleet.course`, `fleet.reconcileVisibility` | `fleet.halted`, `fleet.leg`, `fleet.parked`, `fleet.departed`, `fleet.fork`, `fleet.arrived`, `fleet.transit`, `fleet.stranded` · sched: `fleet.arrival` |
 | 10 | `hero` | `hero.ts` + `hero/` | `hero.ability`, `hero.spawn`, `hero.equip`, `hero.unequip`, `hero.install`, `hero.uninstall`, `hero.flagship`, `hero.mobilization.cancel` | `fleet.arrived`, `fleet.departed`, `fleet.bombard`, `battle.started`, `planet.captured`, `hero.siege.due`, `hero.path.expire`, `unit.died`, `fleet.destroyed`, `fleet.transit`, `fleet.fork`, `hero.respawn`, `hero.mobilization.complete`, `hero.mobilization.pump` | `fleet.speed`, `combat.damage`, `salvage.share` | `hero.casualty` | `hero.spawned`, `hero.recruited`, `hero.died`, `hero.siege.broken`, `hero.path.created`, `hero.path.expired`, `planet.destroyed`, `hero.siege.started`, `hero.siege.done`, `hero.ability.used`, `hero.respawned`, `hero.equipped`, `hero.unequipped`, `hero.installed`, `hero.uninstalled`, `hero.mobilization.started`, `hero.mobilization.cancelled`, `hero.flagship.changed`, `construction.queue.pump` · sched: `hero.mobilization.complete`, `hero.mobilization.pump`, `hero.respawn`, `hero.path.expire`, `hero.siege.due` |
 | 11 | `heroEffects` | `heroEffects.ts` | — | — | `combat.damage.parallel`, `combat.damage` | `hero.effect.recall`, `hero.effect.aura`, `hero.effect.reveal`, `hero.effect.jump`, `hero.effect.decoy` | `hero.recalled`, `hero.jumped`, `hero.decoyed`, `hero.aura`, `hero.revealed` |
-| 12 | `orbital` | `orbital.ts` | `fleet.orbit`, `fleet.bombard` | `fleet.arrived`, `fleet.leg`, `time.advanced`, `time.stopped` | `time.stop` | — | `aa.fired`, `planet.bombarded`, `fleet.orbit`, `fleet.bombard` |
-| 13 | `combat` | `combat.ts` | `fleet.assault`, `fleet.retreat`, `battle.retreat`, `battle.attack` | `fleet.arrived`, `fleet.transit`, `diplomacy.changed`, `fleet.intercept`, `fleet.meet`, `player.eliminated`, `assault.landed`, `fleet.departed`, `beachhead.landed`, `combat.clocks.restore`, `combat.tick`, `fleet.launched`, `fleet.split`, `fleet.joined`, `hero.spawned`, `hero.respawned`, `pve.wave.spawned` | `fleet.speed` | `battle.pullIn`, `battle.standUp` | `battle.started`, `battle.joined`, `assault.landing`, `assault.interrupted`, `assault.cancelled`, `assault.ashore`, `beachhead.landed`, `planet.captured`, `fleet.destroyed`, `battle.resolved`, `fleet.retreated`, `combat.round` · sched: `combat.tick`, `combat.clocks.restore`, `assault.landed` |
+| 12 | `orbital` | `orbital.ts` | `fleet.orbit`, `fleet.bombard` | `fleet.split`, `unit.died`, `planet.captured`, `diplomacy.changed`, `fleet.arrived`, `fleet.leg`, `time.advanced`, `time.stopped` | `time.stop` | — | `aa.fired`, `planet.bombarded`, `fleet.orbit`, `fleet.bombard` |
+| 13 | `combat` | `combat.ts` | `fleet.assault`, `fleet.retreat`, `battle.retreat`, `battle.attack` | `fleet.arrived`, `fleet.transit`, `diplomacy.changed`, `fleet.intercept`, `fleet.meet`, `player.eliminated`, `assault.landed`, `fleet.departed`, `beachhead.landed`, `combat.clocks.restore`, `combat.tick`, `fleet.launched`, `fleet.split`, `fleet.joined`, `hero.spawned`, `hero.respawned`, `pve.wave.spawned` | `fleet.speed` | `battle.pullIn`, `battle.standUp` | `battle.started`, `battle.joined`, `assault.landing`, `assault.interrupted`, `assault.cancelled`, `assault.ashore`, `beachhead.landed`, `planet.captured`, `fleet.destroyed`, `fleet.disengaged`, `battle.resolved`, `fleet.retreated`, `combat.round` · sched: `combat.tick`, `combat.clocks.restore`, `assault.landed` |
 | 14 | `veteran` | `veteran.ts` | — | — | `combat.damage`, `combat.mitigation` | — | — |
 | 15 | `intercept` | `intercept.ts` | — | `fleet.leg`, `fleet.parked`, `battle.started` | — | — | sched: `fleet.intercept`, `fleet.meet` |
 | 16 | `capture-on-arrival` | `captureOnArrival.ts` | — | `fleet.arrived`, `fleet.transit` | — | — | `planet.captured` |
 | 17 | `salvage` | `salvage.ts` | — | `unit.died`, `battle.resolved`, `station.destroyed`, `time.advanced` | — | — | `salvage.paid` |
-| 18 | `construction` | `construction.ts` + `construction/` | `building.construct`, `building.upgrade`, `building.repair`, `unit.build`, `construction.cancel`, `construction.resume` | `construction.complete`, `construction.queue.pump`, `building.repair.complete`, `station.destroyed`, `control.changed`, `planet.captured`, `combat.round`, `planet.bombarded`, `time.advanced` | `combat.mitigation` | `building.damage`, `construction.impact`, `construction.delay` | `construction.queued`, `construction.queue.dropped`, `construction.started`, `building.destroyed`, `construction.cancelled`, `construction.resumed`, `building.constructed`, `building.upgraded`, `unit.built`, `hero.mobilization.pump`, `building.repair.started`, `building.repaired`, `fleet.arrived`, `fleet.parked` · sched: `construction.complete`, `construction.queue.pump`, `building.repair.complete` |
+| 18 | `construction` | `construction.ts` + `construction/` | `building.construct`, `building.upgrade`, `building.repair`, `unit.build`, `construction.cancel`, `construction.resume` | `construction.complete`, `construction.queue.pump`, `building.repair.complete`, `station.destroyed`, `control.changed`, `planet.captured`, `building.destroyed`, `combat.round`, `planet.bombarded`, `time.advanced` | `combat.mitigation` | `building.damage`, `construction.impact`, `construction.delay`, `fleet.hullMaintenance` | `construction.queued`, `construction.queue.dropped`, `construction.started`, `building.destroyed`, `construction.cancelled`, `construction.resumed`, `building.constructed`, `building.upgraded`, `unit.built`, `hero.mobilization.pump`, `building.repair.started`, `building.repaired`, `fleet.arrived`, `fleet.parked` · sched: `construction.complete`, `construction.queue.pump`, `building.repair.complete` |
 | 19 | `arsenal-sync` | `arsenalSync.ts` | `arsenal.sync` | — | — | — | — |
 | 20 | `station` | `station.ts` + `station/` | `station.deploy`, `station.repair` | `station.complete`, `station.repair.complete`, `construction.started`, `construction.cancelled`, `construction.resumed`, `time.advanced`, `building.constructed`, `building.upgraded`, `building.destroyed`, `fleet.destroyed`, `planet.captured`, `player.eliminated` | `combat.mitigation` | — | `fleet.parked`, `fleet.arrived`, `station.destroyed`, `station.deployed`, `station.completed`, `station.repair.started`, `station.repaired` · sched: `station.complete`, `station.repair.complete` |
 | 21 | `technology` | `technology.ts` | `technology.research`, `technology.boost`, `technology.queue`, `technology.dequeue`, `technology.queue.move` | `time.advanced`, `technology.complete`, `technology.queue.pump` | `construction.requirement`, `economy.production`, `control.limit`, `economy.unitUpkeep`, `fleet.speed`, `combat.damage.parallel` | `technology.grant` | `technology.research.started`, `technology.research.boosted`, `technology.researched`, `technology.queued`, `technology.dequeued`, `technology.queue.moved`, `technology.queue.dropped` · sched: `technology.complete`, `technology.queue.pump` |
@@ -158,7 +158,7 @@ Recovery-письма обоих хостов форматирует `scripts/re
 | 30 | `swarmJournal` | `swarmJournal.ts` | — | `shuttle.repelled` | — | — | `swarm.journal.entry` |
 | 31 | `missionFacts` | `missionFacts.ts` | — | `planet.captured`, `fleet.arrived`, `time.advanced` | — | — | `fleet.joined`, `refuge.found`, `evac.delivered` |
 | 32 | `victory` | `victory.ts` | — | `time.advanced`, `planet.captured`, `fleet.destroyed`, `battle.resolved`, `unit.built`, `pve.hold`, `pve.abandoned`, `extraction.delivered`, `extraction.lost`, `operation.completed`, `operation.lost` | — | — | `match.ended`, `player.eliminated` |
-| 33 | `fleet-ops` | `fleetOps.ts` | `fleet.launch`, `fleet.merge`, `fleet.split`, `fleet.engage` | `fleet.arrived`, `assault.landed`, `assault.interrupted`, `assault.cancelled`, `battle.resolved` | — | — | `fleet.launched`, `fleet.merge.pending`, `fleet.leg`, `fleet.split`, `mine.contact`, `battle.started` · sched: `fleet.arrival`, `combat.tick` |
+| 33 | `fleet-ops` | `fleetOps.ts` | `fleet.launch`, `fleet.merge`, `fleet.split`, `fleet.engage` | `fleet.arrived`, `assault.landed`, `assault.interrupted`, `assault.cancelled`, `fleet.disengaged`, `fleet.retreated`, `battle.resolved` | — | — | `fleet.launched`, `fleet.merge.pending`, `fleet.leg`, `fleet.split`, `mine.contact`, `battle.started` · sched: `fleet.arrival`, `combat.tick` |
 | 34 | `promotion` | `promotion.ts` | — | `unit.built` | `combat.damage` | — | — |
 | 35 | `auto-rally` | `autoRally.ts` | `rally.point` | `planet.captured`, `unit.built` | — | — | — |
 | 36 | `diplomacy` | `diplomacy.ts` | `diplomacy.declare`, `coalition.create`, `diplomacy.decline`, `diplomacy.withdraw`, `coalition.clock.rebase`, `coalition.leave`, `coalition.kick`, `coalition.edit`, `diplomacy.mapshare` | `coalition.departure.due`, `player.eliminated` | — | `diplomacy` | `diplomacy.changed`, `coalition.left`, `coalition.departure.scheduled`, `coalition.joined`, `diplomacy.offered`, `diplomacy.withdrawn`, `diplomacy.declined`, `coalition.updated`, `diplomacy.mapshare.changed`, `diplomacy.mapshare.offered` · sched: `coalition.departure.due` |
@@ -168,9 +168,9 @@ Recovery-письма обоих хостов форматирует `scripts/re
 | 40 | `market` | `market.ts` | `market.list`, `market.take`, `market.cancel` | — | — | — | `market.listed`, `market.traded`, `market.cancelled` |
 | 41 | `capital` | `capital.ts` | `capital.designate` | — | — | — | `capital.designated` |
 | 42 | `standing-orders` | `standingOrders.ts` | `order.auto`, `order.retreat`, `order.chain`, `chain.stamp` | `time.advanced` | — | — | — |
-| 43 | `shuttle` | `shuttle.ts` + `shuttle/` | `shuttle.strike`, `shuttle.patrol`, `shuttle.recall`, `shuttle.redirect`, `shuttle.hold`, `shuttle.relocate`, `shuttle.split`, `shuttle.merge`, `shuttle.load`, `shuttle.unload` | `shuttle.load.done`, `fleet.departed`, `shuttle.arrived`, `shuttle.patrol.resume`, `shuttle.chase`, `shuttle.patrol.tick`, `time.advanced`, `planet.captured`, `station.destroyed`, `pd.reload` | — | `missile.flew` | `shuttle.repelled`, `beachhead.landed`, `planet.captured`, `shuttle.landed`, `shuttle.lost`, `shuttle.diverted`, `shuttle.launched`, `fleet.destroyed`, `shuttle.missileDowned`, `shuttle.hit`, `shuttle.mineCleared`, `pd.mineCleared`, `shuttle.hold.ended`, `shuttle.intercepted`, `planet.bombarded`, `squadron.split`, `squadron.merged`, `shuttle.loaded`, `shuttle.unloaded`, `pd.fired`, `career.casualty` · sched: `shuttle.load.done`, `shuttle.arrived`, `shuttle.chase`, `shuttle.patrol.tick`, `shuttle.patrol.resume`, `pd.reload` |
-| 44 | `forced-march` | `forcedMarch.ts` | `fleet.forcemarch` | `time.advanced`, `fleet.arrived` | `fleet.speed` | — | `fleet.paceChanged` |
-| 45 | `instant-repair` | `instantRepair.ts` | `fleet.instantRepair`, `fleet.premiumRepair` | — | — | — | `fleet.instantRepaired` |
+| 43 | `shuttle` | `shuttle.ts` + `shuttle/` | `shuttle.strike`, `shuttle.patrol`, `shuttle.recall`, `shuttle.redirect`, `shuttle.hold`, `shuttle.relocate`, `shuttle.split`, `shuttle.merge`, `shuttle.load`, `shuttle.unload` | `shuttle.load.done`, `shuttle.lost`, `fleet.departed`, `fleet.merged`, `shuttle.arrived`, `shuttle.patrol.resume`, `shuttle.chase`, `shuttle.patrol.tick`, `building.destroyed`, `time.advanced`, `planet.captured`, `station.destroyed`, `pd.reload` | `time.stop` | `missile.flew`, `shuttle.resizeHangar` | `shuttle.repelled`, `beachhead.landed`, `planet.captured`, `shuttle.landed`, `shuttle.lost`, `shuttle.diverted`, `shuttle.launched`, `fleet.destroyed`, `shuttle.missileDowned`, `shuttle.hit`, `shuttle.mineCleared`, `pd.mineCleared`, `shuttle.hold.ended`, `shuttle.intercepted`, `planet.bombarded`, `squadron.split`, `squadron.merged`, `shuttle.loaded`, `shuttle.unloaded`, `pd.fired`, `career.casualty` · sched: `shuttle.load.done`, `shuttle.arrived`, `shuttle.chase`, `shuttle.patrol.tick`, `shuttle.patrol.resume`, `pd.reload` |
+| 44 | `forced-march` | `forcedMarch.ts` | `fleet.forcemarch` | `time.advanced`, `fleet.arrived` | `fleet.speed` | `fleet.marchWear` | `fleet.paceChanged` |
+| 45 | `instant-repair` | `instantRepair.ts` | `fleet.premiumRepair` (только хост) | — | — | — | `fleet.instantRepaired` |
 | 46 | `effects` | `effects.ts` | — | `planet.captured`, `time.advanced` | — | — | `effect.applied` |
 | 47 | `seatClaim` | `seatClaim.ts` | `seat.claim`, `seat.confirm`, `seat.release`, `seat.kick` | — | — | — | `seat.claimed`, `seat.seated`, `seat.released`, `seat.kicked` |
 | 48 | `visibility` | `visibility.ts` | — | `time.advanced`, `planet.captured`, `fleet.arrived`, `fleet.leg` | `time.stop` | — | — |
@@ -249,7 +249,7 @@ Recovery-письма обоих хостов форматирует `scripts/re
 | `battle.started` | `combat`, `fleet-ops` | `hero`, `intercept`, `rocketMines`, `cloak-field` |
 | `beachhead.landed` | `combat`, `shuttle` | `combat` |
 | `building.constructed` | `construction` | `station`, `swarmNet`, `espionage` |
-| `building.destroyed` | `construction` | `station`, `swarmNet` |
+| `building.destroyed` | `construction` | `construction`, `station`, `swarmNet`, `shuttle` |
 | `building.upgraded` | `construction` | `station` |
 | `capital.designated` | `capital` | `control`, `espionage` |
 | `career.casualty` | `shuttle` | — (сервер не рассылает его никому) |
@@ -320,21 +320,22 @@ Recovery-письма обоих хостов форматирует `scripts/re
 | `fleet.brood.grown` | `fleetBrood` | — |
 | `fleet.departed` | `movement` | `hero`, `combat`, `army`, `swarmNet`, `shuttle` |
 | `fleet.destroyed` | `combat`, `shuttle`, `minefield`, `rocketMines` | `hero`, `station`, `swarmNet`, `swarmAdapt`, `victory`, `rocketMines`, `rendezvous`, `extraction`, `operation`, `captive` |
+| `fleet.disengaged` | `combat` | `fleet-ops` |
 | `fleet.fork` | `movement` | `hero` |
 | `fleet.halted` | `movement` | — |
-| `fleet.instantRepaired` | `instant-repair` | — |
+| `fleet.instantRepaired` | `instant-repair` | `movement` |
 | `fleet.intercept` | `intercept`* | `combat`, `minefield` |
 | `fleet.joined` | `missionFacts` | `combat` |
 | `fleet.launched` | `fleet-ops` | `combat`, `fleetBrood` |
 | `fleet.leg` | `movement`, `fleet-ops` | `orbital`, `intercept`, `minefield`, `rocketMines`, `visibility` |
 | `fleet.meet` | `intercept`* | `combat`, `minefield` |
 | `fleet.merge.pending` | `fleet-ops` | — |
-| `fleet.merged` | `pve` | `swarmNet`, `swarmAdapt`, `rocketMines`, `rendezvous`, `extraction`, `operation`, `captive` |
+| `fleet.merged` | `pve` | `swarmNet`, `swarmAdapt`, `shuttle`, `rocketMines`, `rendezvous`, `extraction`, `operation`, `captive` |
 | `fleet.orbit` | `orbital` | — |
 | `fleet.paceChanged` | `forced-march` | `movement` |
 | `fleet.parked` | `movement`, `station`, `minefield`, `construction` | `intercept`, `rocketMines` |
-| `fleet.retreated` | `combat` | — |
-| `fleet.split` | `fleet-ops` | `movement`, `combat`, `swarmNet`, `operation` |
+| `fleet.retreated` | `combat` | `fleet-ops` |
+| `fleet.split` | `fleet-ops` | `movement`, `orbital`, `combat`, `swarmNet`, `operation` |
 | `fleet.stranded` | `movement` | — |
 | `fleet.transit` | `movement` | `hero`, `combat`, `capture-on-arrival`, `swarmNet`, `minefield` |
 | `hero.ability.used` | `hero` | — |
@@ -427,7 +428,7 @@ Recovery-письма обоих хостов форматирует `scripts/re
 | `shuttle.launched` | `shuttle` | `cloak-field` |
 | `shuttle.load.done` | `shuttle` (sched) | `shuttle` |
 | `shuttle.loaded` | `shuttle` | — |
-| `shuttle.lost` | `shuttle` | `pve` |
+| `shuttle.lost` | `shuttle` | `pve`, `shuttle` |
 | `shuttle.mineCleared` | `shuttle` | — |
 | `shuttle.missileDowned` | `shuttle` | — |
 | `shuttle.patrol.resume` | `shuttle`* | `shuttle` |
@@ -471,7 +472,7 @@ Recovery-письма обоих хостов форматирует `scripts/re
 | `trader.sold` | `trader` | — |
 | `trader.swapped` | `trader` | — |
 | `unit.built` | `construction` | `swarmNet`, `victory`, `promotion`, `auto-rally` |
-| `unit.died` | `minefield` | `hero`, `salvage`, `pve` |
+| `unit.died` | `minefield` | `hero`, `orbital`, `salvage`, `pve` |
 
 `*` у эмитента — событие ПЛАНИРУЕТСЯ (`h.schedule`), то есть срабатывает позже, в
 `advanceTo`, в порядке `(at, seq)`. Пустой столбец «слушают» — событие существует для

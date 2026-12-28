@@ -41,7 +41,7 @@ import { HOUR, data, type ChainStep } from './game';
 import { fxBlur, glowOn } from './graphicsPrefs';
 import { drawHolographicPing } from './holographicEffects';
 import { cam, visible, world } from './mapCamera';
-import { fleetSeen } from './mapFog';
+import { fleetSeen, missileEndpointSeen } from './mapFog';
 import { rememberMissileApproach, resetMissileApproaches } from './missileBursts';
 import { flightPointAt } from '../../packages/shared-core/src/state/fleetPosition';
 import { HOSTILE, LOCK, TAU, ownerColor } from './mapPalette';
@@ -87,19 +87,22 @@ export function drawMissiles(): void {
   const s = game.world();
   const cx = game.ctx();
   const ME = game.me();
-  const groups = new Map<string, { first: Fleet; count: number }>();
+  const groups = new Map<string, { first: Fleet; count: number; tracked: boolean }>();
   for (const f of Object.values(s.fleets)) {
     if (!f.flight || !isMissileFleet(f, data) || !fleetSeen(f)) continue;
     // Each missile is simulated separately. Only identical visible flight legs
     // share a marker; intercepting or redirecting a missile updates the next frame.
     const { from, to, departedAt, arrivesAt } = f.flight;
-    rememberMissileApproach(f.id, from, to, flightPointAt(f.flight, game.now()), ownerColor(f.owner));
-    const key = JSON.stringify([f.owner, f.units[0]?.unit, from.x, from.y, to.x, to.y, departedAt, arrivesAt]);
+    const tracked = missileEndpointSeen(f);
+    const position = flightPointAt(f.flight, game.now());
+    const end = tracked ? to : position;
+    rememberMissileApproach(f.id, from, end, position, ownerColor(f.owner));
+    const key = JSON.stringify([f.owner, f.units[0]?.unit, from.x, from.y, end.x, end.y, departedAt, tracked ? arrivesAt : null]);
     const group = groups.get(key);
     if (group) group.count++;
-    else groups.set(key, { first: f, count: 1 });
+    else groups.set(key, { first: f, count: 1, tracked });
   }
-  for (const { first: f, count } of groups.values()) {
+  for (const { first: f, count, tracked } of groups.values()) {
     const at = fleetPos(f);
     if (!at) continue;
     const c = world(at);
@@ -107,12 +110,15 @@ export function drawMissiles(): void {
     const flight = f.flight!;
     const colour = ownerColor(f.owner);
     const unit = f.units[0]!.unit;
-    const to = world(flight.to);
-    drawMissile(cx, c, to, colour, unit, undefined, count, () => strokeAttackPath(cx, [c, to], game.clock()));
+    // Keep the observed heading without tracing a line to the hidden destination.
+    const to = world(tracked ? flight.to : { x: 2 * at.x - flight.from.x, y: 2 * at.y - flight.from.y });
+    drawMissile(cx, c, to, colour, unit, undefined, count, () => {
+      if (tracked) strokeAttackPath(cx, [c, to], game.clock());
+    });
     if (cam.scale >= 0.8) {
       const ownLabel = unit === 'cruise_missile' ? t('map.flight.cruiseShort') : displayUnit(unit);
       const label = f.owner === ME ? ownLabel : t('mine.incoming');
-      queueFlightTag({ at: c, name: label, count, colour, eta: flightEta(flight.arrivesAt - game.now()) });
+      queueFlightTag({ at: c, name: label, count, colour, ...(tracked && { eta: flightEta(flight.arrivesAt - game.now()) }) });
     }
   }
 }

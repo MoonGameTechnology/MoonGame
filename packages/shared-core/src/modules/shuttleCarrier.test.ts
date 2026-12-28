@@ -191,6 +191,72 @@ describe('носитель — перегрузка челноков (прави
     expect(cancelled.fleets.CV!.aircraftLoading).toBeUndefined();
   });
 
+  it('releases all boarding places at capture, before the original deadline', () => {
+    const s = world();
+    s.planets.FWD = { ...planet('FWD', 'p1', 900, true), hangar: [
+      { id: 'sq:4', units: [{ unit: 'interceptor', count: 1 }] },
+    ] };
+    s.fleets.CV2 = { ...s.fleets.CV!, id: 'CV2', location: 'FWD' };
+    const loading = apply(apply(s, loadOne()), loadOne('sq:2'));
+    const captured = structuredClone(apply(loading, loadOne('sq:4', 'CV2')));
+    captured.planets.HOME!.owner = 'p2';
+    captured.scheduled.push({
+      id: 'capture', seq: 4, at: 60_000, type: 'planet.captured',
+      payload: { planetId: 'HOME', from: 'p1', to: 'p2' },
+    });
+    const after = advance(captured, 0.25);
+    expect(ashore(after)).toBe(0);
+    expect(after.fleets.CV!.aircraftLoading).toBeUndefined();
+    const done = advance(after, 0.25);
+    expect(aboard(done)).toBe(0);
+    expect(aboard(done, 'CV2')).toBe(1);
+  });
+
+  it('does not board from a destroyed hangar, even if its loss and loading share a timestamp', () => {
+    const s = world();
+    const sim = createKernel([shuttleModule, {
+      id: 'wreck', version: '1.0.0', setup(api) {
+        api.on('wreck.port', (_event, h) => { h.state.planets.HOME!.buildings = []; });
+      },
+    }]);
+    s.scheduled.push({ id: 'wreck', seq: 0, at: 1_800_000, type: 'wreck.port', payload: {} });
+    s.scheduleSeq = 1;
+    const loading = sim.applyAction(s, loadOne(), at(s));
+    if (!loading.ok) throw new Error(loading.code);
+    const end = sim.advanceTo(loading.state, { now: 1_800_000, data });
+    if (!end.ok) throw new Error(end.code);
+    expect(aboard(end.state)).toBe(0);
+    expect(end.events.some(e => e.type === 'shuttle.loaded')).toBe(false);
+    expect(end.state.fleets.CV!.aircraftLoading).toBeUndefined();
+    expect(code(end.state, loadOne('sq:2'))).toBe('E_NO_CAPACITY');
+  });
+
+  it('a destroyed carrier leaves the boarding wing free for another carrier and its own deadline', () => {
+    const s = world();
+    s.fleets.CV2 = { ...s.fleets.CV!, id: 'CV2' };
+    const pending = structuredClone(advance(apply(s, loadOne()), 0.25));
+    delete pending.fleets.CV;
+    const replacement = apply(pending, loadOne('sq:1', 'CV2'));
+    const firstDeadline = advance(replacement, 0.25);
+    expect(aboard(firstDeadline, 'CV2')).toBe(0);
+    expect(ashore(firstDeadline)).toBe(3);
+    const secondDeadline = advance(firstDeadline, 0.25);
+    expect(aboard(secondDeadline, 'CV2')).toBe(1);
+    expect(ashore(secondDeadline)).toBe(2);
+  });
+
+  it('only boards complete wings that still fit after losing a carrier hull', () => {
+    const s = world();
+    s.planets.HOME!.hangar![1]!.units[0]!.count = 2;
+    const loading = structuredClone(apply(apply(s, loadOne()), loadOne('sq:2')));
+    loading.fleets.CV!.units[0]!.count = 1; // 2 places left for 1+2 aircraft
+    const done = advance(loading, 0.5);
+    expect(done.fleets.CV!.hangar?.map(sq => sq.id)).toEqual(['sq:1']);
+    expect(done.fleets.CV!.aircraftLoading).toBeUndefined();
+    expect(done.planets.HOME!.hangar?.find(sq => sq.id === 'sq:2')?.units[0]?.count).toBe(2);
+    expect(aboard(done) + ashore(done)).toBe(4);
+  });
+
   it('челноки переходят из порта на борт и обратно', () => {
     let s = load(world(), 2);
     expect(aboard(s)).toBe(2);

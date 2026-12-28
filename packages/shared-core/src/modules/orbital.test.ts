@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { createKernel } from '../kernel/kernel';
+import { applyDamage } from '../util/combat';
 import type { GameModule } from '../kernel/module';
 import { combatModule } from './combat';
+import { fleetOpsModule } from './fleetOps';
 import { orbitalModule } from './orbital';
 import { interceptModule } from './intercept';
 import { economyModule } from './economy';
@@ -27,6 +29,7 @@ const dataLiteral = {
   version: '0.1.0',
   resources: ['metal'],
   units: {
+    scout: { faction: 'x', domain: 'space', stats: { attack: 1, defense: 1, speed: 10, hp: 20 }, orbitalBombardment: false },
     cruiser: { faction: 'x', domain: 'space', stats: { attack: 10, defense: 6, speed: 6, hp: 40 } },
     aa: {
       faction: 'x',
@@ -159,6 +162,61 @@ describe('orbital — bombardment toggle (fleet.bombard)', () => {
     const r = okApply(kernel.applyAction(st, bombard('F', true), ctx));
     expect(r.state.fleets.F?.bombarding).toBe(true);
     expect(r.events.map((e) => e.type)).toContain('fleet.bombard');
+  });
+
+  it('a scout cannot carry a bombardment deadline through a split and an immediate merge', () => {
+    const kernel = createKernel([fleetOpsModule, orbitalModule]);
+    const st = stateWith({
+      planets: [planet('P', 'p2')],
+      fleets: [fleet('F', 'p1', 'P', [['cruiser', 1], ['scout', 1]], { orbit: 'near' })],
+    });
+    const ordered = okApply(kernel.applyAction(st, bombard('F', true), ctx));
+    const now = HOUR - 1;
+    const ready = okAdvance(kernel.advanceTo(ordered.state, at(now)));
+    const split = okApply(kernel.applyAction(ready.state, {
+      type: 'fleet.split', id: 'split', playerId: 'p1', issuedAt: now,
+      payload: { fleetId: 'F', take: [{ unit: 'cruiser', count: 1 }] },
+    }, at(now)));
+    const detached = Object.keys(split.state.fleets).find(id => id !== 'F')!;
+    const merged = okApply(kernel.applyAction(split.state, {
+      type: 'fleet.merge', id: 'merge', playerId: 'p1', issuedAt: now,
+      payload: { from: detached, into: 'F' },
+    }, at(now)));
+    const after = okAdvance(kernel.advanceTo(merged.state, at(HOUR)));
+    expect(after.events.some(e => e.type === 'planet.bombarded')).toBe(false);
+    expect(split.state.fleets.F?.bombarding).toBe(false);
+    expect(split.state.fleets.F?.bombardNextAt).toBeUndefined();
+    expect(split.events.filter(e => e.type === 'fleet.bombard')).toMatchObject([
+      { payload: { fleetId: 'F', on: false } },
+    ]);
+  });
+
+  it('an external hit clears the order immediately only if the last gun was lost', () => {
+    const strike: GameModule = {
+      id: 'test-strike',
+      version: '1.0.0',
+      setup(api) {
+        api.onAction('test.strike', (_action, h) => {
+          const f = h.state.fleets.F!;
+          f.units = applyDamage(h, f.units, 10, h.ctx.data, { fleetId: f.id, owner: f.owner });
+        });
+      },
+    };
+    const kernel = createKernel([orbitalModule, strike]);
+    for (const lost of ['cruiser', 'scout']) {
+      const f = fleet('F', 'p1', 'P', [['cruiser', 1], ['scout', 1]], { orbit: 'near' });
+      f.units.find(s => s.unit === lost)!.hp = 1;
+      const st = stateWith({ planets: [planet('P', 'p2')], fleets: [f] });
+      const ordered = okApply(kernel.applyAction(st, bombard('F', true), ctx));
+      const hit = okApply(kernel.applyAction(ordered.state, {
+        type: 'test.strike', id: 'hit', playerId: 'p2', issuedAt: 0, payload: {},
+      }, ctx));
+      expect(hit.events).toContainEqual(expect.objectContaining({
+        type: 'unit.died', payload: expect.objectContaining({ unit: lost }),
+      }));
+      expect(hit.state.fleets.F?.bombarding).toBe(lost === 'scout');
+      expect(hit.state.fleets.F?.bombardNextAt).toBe(lost === 'scout' ? HOUR : undefined);
+    }
   });
 
   it('rejects bombarding when not in orbit, your own world, or with no ships', () => {

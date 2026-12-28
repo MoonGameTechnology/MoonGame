@@ -191,22 +191,24 @@ export function dischargeOvercharges(h: HandlerContext, battleId: string): void 
     );
     if (targets.length === 0) continue;
     delete fleet.overcharge;
-    // Урон заряда переводится в долю ТЕКУЩЕГО залпа только для раскладки по целям: доля ×
-    // залп снова даёт ровно `charge.damage`. Флот, которому нечем стрелять, разрядиться не может.
-    const volley = targetedVolley(
-      sideUnits(h.state, side.ref) ?? [],
-      sideUnits(h.state, targets[0]!.ref) ?? [],
-      h.ctx.data,
-      'attack',
-      battleLineShare(h.state, battle, side),
-    ).total;
+    // The current volley only normalizes the stored damage for distribution. A fleet
+    // with zero attack can still have earned a charge from return fire.
+    const first = sideUnits(h.state, targets[0]!.ref) ?? [];
+    const line = battleLineShare(h.state, battle, side);
+    const volleyFor = (role: FireRole) => targetedVolley(fleet.units, first, h.ctx.data, role, line).total;
+    let role: FireRole = 'attack';
+    let volley = volleyFor(role);
+    if (!(volley > 0)) {
+      role = 'defense';
+      volley = volleyFor(role);
+    }
     if (!(volley > 0)) continue;
     const { left } = fireWithOverflow(
       h,
       battle,
       side,
       targets,
-      'attack',
+      role,
       charge.damage / volley,
       new Map(),
     );

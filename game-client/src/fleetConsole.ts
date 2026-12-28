@@ -45,8 +45,8 @@ export interface VitalView {
 
 const VITAL_ICON: Record<VitalView['stat'], HoloIcon> = { hull: 'heart', shield: 'diamond' };
 
-/** Корпус и щит; `extra` — кнопки ремонта хозяина, встают за полосами. */
-export function vitalsHtml(rows: readonly VitalView[], extra = ''): string {
+/** Корпус и щит в шапке окна флота. */
+export function vitalsHtml(rows: readonly VitalView[]): string {
   return (
     `<div class="fc-vitals">` +
     rows
@@ -61,7 +61,6 @@ export function vitalsHtml(rows: readonly VitalView[], extra = ''): string {
           `</button>`,
       )
       .join('') +
-    (extra ? `<span class="fc-repair">${extra}</span>` : '') +
     `</div>`
   );
 }

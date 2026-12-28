@@ -7,6 +7,7 @@ import type { AdvanceResult, Context, MatchConfig } from '../action/types';
 import { deepFreeze } from '../util/clone';
 import { MS_PER_HOUR } from '../util/time';
 import { movementModule } from './movement';
+import { shuttleModule } from './shuttle';
 
 // pveModule — общий NPC-враг, приходящий волнами по расписанию (PVE-3). Мир собран
 // из одного модуля: это и есть доказательство изоляции (модуль ни от кого не зависит).
@@ -16,6 +17,7 @@ const data: GameData = parseGameData({
   resources: ['metal'],
   units: {
     drone: { faction: 'swarm', stats: { attack: 3, defense: 1, speed: 10 } },
+    escort: { faction: 'swarm', stats: { attack: 3, defense: 1, speed: 10, pointDefense: 6 } },
     hunter: { faction: 'swarm', stats: { attack: 9, defense: 4, speed: 40 } },
     spore: { faction: 'swarm', domain: 'ground', stats: { attack: 5, defense: 2, speed: 0 } },
   },
@@ -196,6 +198,32 @@ describe('pveModule — волны (PVE-3)', () => {
     expect(state.fleets['pve:wave:1']?.units).toEqual([{ unit: 'drone', count: 5 }]);
     expect(state.fleets['pve:wave:1']?.landing).toEqual([{ unit: 'spore', count: 1 }]);
     expect(state.fleets.start).toBeDefined();
+  });
+
+  it('волна сохраняет самый поздний срок залпа ПВО кораблей из улья', () => {
+    const minute = MS_PER_HOUR / 60;
+    const before = ok(advance(359 * minute, 'waves', seeded()));
+    for (const [id, ready] of [['a', 375], ['b', 367]] as const) {
+      before.fleets[id] = {
+        id, owner: 'swarm', location: 'hive', movement: null, traits: ['rally'],
+        units: [{ unit: 'escort', count: 1 }], pdCooldownUntil: ready * minute,
+      };
+    }
+    before.strikes = [{
+      id: 'raid', owner: 'human', base: { kind: 'planet', id: 'home' }, squadronId: 'sq',
+      units: [{ unit: 'hunter', count: 5 }], target: { kind: 'point' }, to: { x: 10, y: 0 },
+      leg: 'patrol', departedAt: before.time, arrivesAt: 400 * minute,
+    }];
+    const sim = createKernel([pveModule, shuttleModule]);
+    const waiting = sim.advanceTo(before, ctx(375 * minute - 1, 'waves'));
+    if (!waiting.ok) throw new Error(waiting.code);
+    expect(waiting.events.some(e => e.type === 'pd.fired')).toBe(false);
+    expect(waiting.state.fleets['pve:wave:1']?.pdCooldownUntil).toBe(375 * minute);
+    const fired = sim.advanceTo(waiting.state, ctx(375 * minute, 'waves'));
+    if (!fired.ok) throw new Error(fired.code);
+    expect(fired.events.filter(e => e.type === 'pd.fired')).toMatchObject([
+      { payload: { fleetId: 'pve:wave:1', strikeId: 'raid', damage: 12 } },
+    ]);
   });
 
   it('улей потерян — волна рождается в мире Роя, самом дальнем от игроков', () => {

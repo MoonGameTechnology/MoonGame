@@ -19,6 +19,7 @@ import {
   orderSpec,
   ownedPlanet,
   parkActive,
+  productionBlocker,
   requireUnlocked,
   slotsAt,
   startNextAfter,
@@ -30,7 +31,6 @@ import { FORTRESS_CORE, buildingRepairQuote } from '../../state/fortress';
 import {
   GROUND_FACILITY,
   hasGroundFacility,
-  missileProductionBlocker,
   unitBuildSiteBlocker,
   unitYardLevelBlocker,
 } from '../../state/buildFacilities';
@@ -463,8 +463,7 @@ export function registerUnitOrders(api: ModuleSetupApi): void {
     } else if (site.kind === 'unit' && typeof site.unit === 'string') {
       // Resuming starts the build again, so it passes the order's gate (BAL-19).
       requireUnlocked(h, action.playerId, 'unit', site.unit, planet.id);
-      const def = h.ctx.data.units[site.unit];
-      const facility = def && missileProductionBlocker(planet, def);
+      const facility = productionBlocker(planet, h.ctx.data, site);
       if (facility) return h.reject(facility);
     }
     // BLD-1: возобновление — это СТАРТ, а полоса одна. В очередь его не ставим:
@@ -485,6 +484,7 @@ export function registerUnitOrders(api: ModuleSetupApi): void {
       planetId: planet.id,
       playerId: action.playerId,
       building: site.building,
+      uid: site.uid,
       level: site.level,
       unit: site.unit,
       count: site.count,

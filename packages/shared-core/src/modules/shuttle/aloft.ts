@@ -71,6 +71,7 @@ import type { SightCircle } from '../../state/sensorView';
 import { hookedDamage, mayLand, isAllied, isHostile, mitigationFactor, ownFleet } from '../../util/combat';
 import { knownOwner } from '../../state/knownOwner';
 import { isProvinceSite } from '../../state/forkSite';
+import { isCapturable } from '../../state/sectorKind';
 import { isMineFleet, mineFleetVisible } from '../../state/minefields';
 import { inRadius, isMissileFleet, isOrdnanceFleet, missileWarhead } from '../../state/ordnance';
 import { identifiedNodes, isVisibleTo, sightCircles } from '../../state/visibility';
@@ -120,10 +121,13 @@ export function resumeHold(h: HandlerContext, owner: string, squadronId: string)
     delete squad.hold;
     h.emit('shuttle.hold.ended', { owner, baseId: ref.id, baseKind: ref.kind, squadronId, code: why });
   };
-  // Корабль в бою не выпускает — то же правило, что у приказа (`baseFromPayload`).
-  const busy = ref.kind === 'fleet' && h.state.fleets[ref.id]?.battleId ? 'E_FLEET_BUSY' : null;
-  const ready = busy ?? baseBlock(base) ?? squadronReady(h, base, squad);
+  // The carrier's battle or port repairs may end during refuelling. Recheck
+  // them at the known fuel deadline before falling back to hourly retries.
+  const ready = squadronReady(h, base, squad);
   if (typeof ready === 'string') return notNow(ready);
+  if (ref.kind === 'fleet' && h.state.fleets[ref.id]?.battleId) return notNow('E_FLEET_BUSY');
+  const blocked = baseBlock(base);
+  if (blocked) return notNow(blocked);
   const route = patrolCheck(h, base.position, squad, ref.kind === 'planet' ? (hold.at ?? null) : base.position);
   if (typeof route === 'string') return notNow(route);
   // Удержание и правило целей уходят с эскадрой на вылет.
@@ -481,9 +485,16 @@ export function strikeAimOf(
   if (seen && seen === targetOwner && seen !== playerId && !isHostile(h, playerId, seen) &&
       !(targetPlanet && cargo.length && mayLand(h, playerId, seen, targetPlanet.id))) return h.reject('E_NOT_HOSTILE');
   if (targetOwner === playerId && cargo.length === 0) return h.reject('E_NOT_HOSTILE');
-  // На площадку крепости на развилке десант не садится: это не мир, уйти оттуда нельзя, а
-  // при гибели крепости войска остались бы у ничейного узла (замечание Codex на #1410).
-  if (targetPlanet && !isProvinceSite(targetPlanet) && cargo.length > 0) return h.reject('E_NOT_CAPTURABLE');
+  if (targetPlanet && cargo.length > 0) {
+    // Как и у knownOwner, отказ на приказе опирается на сведения игрока.
+    // Иначе по нему можно было бы узнать тип неразведанного сектора.
+    const known = h.state.fog === undefined || targetPlanet.owner === playerId
+      ? targetPlanet
+      : h.state.fog[playerId]?.[targetPlanet.id] ?? h.state.surveyed?.[playerId]?.[targetPlanet.id];
+    if (!isProvinceSite(targetPlanet) || (known && !isCapturable(h.ctx.data, known))) {
+      return h.reject('E_NOT_CAPTURABLE');
+    }
+  }
   return {
     target: targetFleet ? { kind: 'fleet', id: targetFleet.id } : { kind: 'planet', id: targetPlanet!.id },
     ...(targetFleet ? { fleet: targetFleet } : {}),
@@ -523,6 +534,11 @@ export function resolveOutLeg(h: HandlerContext, strike: ShuttleStrike): void {
         if (target && isHostile(h, strike.owner, target.owner)) strikeFleet(h, strike, target);
       } else {
         const target = h.state.planets[strike.target.id];
+        // Местность могла быть скрыта или измениться в полёте. Если высадка
+        // невозможна, машины возвращаются вместе с бойцами, как после перемирия.
+        if (strike.cargo?.length && (!target || !isProvinceSite(target) || !isCapturable(h.ctx.data, target))) {
+          return finishAttack(h, strike);
+        }
         if (target?.owner && !isHostile(h, strike.owner, target.owner)) {
           const allowed = mayLand(h, strike.owner, target.owner, target.id);
           if (!strike.cargo?.length || !allowed) return finishAttack(h, strike);
@@ -746,7 +762,7 @@ export function relocateAloft(h: HandlerContext, playerId: string, p: Record<str
   if (strike.leg === 'back' && dest.kind === strike.base.kind && dest.id === strike.base.id) {
     return h.reject('E_BAD_PAYLOAD');
   }
-  const spot = landingSpot(h, playerId, dest, strike.id);
+  const spot = landingSpot(h, playerId, dest, strike);
   if (!spot || spot.room < stacksSize(strike.units, h.ctx.data)) return h.reject('E_NO_CAPACITY');
   const here = strikePosition(strike, h.state, h.ctx.now);
   const to = basePosition(dest, h.state, h.ctx.now);

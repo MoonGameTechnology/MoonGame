@@ -35,7 +35,8 @@ export const standingOrdersModule: GameModule = {
   id: 'standing-orders',
   // 1.1.0: мине приказы не отдаются (`E_MINE_PASSIVE`, ревью #1411).
   // 1.2.0: дежурный вылет `order.scramble` снят — его заменил патруль (SHU-6.6).
-  version: '1.2.0',
+  // 1.2.1: a queued assault stays bound to its destination after the move is consumed.
+  version: '1.2.1',
   setup(api) {
     function ownedFleet(state: Parameters<typeof ownFleet>[0], playerId: string, id: unknown) {
       if (typeof id !== 'string') return undefined;
@@ -115,7 +116,9 @@ export const standingOrdersModule: GameModule = {
       const f: Fleet | undefined = ownedFleet(h.state, action.playerId, p?.fleetId);
       if (!f) return h.reject('E_NO_FLEET');
       rejectMine(h, f);
-      if (!h.state.orders?.[f.id]) return h.reject('E_NO_TARGET');
+      const orders = h.state.orders;
+      const current = orders?.[f.id];
+      if (!orders || !current) return h.reject('E_NO_TARGET');
       const steps = validateChainSteps(p?.steps, h.state, h.ctx.data.heroAbilities);
       if (steps === null) return h.reject('E_BAD_PAYLOAD');
       const w = p?.waitUntil;
@@ -123,11 +126,19 @@ export const standingOrdersModule: GameModule = {
         return h.reject('E_BAD_PAYLOAD');
       }
       if (steps.length === 0) {
-        delete h.state.orders[f.id];
-        if (Object.keys(h.state.orders).length === 0) delete h.state.orders;
+        delete orders[f.id];
+        if (Object.keys(orders).length === 0) delete h.state.orders;
         return;
       }
-      h.state.orders[f.id] = w === undefined ? { steps } : { steps, waitUntil: w };
+      // The driver stamps BEFORE moving. Preserve the intended world through waits
+      // and abilities even if the course fails or the fleet is redirected.
+      const head = current.steps[0];
+      const assaultAt = head?.kind === 'move' ? head.to : current.assaultAt;
+      orders[f.id] = {
+        steps,
+        ...(w !== undefined && { waitUntil: w }),
+        ...(assaultAt !== undefined && steps.some((s) => s.kind === 'assault') && { assaultAt }),
+      };
     });
 
     api.on('time.advanced', (_ev, h) => {

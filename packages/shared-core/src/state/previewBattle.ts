@@ -100,7 +100,8 @@ export interface PreviewSideInput {
   fortress?: Planet;
   /** Текущий режим огня; обычные роли следующего звена назначаются заново. */
   role: 'attacker' | 'defender';
-  /** Explicit fire order (false means return fire only) that survives relinking; a captured garrison is new. */
+  /** Fire order survives relinking unless a new engagement has only defenders.
+   * A captured garrison starts on defense. */
   attackOrdered?: boolean;
   /** Known personal deadline, in the same milliseconds as PreviewClock.now. */
   nextAttackAt?: number;
@@ -256,11 +257,17 @@ export function previewSides(
         joined = true;
       }
     }
-    return [link, rolesFor(defender)];
+    const nextRoles = rolesFor(defender);
+    // Same opening shot as restoreBattleClocks if only defenders survived.
+    if (link.every(i => nextRoles[i] === 'defender')) {
+      ordered[first] = undefined;
+      nextRoles[first] = 'attacker';
+    }
+    return [link, nextRoles];
   };
 
-  // Звено первое — бой как он есть: все стороны, роли со входа.
-  let link = input.map((_, i) => i);
+  // As in the live siege, only parties hostile to the holder contest this planet.
+  let link = input.map((_, i) => i).filter(i => !ground || i === holder || foes(i, holder));
   let roles: Role[] = input.map((s, i) => (ordered[i] ?? (s.role === 'attacker')) ? 'attacker' : 'defender');
   let rounds = 0;
   let stalemate = false;

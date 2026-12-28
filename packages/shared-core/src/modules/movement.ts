@@ -572,7 +572,7 @@ export const movementModule: GameModule = {
   // 1.7.0 — a fleet mid-landing may take a course; leaving cancels the landing.
   // 1.9.0 — `fleet.paceChanged` re-times the current leg (forced march switched in flight).
   // 1.10.0 — RALLY-2: `fleet.course` may stop at a known closed border (`stopAtBorder`).
-  version: '1.20.0',
+  version: '1.20.2',
   setup(api) {
     // Closure-scoped cache, shared across actions; keyed by `state.topology` so a
     // hero temp lane mutating `links` invalidates stale routes (see RouteCache).
@@ -755,11 +755,13 @@ export const movementModule: GameModule = {
         if (typeof id === 'string') retimeLeg(h, h.state.fleets[id]);
       }
     });
-    // A speed modifier switched under way (forced march): the rest of the leg at the new pace.
-    api.on('fleet.paceChanged', (event, h) => {
-      const id = (event.payload as { fleetId?: unknown }).fleetId;
-      if (typeof id === 'string') retimeLeg(h, h.state.fleets[id]);
-    });
+    // Both a speed modifier and restoring a crippled hull can change the remaining travel time.
+    for (const type of ['fleet.paceChanged', 'fleet.instantRepaired']) {
+      api.on(type, (event, h) => {
+        const id = (event.payload as { fleetId?: unknown }).fleetId;
+        if (typeof id === 'string') retimeLeg(h, h.state.fleets[id]);
+      });
+    }
 
     // Visibility owns discovery; movement reacts after its memory is committed. The
     // position is the ship's current point, never its departure node or destination.

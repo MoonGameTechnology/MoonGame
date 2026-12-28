@@ -19,7 +19,7 @@ import type { FleetCourse } from './movement';
 import { roundImpact, roundVitals } from '../util/roundImpact';
 import { battleExchanges, dischargeOvercharges } from '../util/battleExchanges';
 import { orderBattleAttack, roundIntervalMs, scheduleTick } from '../util/battleClocks';
-import { queueBattleClockRestore, restoreBattleClocks, retainBattleAfterRetreat, roadBattleSides } from '../util/battleContinuity';
+import { opponentsAfterPeace, queueBattleClockRestore, restoreBattleClocks, retainBattleAfterRetreat, roadBattleSides } from '../util/battleContinuity';
 import {
   INTERCEPT_TOL,
   isAllied,
@@ -33,8 +33,8 @@ import {
   creditBattle,
   earnsMerit,
   sideUnits,
-  trunkOccupancies,
-  trunkPosAt,
+  trunkContactAt,
+  withdrawalContact,
 } from '../util/combat';
 import { legT } from '../state/fleetPosition';
 import { fleetHoldFree } from '../state/shuttle';
@@ -133,33 +133,23 @@ function findEnemyFleetAt(
   return best;
 }
 
-/**
- * CMB-7. Перестали ли стороны боя быть враждебными.
- *
- * Ничейный гарнизон (`owner === null`) сюда не попадает: у него нет стойки, спрашивать
- * её не у кого, и бой с ним не прекращается ничем, кроме исхода. Fail-secure: неизвестно
- * — значит НЕ перемирие, бой продолжается.
- */
-function ceasefired(h: HandlerContext, battle: Battle): boolean {
-  // MSB-1: спрашиваем ПАРЫ сторон, а не два именованных поля. На двух сторонах это ровно
-  // прежнее поведение, а на N — уже верный вопрос: бой жив, пока враждебна хоть одна пара.
-  const sides = battle.sides;
-  let comparable = 0;
-  for (let i = 0; i < sides.length; i++) {
-    for (let j = i + 1; j < sides.length; j++) {
-      const a = sides[i]!.owner;
-      const b = sides[j]!.owner;
-      // A neutral garrison cannot agree to peace with allied attackers.
-      if (a === null || b === null) { if (a !== b) return false; continue; }
-      comparable += 1;
-      if (isHostile(h, a, b)) return false;
-    }
+/** CMB-7. Remove only former opponents. Keep the remaining engagement,
+ * its entry order and individual attack deadlines intact. */
+function reconcileBattle(h: HandlerContext, battle: Battle): boolean {
+  const active = opponentsAfterPeace(h, battle);
+  if (!active.length) {
+    finishBattle(h, battle, 'ceasefire');
+    return false;
   }
-  // FAIL-SECURE, и на нём этот обход уже споткнулся один раз: если сравнить было НЕЧЕГО
-  // (все пары с ничейной стороной), это НЕ перемирие. Голое `return true` в конце
-  // означало бы «неизвестно ⇒ мир» и разводило бы бой с ничейным гарнизоном — ровно то,
-  // что запрещает правило «любая неопределённость → отказ, а не тихий проход».
-  return comparable > 0;
+  if (active.length === battle.sides.length) return true;
+  const before = battle.sides;
+  battle.sides = active;
+  for (const side of before) {
+    if (active.includes(side)) continue;
+    releaseParticipant(h, side.ref, battle.id);
+  }
+  scheduleTick(h, battle.id, true);
+  return true;
 }
 
 /** Pulls a fleet out of transit and pins it at a node (it now fights/holds). */
@@ -215,8 +205,9 @@ function settleMarch(h: HandlerContext, fleetId: string, carryOn: boolean): void
   if (!fleet?.resume || fleet.battleId) return;
   const target = fleet.resume;
   delete fleet.resume;
-  if (!carryOn || fleet.movement) return;
-  h.capability<FleetCourse>('fleet.course')?.({ fleetId, playerId: fleet.owner, ...target }, h);
+  if (fleet.movement) return;
+  const course = h.capability<FleetCourse>('fleet.course');
+  if (!carryOn || !course || course({ fleetId, playerId: fleet.owner, ...target }, h)) delete fleet.follow;
 }
 
 function startBattle(h: HandlerContext, battle: Battle): void {
@@ -552,22 +543,25 @@ function landAssault(h: HandlerContext, fleet: Fleet): void {
     (b) => b.phase === 'ground' && b.location === planet.id,
   );
   h.emit('assault.ashore', { fleetId: fleet.id, planetId: planet.id, owner: fleet.owner });
+  const own = (planet.beachheads ?? []).find((b) => b.owner === fleet.owner);
+  if (own) own.units.push(...troops);
   if (!defended && !fighting) {
-    // Гарнизон пал, пока шла высадка, — мир берут те, кто на земле.
-    capturePlanetByBeachhead(h, planet, { owner: fleet.owner, units: troops }, planet.owner);
-    // Чужие берега, оставшиеся на этой земле без боя (перемирие, ничья), решаются так же,
-    // как после захвата в бою: враг нового хозяина продолжает штурм, остальные уходят.
-    for (const next of settleBeachheads(h, planet, fleet.owner)) {
-      h.emit('beachhead.landed', { planetId: planet.id, owner: next });
-    }
+    occupyUndefended(h, planet, own ?? { owner: fleet.owner, units: troops });
   } else {
-    const own = (planet.beachheads ?? []).find((b) => b.owner === fleet.owner);
-    if (own) own.units.push(...troops);
-    else (planet.beachheads ??= []).push({ owner: fleet.owner, units: troops });
+    if (!own) (planet.beachheads ??= []).push({ owner: fleet.owner, units: troops });
     h.emit('beachhead.landed', { planetId: planet.id, owner: fleet.owner });
   }
   // Флот без кораблей держался только десантом в трюме; десант сошёл — флота больше нет.
   removeIfWiped(h, fleet.id);
+}
+
+/** После перемирия на пустой планете могут оставаться десанты. За сам захват
+ * стаж не начисляется. Бой продолжают только враги нового владельца. */
+function occupyUndefended(h: HandlerContext, planet: Planet, force: { owner: string; units: UnitStack[] }): void {
+  capturePlanetByBeachhead(h, planet, force, planet.owner);
+  for (const owner of settleBeachheads(h, planet, force.owner)) {
+    h.emit('beachhead.landed', { planetId: planet.id, owner });
+  }
 }
 
 /**
@@ -759,6 +753,15 @@ function releaseOrDestroyFleet(h: HandlerContext, ref: CombatantRef, battleId: s
   }
 }
 
+/** A fleet leaving outside normal resolution won't appear in battle.resolved.
+ * Recheck pending merges after the interrupted march has resumed. */
+function releaseParticipant(h: HandlerContext, ref: CombatantRef, battleId: string): void {
+  releaseOrDestroyFleet(h, ref, battleId);
+  if (ref.kind !== 'fleet' && ref.kind !== 'landing') return;
+  if (ref.kind === 'fleet') settleMarch(h, ref.fleetId, true);
+  if (h.state.fleets[ref.fleetId]?.battleId === null) h.emit('fleet.disengaged', { fleetId: ref.fleetId });
+}
+
 /**
  * Чем кончился бой:
  *  · `decided`   — обычный исход, победитель тот, кто остался жив;
@@ -777,6 +780,8 @@ function finishBattle(h: HandlerContext, battle: Battle, end: BattleEnd = 'decid
   const attacker = attackerOf(battle);
   const defender = defenderOf(battle);
   if (!attacker || !defender) {
+    // Elimination can leave a single survivor, including a fleet mid-march.
+    for (const { ref } of battle.sides) releaseParticipant(h, ref, battle.id);
     delete h.state.battles[battle.id];
     return;
   }
@@ -828,7 +833,7 @@ function finishBattle(h: HandlerContext, battle: Battle, end: BattleEnd = 'decid
   // new garrison. Re-validate against the CURRENT owner: if the world changed hands
   // mid-battle (a concurrent capture path), a stale-owner capture must not fire and
   // must not overwrite the fresh owner's garrison.
-  if (battle.phase === 'ground' && aAlive && !dAlive && attacker.ref.kind === 'landing') {
+  if (!stalemate && battle.phase === 'ground' && aAlive && !dAlive && attacker.ref.kind === 'landing') {
     const planet = h.state.planets[battle.location];
     if (planet && planet.owner === defender.owner) {
       capturePlanet(h, battle.location, attacker.ref.fleetId, planet.owner, true);
@@ -843,27 +848,24 @@ function finishBattle(h: HandlerContext, battle: Battle, end: BattleEnd = 'decid
   if (battle.phase === 'ground' && battle.sides.some((x) => x.ref.kind === 'beachhead')) {
     const planet = h.state.planets[battle.location];
     if (planet) {
-      // МИР ПОЛУЧАЕТ ВЛАДЕЛЕЦ САМОГО РАННЕГО ВЫЖИВШЕГО ПЛАЦДАРМА (MSB-4, решение
-      // владельца §0.0 №4 «тому, кто начал штурм»). Порядок списка — порядок высадки,
-      // поэтому «первый» читается прямо из состояния, без счёта вклада и без новых
-      // полей. «ВЫЖИВШЕГО» — это край, которого вопрос не покрывал и который назван
-      // допущением в §0.0 №4: если первый берег выбит, а мир дожал второй, отдавать
-      // мир мёртвому значило бы отдать его тому, кого на земле уже нет.
+      // MSB-4. Приоритет задаёт порядок вступления в текущий штурм. Старый плацдарм
+      // переживает перемирие, но вернувшийся в бой десант заново встаёт в очередь.
       const alive = (planet.beachheads ?? []).filter((b) => b.units.some((st) => st.count > 0));
-      // «Плацдарм» — ЭТОГО боя. На земле могут стоять берега, оставшиеся без боя после
-      // перемирия или ничьей: они в этом бою не дрались, поэтому мир не получают и штурм не
-      // продолжают — хотя и не стираются (замечание Codex на #1409: прежде мир уходил
-      // первому берегу списка, даже простоявшему весь бой в стороне).
-      const fought = alive.filter((b) =>
-        battle.sides.some((x) => x.ref.kind === 'beachhead' && x.ref.owner === b.owner),
-      );
-      const idle = alive.filter((b) => !fought.includes(b));
-      if (!dAlive && fought[0] && planet.owner === defender.owner) {
+      const byOwner = new Map(alive.map(b => [b.owner, b]));
+      const fought: typeof alive = [];
+      for (const { ref } of battle.sides) {
+        if (ref.kind !== 'beachhead') continue;
+        const force = byOwner.get(ref.owner);
+        if (force) fought.push(force);
+        byOwner.delete(ref.owner);
+      }
+      const idle = [...byOwner.values()];
+      if (!stalemate && !dAlive && fought[0] && planet.owner === defender.owner) {
         const first = fought[0];
         capturePlanetByBeachhead(h, planet, first, defender.owner);
         // Остальные выжившие берега не стираются (замечание Codex на #1392): враг нового
         // хозяина продолжает штурм, остальные уходят на борт или остаются у союзника.
-        planet.beachheads = alive.filter((b) => b !== first);
+        planet.beachheads = [...fought.slice(1), ...idle];
         resumeAssaultFor = settleBeachheads(h, planet, first.owner);
       } else if (!dAlive || fought.length === 0) {
         // Берега этого боя выбиты — их поля после боя не остаётся. Иначе на карте завелись
@@ -1078,7 +1080,7 @@ export const combatModule: GameModule = {
   // (резолюция владельца 2026-11-18, `util/battleLine.ts`).
   // 4.3.0: линия флотов вместо линии кораблей — N снова по кораблям флота, а сверх пяти
   // флотов державы каждый бьёт на 5/M (резолюция владельца 2026-11-19, MSB-13).
-  version: '4.6.2',
+  version: '4.6.5',
   setup(api) {
     // Заряд флота разряжается, как только перед ним появился враг: бой начался или флот в
     // него вступил. Раньше первого залпа — это хвост прошлого выстрела, а не новый.
@@ -1123,9 +1125,7 @@ export const combatModule: GameModule = {
      * сервере такого цикла нет вовсе. Та же болезнь, что у очереди стройки (BLD-1):
      * соло и сеть играли по разным правилам, и разошлись они молча.
      *
-     * Стойку здесь не читаем: `engageFleets` спрашивает `isHostile` у СОСТОЯНИЯ, уже
-     * изменённого объявлением. Поэтому смягчение стойки честно ничего не находит, и
-     * отдельной ветки «а вот если мир» заводить не нужно.
+     * После примирения проверяем состав текущих боёв. Новый бой открывает только вражда.
      */
     api.on('diplomacy.changed', (event, h) => {
       const { a, b } = event.payload as { a?: unknown; b?: unknown };
@@ -1135,8 +1135,9 @@ export const combatModule: GameModule = {
       // живым, а сцепка увидела бы стороны занятыми.
       for (const id of Object.keys(h.state.battles).sort()) {
         const battle = h.state.battles[id];
-        if (battle && ceasefired(h, battle)) finishBattle(h, battle, 'ceasefire');
+        if (battle?.sides.some(s => s.owner === a || s.owner === b)) reconcileBattle(h, battle);
       }
+      if (!isHostile(h, a, b)) return;
       // Порядок обхода фиксирован сортировкой: кто из пары окажется атакующим, не
       // должно зависеть от порядка создания флотов (инвариант детерминизма).
       for (const id of Object.keys(h.state.fleets).sort()) {
@@ -1155,7 +1156,7 @@ export const combatModule: GameModule = {
       const { a, b } = event.payload as { a: string; b: string };
       const fa = h.state.fleets[a];
       const fb = h.state.fleets[b];
-      if (!fa || !fb || (fa.battleId && fb.battleId)) {
+      if (!fa || !fb || (fa.battleId && fb.battleId) || withdrawalContact(fa, fb, h.ctx.now)) {
         return;
       }
       if (!isHostile(h, fa.owner, fb.owner)) {
@@ -1211,14 +1212,12 @@ export const combatModule: GameModule = {
       const { a, b, trunk } = event.payload as { a: string; b: string; trunk: string };
       const fa = h.state.fleets[a];
       const fb = h.state.fleets[b];
-      if (!fa || !fb || (fa.battleId && fb.battleId)) return;
+      if (!fa || !fb || (fa.battleId && fb.battleId) || withdrawalContact(fa, fb, h.ctx.now)) return;
       if (!isHostile(h, fa.owner, fb.owner)) return;
       if (!fa.units.some((s) => s.count > 0) || !fb.units.some((s) => s.count > 0)) return;
       if (isMineFleet(fa, h.ctx.data) || isMineFleet(fb, h.ctx.data)) return; // подрыв — `minefield`
-      const oa = trunkOccupancies(h.state, fa).find((o) => o.key === trunk);
-      const ob = trunkOccupancies(h.state, fb).find((o) => o.key === trunk);
-      if (!oa || !ob) return; // one left the trunk (re-routed / arrived) — stale
-      if (Math.abs(trunkPosAt(oa, h.ctx.now) - trunkPosAt(ob, h.ctx.now)) > INTERCEPT_TOL) return;
+      const oa = trunkContactAt(h.state, fa, fb, trunk, h.ctx.now);
+      if (!oa) return;
       // Бой уже идёт на этом стволе — проходящий вступает в него (как на полосе).
       if (fa.battleId || fb.battleId) {
         joinRoadBattle(h, fa.battleId ? fa : fb, fa.battleId ? fb : fa);
@@ -1291,10 +1290,7 @@ export const combatModule: GameModule = {
           if (side.ref.kind === 'fleet') settleMarch(h, side.ref.fleetId, false);
         }
         battle.sides = left;
-        // Драться стало некому — бой закрывается как перемирие: победителя в нём нет
-        // (выбывание не победа), и цепочка «победитель сцепляется со следующим» здесь
-        // неуместна.
-        if (left.length < 2) finishBattle(h, battle, 'ceasefire');
+        if (reconcileBattle(h, battle)) scheduleTick(h, battle.id);
       }
     });
 
@@ -1330,13 +1326,10 @@ export const combatModule: GameModule = {
       const planet = h.state.planets[planetId];
       if (!planet || typeof owner !== 'string') return;
       const force = (planet.beachheads ?? []).find((b) => b.owner === owner);
-      if (!force) return;
+      if (!force?.units.some(s => s.count > 0) || !isCapturable(h.ctx.data, planet)) return;
+      if (planet.owner !== null && !isHostile(h, owner, planet.owner)) return;
       const ref: CombatantRef = { kind: 'beachhead', planetId, owner };
-      // MSB-4: один наземный бой на гарнизон — ПО-ПРЕЖНЕМУ один (две ссылки на один
-      // гарнизон дали бы двойной ответный огонь и два захвата подряд). Но второй десант
-      // теперь не отбивается, а ВСТУПАЕТ в этот бой своей стороной — решение владельца
-      // §0.0 №3 «свой плацдарм у каждого». Роль та же, что у всех вступающих (MSB-3):
-      // атакующий.
+      // MSB-4: один бой на гарнизон. Следующий десант вступает в него своей стороной.
       for (const id of Object.keys(h.state.battles).sort()) {
         const b = h.state.battles[id];
         if (!b || b.phase !== 'ground' || b.location !== planetId) continue;
@@ -1347,6 +1340,7 @@ export const combatModule: GameModule = {
         }
         return;
       }
+      if (!planet.garrison.some(s => s.count > 0)) return occupyUndefended(h, planet, force);
       startBattle(h, {
         id: `battle:${h.state.battleSeq++}`,
         location: planetId,
@@ -1446,9 +1440,11 @@ export const combatModule: GameModule = {
         const toll = Number.isFinite(hooked)
           ? Math.min(RETREAT_TOLL_MAX, Math.max(RETREAT_TOLL, hooked)) : RETREAT_TOLL;
         applyRetreatToll(f, h.ctx.data, toll);
+        f.lastDamagedAt = h.ctx.now;
         f.lastCombatExitAt = h.ctx.now;
         f.battleId = null;
         delete f.resume;
+        delete f.follow;
         f.retreatHasteUntil = h.ctx.now + hoursToMs(h.ctx, RETREAT_HASTE_HOURS);
         h.schedule(f.retreatHasteUntil, 'combat.retreat.end', { fleetId: f.id, until: f.retreatHasteUntil });
       }
@@ -1458,8 +1454,7 @@ export const combatModule: GameModule = {
       const retained = new Set(continues ? battle.sides : []);
       for (const side of original) {
         if (retained.has(side) || side.ref.kind !== 'fleet' || leavingIds.has(side.ref.fleetId)) continue;
-        releaseOrDestroyFleet(h, side.ref, battleId);
-        settleMarch(h, side.ref.fleetId, true);
+        releaseParticipant(h, side.ref, battleId);
       }
       for (const f of leaving) {
         if (f.units.length === 0) {
@@ -1492,6 +1487,7 @@ export const combatModule: GameModule = {
       if (!battle) {
         return; // already resolved
       }
+      if (!reconcileBattle(h, battle)) return;
       // MSB-1: гибель ЛЮБОЙ стороны закрывает бой — на двух это прежнее правило, а при N
       // это выбор владельца «цепочка: каждая смерть — конец боя» (§0.0 №5 роадмапа).
       if (battle.sides.some((side) => !sideAlive(h.state, side.ref))) {
@@ -1504,13 +1500,6 @@ export const combatModule: GameModule = {
         finishBattle(h, battle); // повреждённое состояние — fail-secure
         return;
       }
-      // CMB-7. Проверяем вражду заново каждый раунд. Обработчик diplomacy.changed
-      // применяет перемирие сразу, чтобы не ждать следующего залпа.
-      if (ceasefired(h, battle)) {
-        finishBattle(h, battle, 'ceasefire');
-        return;
-      }
-
       // Old saves acquire personal clocks from their already scheduled first event.
       for (const side of battle.sides) {
         if (attacks(side)) side.attackCount ??= battle.round;

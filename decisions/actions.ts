@@ -395,11 +395,7 @@ export const pulseFleetRadar = (playerId: string, fleetId: string) =>
 /** SM-3.4: поставить минное поле на узле, где стоит флот с заградителем. */
 export const layMinesFleet = (playerId: string, fleetId: string) =>
   act(playerId, 'fleet.layMines', { fleetId });
-/** Платный мгновенный ремонт корпуса всего флота (цена — `instantRepairCost`). */
-export const instantRepairFleet = (playerId: string, fleetId: string) =>
-  act(playerId, 'fleet.instantRepair', { fleetId });
-/** Тот же ремонт, оплаченный Суверенами со счёта (забег Sector Zero). Выпускает ХОСТ после
- *  списания; гейт его от клиента не принимает — схемы у типа нет намеренно. */
+/** Ремонт за Суверены в Sector Zero может провести только хост после списания со счёта. */
 export const premiumRepairFleet = (playerId: string, fleetId: string) =>
   act(playerId, 'fleet.premiumRepair', { fleetId });
 /** The chain driver's runtime stamp: consumed head / armed wait deadline. */

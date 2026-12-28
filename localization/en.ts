@@ -5274,7 +5274,6 @@ export const en: Record<string, string> = {
   'side.fleet.in-orbit': 'in orbit',
   'side.fleet.ambush': '⟟ ambush at the {planet} fork · catches all traffic toward {exits}',
   'side.fleet.on-lane': '⟜ holding on the {lane} lane · {p}% across',
-  'side.fleet.repair.instant.title': 'Instant full-hull repair for credits',
   'side.fleet.mines.installing': 'Deploying: {in}',
   'side.fleet.mines.lay': 'Lay mines',
   'side.fleet.mines.cooldown': 'Mines in {in}',

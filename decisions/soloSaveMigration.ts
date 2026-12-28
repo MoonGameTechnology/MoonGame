@@ -2,6 +2,7 @@ import { parseSoloSave, type SoloSave } from './soloSave';
 import type { FleetResume, GameState, ScheduledEvent } from '../packages/shared-core/src/state/gameState';
 import { spyLineOf, spyLineXp } from '../packages/shared-core/src/state/spyLevel';
 import {
+  BATTLE_RELEASE_SOLO_MIGRATION,
   FLEET_FOLLOW_SOLO_MIGRATION,
   HERO_TREE_SOLO_MIGRATION,
   SOLO_MIGRATIONS,
@@ -149,6 +150,16 @@ function migrateVersion(previous: SoloSave, migration: SoloMigration): SoloSave 
   )
     return null;
   let state = previous.state;
+  if (migration === BATTLE_RELEASE_SOLO_MIGRATION) {
+    // Older duels sometimes vanished on elimination without releasing the other fleet.
+    const fleets = { ...state.fleets };
+    for (const [id, fleet] of Object.entries(fleets)) {
+      if (typeof fleet?.battleId === 'string' && !Object.hasOwn(state.battles, fleet.battleId)) {
+        fleets[id] = { ...fleet, battleId: null };
+      }
+    }
+    state = { ...state, fleets };
+  }
   if (migration === SPY_FOOTHOLD_SOLO_MIGRATION) state = resumeSpyWaypoints(state);
   if (migration === SPY_LINES_SOLO_MIGRATION) state = migrateSpyExperience(state);
   if (migration === FLEET_FOLLOW_SOLO_MIGRATION) {

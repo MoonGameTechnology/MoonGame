@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createKernel } from '../kernel/kernel';
 import type { GameModule } from '../kernel/module';
-import { createInitialState, type BattleSide, type GameState } from '../state/gameState';
+import { createInitialState, type BattleSide, type GameState, type UnitStack } from '../state/gameState';
 import { previewSides } from '../state/previewBattle';
 import { parseGameData } from '../data/schemas';
 import { OVERCHARGE_HOURS } from '../util/overflow';
@@ -21,6 +21,8 @@ const data = parseGameData({
   events: {},
   units: {
     ship: { faction: 'x', stats: { hp: 1000, speed: 1, attack: 12, defense: 8 } },
+    guard: { faction: 'x', stats: { hp: 70, speed: 1, attack: 0, defense: 10 } },
+    shielded: { faction: 'x', stats: { hp: 30, shield: 2, speed: 1, attack: 3, defense: 5 } },
     // Приманка: почти без корпуса и без оружия.
     decoy: { faction: 'x', stats: { hp: 2, speed: 1, attack: 0, defense: 0 } },
   },
@@ -113,13 +115,13 @@ function advance(state: GameState, now: number) {
   return result;
 }
 /** Флот `d` прилетает к P в момент `now`. */
-function arrive(state: GameState, now: number) {
+function arrive(state: GameState, now: number, units: UnitStack[] = [{ unit: 'ship', count: 1 }]) {
   state.fleets.d = {
     id: 'd',
     owner: 'd',
     location: 'P',
     movement: null,
-    units: [{ unit: 'ship', count: 1 }],
+    units,
     traits: [],
   };
   const result = kernel.applyAction(
@@ -163,6 +165,27 @@ describe('остаток залпа уходит в живые цели (рез�
     expect(met.state.fleets.d!.units[0]!.hp).toBeCloseTo(1000 - 10, 9);
     expect(met.events.some((e) => e.type === 'combat.round')).toBe(false);
     expect(met.state.fleets.a!.overcharge).toBeUndefined();
+  });
+
+  it('флот с нулевой атакой разряжает остаток ответного огня в корабли нового врага', () => {
+    const state = world({ guard: 'guard' });
+    state.fleets.a!.units = [{ unit: 'decoy', count: 1 }];
+    const charged = advance(state, HOUR).state;
+    expect(charged.fleets.guard!.overcharge).toEqual({ damage: 8, until: HOUR + WINDOW });
+    expect(charged.fleets.guard!.units[0]!.damageDealt).toBe(2);
+
+    const met = arrive(charged, HOUR + WINDOW / 2, [
+      { unit: 'shielded', count: 1 },
+      { unit: 'ship', count: 1 },
+    ]);
+    // Four damage per ship. Only the first has a shield.
+    const [shielded, ship] = met.state.fleets.d!.units;
+    expect(shielded!.shieldHp).toBe(0);
+    expect(shielded!.hp).toBe(28);
+    expect(ship!.hp).toBe(996);
+    expect(met.state.fleets.guard!.overcharge).toBeUndefined();
+    expect(met.state.fleets.guard!.units[0]!.damageDealt).toBe(10);
+    expect(met.events.some((e) => e.type === 'combat.round')).toBe(false);
   });
 
   it('окно истекло — заряд пропадает, будто выстрела не было', () => {

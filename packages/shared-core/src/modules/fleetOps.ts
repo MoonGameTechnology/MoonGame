@@ -36,10 +36,10 @@ import { combatantKey, shipsEngaged } from '../state/battle';
 import { orderBattleAttack } from '../util/battleClocks';
 import { isHostile, ownFleet } from '../util/combat';
 import { fleetForOrder, garrisonUnderAssault, nextFleetSeq } from '../util/fleet';
-import { sumUnitStat, takeFromStacks, loadoutKey, moduleValueKey } from '../util/stacks';
+import { sumUnitStat, takeFromStacks, splitStackAt, loadoutKey, moduleValueKey } from '../util/stacks';
 import { emplacedFleet, fuseFleets, inheritFleetClocks } from '../util/fleetMerge';
-import { splitLandingCounts } from '../util/armySelection';
-import { hangarSize, strikesReserved, aircraftLoadingPlaces, stacksSize } from '../state/shuttle';
+import { armyFreeGroups, groundClaims, prepareArmyGroups, splitLandingCounts } from '../util/armySelection';
+import { hangarSize, strikesReserved, aircraftLoadingPlaces, machineSize, stacksSize } from '../state/shuttle';
 import { isMineFleet, isMissileFleet } from '../state/minefields';
 import { isVisibleTo } from '../state/visibility';
 import type { BattlePullIn } from './combat';
@@ -57,6 +57,54 @@ function engageDuringBattle(h: HandlerContext, action: Action, fleet: Fleet, tar
     return h.reject('E_IN_BATTLE');
   const side = combatantKey({ kind: 'fleet', fleetId: fleet.id });
   orderBattleAttack({ ...action, payload: { battleId: fleet.battleId, side } }, h);
+}
+
+/** Scramble mobile ships and embark the unreserved part of the ground garrison. */
+function launchFleet(action: Action, h: HandlerContext): void {
+  const payload = action.payload as { planetId?: string };
+  if (typeof payload?.planetId !== 'string') return h.reject('E_BAD_PAYLOAD');
+  const planet = h.state.planets[payload.planetId];
+  if (!planet) return h.reject('E_NO_PLANET');
+  if (planet.owner !== action.playerId) return h.reject('E_FORBIDDEN');
+  if (planet.garrison.length === 0) return h.reject('E_EMPTY_GARRISON');
+  if (garrisonUnderAssault(h.state, planet.id)) return h.reject('E_UNDER_ASSAULT');
+
+  const data = h.ctx.data;
+  const units: UnitStack[] = [];
+  const troops: UnitStack[] = [];
+  const stayBehind: UnitStack[] = [];
+  for (const stack of planet.garrison) {
+    const def = data.units[stack.unit];
+    if (!def || defHasTrait(def, 'immobile')) stayBehind.push(stack);
+    else if (def.domain === 'ground') troops.push(stack);
+    else units.push(stack);
+  }
+  if (!units.length) return h.reject('E_NO_SHIPS');
+
+  // Pin older orders before changing the garrison, just as army.load does.
+  const claims = troops.length ? groundClaims(h.state, planet.id) : [];
+  if (claims.length) prepareArmyGroups(h.state, troops, claims, data);
+  const free = armyFreeGroups(troops, claims);
+  const landing: UnitStack[] = [];
+  let room = sumUnitStat(units, data, 'cargoCapacity');
+  for (const stack of troops) {
+    const available = stack.armyGroup ? (free.get(stack.armyGroup) ?? 0) : stack.count;
+    const size = machineSize(stack.unit, data);
+    const take = size > 0 ? Math.min(available, Math.floor(room / size)) : available;
+    const [aboard, remaining] = splitStackAt(stack, take);
+    if (aboard) {
+      landing.push(aboard);
+      room -= aboard.count * size;
+    }
+    if (remaining) stayBehind.push(remaining);
+  }
+  const id = `fleet:${action.playerId}:${h.ctx.now}:${nextFleetSeq(h.state)}`;
+  h.state.fleets[id] = {
+    id, owner: action.playerId, location: planet.id, movement: null,
+    units, landing, traits: [], battleId: null,
+  };
+  planet.garrison = stayBehind;
+  h.emit('fleet.launched', { fleetId: id, planetId: planet.id, owner: action.playerId });
 }
 
 export const fleetOpsModule: GameModule = {
@@ -82,72 +130,10 @@ export const fleetOpsModule: GameModule = {
   // 1.14.1: merged fleets retain bombardment, its reload clock and auto-assault.
   // 1.15.1: раскол и слияние сохраняют часы кораблей (задержку щитов, перезарядку ПРО,
   //         срыв поля); из двух сроков залпа обстрела остаётся поздний.
-  version: '1.16.2',
+  // 1.16.4: fleet.launch preserves troop pools, fittings, service and pending loads.
+  version: '1.16.4',
   setup(api) {
-    // Scramble a planet's garrison into a mobile fleet: ships → fleet.units,
-    // liftable ground troops → fleet.landing (bounded by the ships' summed
-    // cargoCapacity, the same bound army.load enforces). Immobile emplacements
-    // (e.g. orbital AA) can't be lifted — they stay in the garrison.
-    api.onAction('fleet.launch', (action, h) => {
-      const payload = action.payload as { planetId?: string };
-      if (typeof payload?.planetId !== 'string') {
-        return h.reject('E_BAD_PAYLOAD');
-      }
-      const planet = h.state.planets[payload.planetId];
-      if (!planet) {
-        return h.reject('E_NO_PLANET');
-      }
-      if (planet.owner !== action.playerId) {
-        return h.reject('E_FORBIDDEN');
-      }
-      if (planet.garrison.length === 0) {
-        return h.reject('E_EMPTY_GARRISON');
-      }
-      // No mid-assault evacuation: while a battle holds this garrison, scrambling
-      // it onto ships would dodge the resolve — same lock as army.load.
-      if (garrisonUnderAssault(h.state, planet.id)) {
-        return h.reject('E_UNDER_ASSAULT');
-      }
-      const units = planet.garrison.filter(
-        (s) => h.ctx.data.units[s.unit]?.domain !== 'ground',
-      );
-      const liftable = planet.garrison.filter(
-        (s) =>
-          h.ctx.data.units[s.unit]?.domain === 'ground' &&
-          !defHasTrait(h.ctx.data.units[s.unit], 'immobile'),
-      );
-      if (units.length === 0) {
-        return h.reject('E_NO_SHIPS'); // need at least one ship to form a fleet
-      }
-      let free = sumUnitStat(units, h.ctx.data, 'cargoCapacity');
-      const landing: UnitStack[] = [];
-      const stayBehind: UnitStack[] = [];
-      for (const s of liftable) {
-        const size = h.ctx.data.units[s.unit]?.stats.cargoSize ?? 1;
-        const take = size > 0 ? Math.min(s.count, Math.floor(free / size)) : s.count;
-        if (take > 0) {
-          landing.push({ unit: s.unit, count: take });
-          free -= take * size;
-        }
-        if (take < s.count) stayBehind.push({ unit: s.unit, count: s.count - take });
-      }
-      const seq = nextFleetSeq(h.state);
-      const id = `fleet:${action.playerId}:${h.ctx.now}:${seq}`;
-      h.state.fleets[id] = {
-        id,
-        owner: action.playerId,
-        location: planet.id,
-        movement: null,
-        units: units.map((s) => ({ ...s })),
-        landing,
-        traits: [],
-        battleId: null,
-      };
-      planet.garrison = planet.garrison
-        .filter((s) => h.ctx.data.units[s.unit]?.traits.includes('immobile'))
-        .concat(stayBehind);
-      h.emit('fleet.launched', { fleetId: id, planetId: planet.id, owner: action.playerId });
-    });
+    api.onAction('fleet.launch', launchFleet);
 
     /** Можно ли сплавить эту пару ПРЯМО СЕЙЧАС (оба стоят, свободны, в одном узле). */
     const fusable = (from: Fleet, into: Fleet): boolean =>
@@ -295,6 +281,9 @@ export const fleetOpsModule: GameModule = {
     api.on('assault.landed', (event, h) => settleMerges(fleetOf(event), h, false));
     api.on('assault.interrupted', (event, h) => settleMerges(fleetOf(event), h, false));
     api.on('assault.cancelled', (event, h) => settleMerges(fleetOf(event), h, false));
+    // Neither individual release nor retreat waits for a full battle result.
+    api.on('fleet.disengaged', (event, h) => settleMerges(fleetOf(event), h, false));
+    api.on('fleet.retreated', (event, h) => settleMerges(fleetOf(event), h, false));
     // Бой кончился — намерения, которые он приостановил, созревают сейчас. Прерванный
     // штурм вступает в бой раньше, чем `assault.interrupted` дойдёт сюда (`combat` идёт в
     // манифесте раньше), и без этого повтора `mergeInto` висел бы вечно (замечание Codex

@@ -7,7 +7,7 @@
  * воздухе и всплывашку надбавок, а мир, место, имена, открытую сводку, окно консоли, видимые
  * мины, часы, имя флота, эскадру вылета, флот листа и досье берёт у игры хуками. Здесь
  * проверено то, что текстом не проверить: какая карточка достаётся какому флоту, что видно
- * своему и чужому, когда горят ремонт, мины и метки, куда ведут плитки, какой приказ и какие
+ * своему и чужому, когда горят мины и метки, куда ведут плитки, какой приказ и какие
  * кнопки у эскадры в воздухе и когда всплывашка открыта. Каждый тест — свежая загрузка
  * модуля над своим миром. В конце — стык с `main.ts`.
  */
@@ -129,6 +129,7 @@ async function boot(over: Record<string, unknown> = {}) {
   vi.doMock('./mapAim', () => ({ squadronRelocateSpots: () => (env.relocate ? [{}] : []) }));
   vi.doMock('./mapFog', () => ({
     fleetKnown: (f: Fleet) => !env.unknown.includes(f.id),
+    missileEndpointSeen: (f: Fleet) => !f.flight?.endpointHidden,
     fleetNode: (f: Fleet) => f.location,
     memory: { get: () => undefined },
     myIntel: () => [],
@@ -296,6 +297,10 @@ describe('какую карточку получает флот', () => {
     env.s.time = now + 0.5 * HOUR;
     expect(card('X1')).toBe(html);
     expect(seen(html, env.s.time)).toContain('0:30:00');
+    env.s.fleets.X1!.flight!.endpointHidden = true;
+    const hidden = card('X1');
+    expect(hidden).toContain(t('missile.card.rule'));
+    expect(seen(hidden, env.s.time)).not.toContain('0:30:00');
   });
 });
 
@@ -466,16 +471,16 @@ describe('свой флот', () => {
     expect(html).toContain('>+3</span>');
   });
 
-  it('ремонт: только за кредиты — и у своей верфи, и вне дока (за металл снят)', async () => {
-    const { card, put } = await boot();
-    put(fleet('F3', 'p1', 'A', [{ unit: 'cruiser', count: 2, hp: 100 }]));
-    put(fleet('F4', 'p1', 'Z', [{ unit: 'cruiser', count: 2, hp: 100 }]));
-    // У своей верфи корпус чинится сам, постепенно; ремонта за металл больше нет.
-    expect(card('F3')).not.toContain('dockrepair');
-    expect(card('F3')).toContain(act('instantrepair'));
-    expect(card('F4')).toContain(act('instantrepair'));
-    // Целому флоту чинить нечего.
-    expect(card('F1')).not.toContain(act('instantrepair'));
+  it.each([false, true])('повреждённый флот показывает корпус без платного ремонта у верфи и вне дока (ПК %s)', async pc => {
+    const { card, put } = await boot({ pc, console: pc ? 'F3' : null });
+    for (const location of ['A', 'Z']) {
+      put(fleet('F3', 'p1', location, [{ unit: 'cruiser', count: 2, hp: 10 }]));
+      const html = card('F3');
+      expect(html).toContain(pc ? 'fc-vital hull low' : 'hbar low');
+      expect(html).toContain('data-stat="hull"');
+      expect(html).not.toContain(act('dockrepair'));
+      expect(html).not.toContain(act('instantrepair'));
+    }
   });
 
 

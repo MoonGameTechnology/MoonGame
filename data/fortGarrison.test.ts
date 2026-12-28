@@ -27,6 +27,7 @@ import {
   type Planet,
 } from '../packages/shared-core/src/index';
 import { shippedGameData } from './bundle';
+import type { BuildingDamage } from '../packages/shared-core/src/modules/construction';
 
 const data = shippedGameData();
 const HOUR = 3_600_000;
@@ -54,7 +55,7 @@ const act = (type: string, payload: Record<string, unknown>, playerId = 'p1'): A
   id: `s:${playerId}:1`, type, playerId, payload, issuedAt: 0,
 });
 const held = (st: GameState): number =>
-  st.planets.A?.garrison.find((s) => s.unit === GARRISON)?.count ?? 0;
+  st.planets.A!.garrison.reduce((n, s) => n + (s.unit === GARRISON ? s.count : 0), 0);
 
 /** Построить форт с нуля и дождаться готовности. */
 function withFort(): GameState {
@@ -77,6 +78,49 @@ describe('гарнизон форта — решение владельца 6', 
     st = done.state;
     expect(st.planets.A?.buildings.find((b) => b.type === 'fort')?.level).toBe(2);
     expect(held(st), 'прокачка защитников не добавила').toBeGreaterThan(before);
+  });
+
+  it('прокачка добавляет одного здорового бойца без воскрешения потерь и лечения раненого', () => {
+    const st = world([{ type: 'fort', level: 2, hp: 60 }]);
+    st.planets.A!.garrison = [{ unit: GARRISON, count: 1, hp: 7 }];
+    const up = kernel.applyAction(st, act('building.upgrade', { planetId: 'A', building: 'fort' }), ctx());
+    if (!up.ok) throw new Error(up.code);
+    const done = kernel.advanceTo(up.state, ctx(8 * HOUR));
+    if (!done.ok) throw new Error(done.code);
+    expect(held(done.state)).toBe(2);
+    expect(done.state.planets.A!.garrison).toEqual([
+      { unit: GARRISON, count: 1, hp: 7 }, { unit: GARRISON, count: 1 },
+    ]);
+  });
+
+  it('завершение соседнего здания не восстанавливает выбитый гарнизон', () => {
+    const st = world([{ type: 'fort', level: 2, hp: 60 }]);
+    const order = kernel.applyAction(st, act('building.construct', { planetId: 'A', building: 'barracks' }), ctx());
+    if (!order.ok) throw new Error(order.code);
+    const done = kernel.advanceTo(order.state, ctx(48 * HOUR));
+    if (!done.ok) throw new Error(done.code);
+    expect(done.state.planets.A!.buildings).toHaveLength(2);
+    expect(held(done.state)).toBe(0);
+  });
+
+  it('прицельный снос не пополняет соседний форт, а снос форта убирает все его отряды', () => {
+    const hit = createKernel([constructionModule, {
+      id: 'hit', version: '1.0.0', setup(api) {
+        api.onAction('test.hit', (_, h) => {
+          h.capability<BuildingDamage>('building.damage')!(h, 'A', [{ index: 0, amount: 1000 }]);
+        });
+      },
+    }]);
+    const st = world([{ type: 'barracks', level: 1, hp: 1 }, { type: 'fort', level: 3, hp: 85 }]);
+    st.planets.A!.garrison = [
+      { unit: GARRISON, count: 1, hp: 7 }, { unit: GARRISON, count: 1 }, { unit: 'militia', count: 2 },
+    ];
+    const first = hit.applyAction(st, act('test.hit', {}), ctx());
+    if (!first.ok) throw new Error(first.code);
+    expect(held(first.state)).toBe(2);
+    const last = hit.applyAction(first.state, { ...act('test.hit', {}), id: 's:p1:2' }, ctx());
+    if (!last.ok) throw new Error(last.code);
+    expect(last.state.planets.A!.garrison).toEqual([{ unit: 'militia', count: 2 }]);
   });
 
   it('РАЗРУШЕНИЕ форта уносит гарнизон — он не переживает своё здание', () => {
@@ -121,6 +165,7 @@ describe('гарнизон форта — решение владельца 6', 
       { type: 'fort', level: 2, hp: 60 },
       { type: 'fort', level: 3, hp: 85 },
     ]);
+    twoForts.planets.A!.garrison = [{ unit: GARRISON, count: 3 }];
     const r = kernel.advanceTo(
       { ...twoForts, scheduled: [{ id: 'e:0', at: 1, type: 'construction.complete', payload: { kind: 'upgrade', planetId: 'A', building: 'fort', level: 3, playerId: 'p1' }, seq: 0 }], scheduleSeq: 1 },
       ctx(HOUR),
@@ -133,6 +178,7 @@ describe('гарнизон форта — решение владельца 6', 
   it('ФРАКЦИЯ двигает потолок, а без модуля фракций работает база', () => {
     const scene = (faction: string) => {
       const base = world([{ type: 'fort', level: 2, hp: 60 }]);
+      base.planets.A!.garrison = [{ unit: GARRISON, count: 2 }];
       return {
         ...base,
         players: { ...base.players, p1: { ...base.players.p1!, faction } },

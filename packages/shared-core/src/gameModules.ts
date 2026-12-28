@@ -149,7 +149,7 @@ export const GAME_MODULES: GameModule[] = [
   standingOrdersModule, // order.auto/order.retreat/order.chain: standing-order intent storage
   shuttleModule, // SQ: free-space movement for shuttles (strike/return off the lane graph)
   forcedMarchModule, // BOOST-1 форс-марш: +50% скорости за 5% max-HP износа в час хода
-  instantRepairModule, // fleet.instantRepair: paid-in-credits hull top-up, anywhere
+  instantRepairModule, // fleet.premiumRepair is host-only
   effectsModule, // EFX-1: интерпретатор `data.events` (trigger→effect); инертен, пока events пуст
   seatClaimModule, // ENTRY-3: заявка на место (дом + совет учёных) действием, а не мутацией
   // мимо редьюсера — иначе выбор не попадает в лог и реплей воспроизводит партию иначе.

@@ -275,8 +275,8 @@ describe('зональное ПВО бьёт чужую мину в радиус
     ...ships(id, owner, location, 1),
     units: [{ unit: 'flak', count: 1 }],
   });
-  const step = (s0: GameState) => {
-    const r = pd.advanceTo(s0, ctx(HOUR));
+  const step = (s0: GameState, minutes = 60) => {
+    const r = pd.advanceTo(s0, ctx(minutes * HOUR / 60));
     if (!r.ok) throw new Error(r.code);
     return r;
   };
@@ -304,7 +304,7 @@ describe('зональное ПВО бьёт чужую мину в радиус
 
   it('залпа мало — мина теряет заряды, но стоит', () => {
     const s0 = world([mine({ location: 'M' }, 6), flak('FLAK', 'p2', 'M')]);
-    const r = step(s0);
+    const r = step(s0, 1);
     expect(r.state.fleets.MINE?.units[0]?.count).toBe(3);
     expect(r.events.map((e) => e.type)).not.toContain('pd.mineCleared');
   });
@@ -320,13 +320,49 @@ describe('зональное ПВО бьёт чужую мину в радиус
     // 9 зарядов × 20 = 180 корпуса — три залпа по 60. Без игроков время идёт от события к
     // событию: без `pd.reload` второй залп случился бы один раз за весь следующий час.
     const s0 = world([mine({ location: 'M' }, 9), flak('FLAK', 'p2', 'M')]);
-    const first = step(s0);
+    const first = step(s0, 1);
     expect(first.state.fleets.MINE?.units[0]?.count).toBe(6);
     expect(first.state.scheduled.map((e) => e.type)).toContain('pd.reload');
-    const r = pd.advanceTo(first.state, ctx(2 * HOUR));
-    if (!r.ok) throw new Error(r.code);
-    expect(r.state.fleets.MINE).toBeUndefined(); // залпы на 1:20 и 1:40
+    const second = step(first.state, 21);
+    expect(second.state.fleets.MINE?.units[0]?.count).toBe(3);
+    expect(step(second.state, 40).state.fleets.MINE?.units[0]?.count).toBe(3);
+    const r = step(second.state, 41);
+    expect(r.state.fleets.MINE).toBeUndefined();
+    expect(step(s0, 41).state.fleets).toEqual(r.state.fleets);
     expect(r.state.scheduled.map((e) => e.type)).not.toContain('pd.reload');
+  });
+
+  it('летящий разведчик открывает мину для стоящего корабля только с расстояния обнаружения', () => {
+    const scout = ships('scout', 'p2', null, 1);
+    scout.movement = { from: 'N', to: 'M', departedAt: 0, arrivesAt: HOUR };
+    const s = world([mine({ location: 'M' }, 3), flak('FLAK', 'p2', 'N'), scout]);
+    // Дистанция до мины 100, обзор 24. На 45-й минуте ещё 25, на 46-й уже меньше 24.
+    const early = step(s, 45);
+    expect(early.state.fleets.MINE?.units[0]?.count).toBe(3);
+    const hit = step(early.state, 46);
+    expect(hit.state.fleets.MINE).toBeUndefined();
+    expect(step(s).state.fleets.FLAK!.pdCooldownUntil).toBe(66 * HOUR / 60);
+  });
+
+  it('видимая мина не вызывает преждевременный залп по первой волне между поисками ПВО', () => {
+    const s = world([mine({ location: 'M' }, 3), flak('FLAK', 'p2', 'M')]);
+    // Вторая волна входит в радиус за 30 с. К первой минуте в зоне обе волны и мина.
+    s.strikes = [100, 230].map(x => ({
+      id: 'wave:' + x, owner: 'p1', squadronId: 'sq:' + x, base: { kind: 'planet', id: 'N' },
+      target: { kind: 'point' }, leg: 'out', units: [{ unit: 'bomber', count: 4 }],
+      at: { x, y: 0 }, to: { x: 100, y: 0 }, departedAt: 0, arrivesAt: HOUR / 10,
+    }));
+    const first = pd.advanceTo(s, ctx(1000));
+    if (!first.ok) throw Error(first.code);
+    expect(first.state.fleets.FLAK!.pdCooldownUntil).toBeUndefined();
+    for (const start of [s, first.state]) {
+      const r = pd.advanceTo(start, ctx(HOUR / 60));
+      if (!r.ok) throw Error(r.code);
+      expect(r.events.filter(e => e.type === 'pd.fired').map(e => e.payload))
+        .toMatchObject([{ damage: 20, downed: 1 }, { damage: 20, downed: 1 }]);
+      expect(r.state.fleets.MINE?.units[0]?.count).toBe(2);
+      expect(r.state.fleets.FLAK!.pdCooldownUntil).toBe(HOUR * 21 / 60);
+    }
   });
 
   it('пока рядом враждебная ракета, мина ждёт: перезарядка остаётся для ракеты', () => {
