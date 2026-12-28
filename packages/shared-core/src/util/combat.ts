@@ -72,6 +72,11 @@ export function beachheadOf(
 /** Resolve the carried aircraft before a wiped fleet disappears from the world. */
 export type ReconcileFleetHangar = (h: HandlerContext, fleet: Fleet) => void;
 
+/** Reconcile the bay in the same event that removed the carrying hulls. */
+export function reconcileFleetHangar(h: HandlerContext, fleet: Fleet): void {
+  if (fleet.hangar?.length) h.capability<ReconcileFleetHangar>('shuttle.resizeHangar')?.(h, fleet);
+}
+
 function setSideUnits(h: HandlerContext, ref: CombatantRef, units: UnitStack[]): void {
   const { state } = h;
   switch (ref.kind) {
@@ -79,7 +84,7 @@ function setSideUnits(h: HandlerContext, ref: CombatantRef, units: UnitStack[]):
       const f = state.fleets[ref.fleetId];
       if (!f) return;
       f.units = units;
-      if (f.hangar?.length) h.capability<ReconcileFleetHangar>('shuttle.resizeHangar')?.(h, f);
+      reconcileFleetHangar(h, f);
       return;
     }
     case 'landing': {

@@ -67,6 +67,7 @@ import {
   withinRange,
 } from '../../state/shuttle';
 import { cloakedReach, fleetCloak } from '../../state/cloak';
+import { inVeil, pointInVeil } from '../../state/exploration';
 import type { SightCircle } from '../../state/sensorView';
 import { hookedDamage, mayLand, isAllied, isHostile, mitigationFactor, ownFleet } from '../../util/combat';
 import { knownOwner } from '../../state/knownOwner';
@@ -74,7 +75,7 @@ import { isProvinceSite } from '../../state/forkSite';
 import { isCapturable } from '../../state/sectorKind';
 import { isMineFleet, mineFleetVisible } from '../../state/minefields';
 import { inRadius, isMissileFleet, isOrdnanceFleet, missileWarhead } from '../../state/ordnance';
-import { identifiedNodes, isVisibleTo, sightCircles } from '../../state/visibility';
+import { fleetSeenInCircles, identifiedNodes, isVisibleTo, sightCircles } from '../../state/visibility';
 import { DIRECT_AIR_RETURN_SHARE, planetPointDefense } from '../../util/pointDefense';
 import { wearStructures } from '../../util/structureDamage';
 
@@ -260,30 +261,25 @@ export function patrolStrike(h: HandlerContext, strike: ShuttleStrike): boolean 
   return false;
 }
 
-/** Проходит ли контакт правило целей патруля (правило 4 `patrolStrike`). Туман читается
- *  на миг тика: время состояния обработчик события ещё не сдвинул. */
+/** Проходит ли контакт правило целей патруля (правило 4 `patrolStrike`) на миг тика. */
 function patrolRule(h: HandlerContext, strike: ShuttleStrike): (c: PatrolContact) => boolean {
   const data = h.ctx.data;
-  const fleetOf = (id: string) => (Object.hasOwn(h.state.fleets, id) ? h.state.fleets[id] : undefined);
-  if (strike.patrol?.radar === true) {
-    const radius = strike.patrol.radius;
-    return ({ id, pos }) => {
-      const fleet = fleetOf(id);
-      const cloak = fleet ? fleetCloak(h.state, fleet, data) : 0;
-      return cloak === 0 || withinRange(strike.to, pos, cloakedReach(radius, cloak));
-    };
-  }
   const state = h.state.time === h.ctx.now ? h.state : { ...h.state, time: h.ctx.now };
+  const radar = strike.patrol?.radar ? strike.patrol.radius : 0;
   let nodes: Set<PlanetId> | undefined;
   let eyes: readonly SightCircle[] | undefined;
   return ({ id, pos }) => {
-    const fleet = fleetOf(id);
+    const fleet = ownFleet(state, id);
     if (fleet && !isMissileFleet(fleet, data)) {
+      if (radar && !inVeil(state, fleet))
+        return withinRange(strike.to, pos, cloakedReach(radar, fleetCloak(state, fleet, data)));
       return isVisibleTo(state, strike.owner, { fleetId: id }, data, (nodes ??= identifiedNodes(state, strike.owner, data)));
     }
-    // Вылет и ракета — глазами в точке контакта (`sortiesInSight`, `missileVisible`): узла у
-    // них нет, и опознанный мир их не выдаёт.
-    return (eyes ??= sightCircles(state, strike.owner, data)).some((c) => inRadius(pos, c, c.identify));
+    // Test the actual contact point, including a missile passing between two patrol ticks.
+    // In a blind veil even a patrol set to attack radar blips needs direct sight.
+    const veil = pointInVeil(state, pos);
+    if (radar && !veil) return true;
+    return fleetSeenInCircles(pos, (eyes ??= sightCircles(state, strike.owner, data)), 0, veil);
   };
 }
 

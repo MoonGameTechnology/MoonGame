@@ -302,6 +302,19 @@ describe('SM-3.4 / SM-3.6 — мина на узле', () => {
     expect(charges(mines[0])).toBe(MINEFIELD_MAX_CHARGE);
   });
 
+  it.each([2, 3])('пополнение не вытесняет уже стоящие усиленные заряды (осталось %i)', heavy => {
+    const s = mined([fleet('E', 'p2', 'M')]);
+    mineOf(s)!.units.push({ unit: 'mine', count: heavy, modules: ['mine_layer_heavy'] });
+    const later = ok(kernel.applyAction(s, lay('L'), ctx(MINE_COOLDOWN_HOURS * HOUR))).state;
+    const ready = advance(later, (MINE_COOLDOWN_HOURS + 0.25) * HOUR);
+    expect(mineOf(ready)?.units).toEqual([
+      { unit: 'mine', count: MINEFIELD_MAX_CHARGE - heavy, modules: ['mine_layer'] },
+      { unit: 'mine', count: heavy, modules: ['mine_layer_heavy'] },
+    ]);
+    const hit = ok(kernel.applyAction(ready, enter('E', 'N'), ctx(ready.time)));
+    expect(hit.state.fleets.E!.units[0]!.hp).toBeCloseTo(60);
+  });
+
   it('враг на входе теряет долю корпуса кораблей, мина тратит заряд; десант в трюме цел', () => {
     const e = fleet('E', 'p2', 'M');
     e.landing = [{ unit: 'trooper', count: 4 }];

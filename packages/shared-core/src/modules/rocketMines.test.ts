@@ -83,6 +83,18 @@ const data = parseGameData({
     },
   },
   modules: {
+    cloak: {
+      name: 'Cloak',
+      slot: 'utility',
+      tag: 'horizontal',
+      effects: { stats: { cloak: 0.5 } },
+    },
+    radar: {
+      name: 'Radar',
+      slot: 'utility',
+      tag: 'horizontal',
+      effects: { stats: { radarRange: 180 } },
+    },
     mine: {
       name: 'Rocket Mine',
       slot: 'utility',
@@ -287,6 +299,30 @@ describe('legendary rocket mine', () => {
     shared.fog = { p: { B: { at: 0, owner: 'q', buildings: [], garrison: [] } } };
     expect(missiles(armed(shared, 'confirmed'))).toHaveLength(0);
   });
+  it.each(['any', 'confirmed'] as const)('uses the cloaked reach of its sensors in %s mode', (mode) => {
+    const s = world();
+    // At 80 the cloak defeats radar (120 → 60), at 16 it defeats sight (20 → 10).
+    s.fleets.target!.edge!.t = mode === 'any' ? 0.7 : 0.54;
+    s.fleets.target!.units[0]!.modules = ['cloak'];
+    const waiting = armed(s, mode);
+    expect(missiles(waiting)).toHaveLength(0);
+    expect(mines(waiting)).toHaveLength(1);
+    expect(isVisibleTo(waiting, 'p', { fleetId: 'target' }, data)).toBe(false);
+    expect(radarSignatures(waiting, 'p', data)).toHaveLength(mode === 'any' ? 0 : 1);
+    waiting.fleets.target!.cloakBrokenUntil = HOUR;
+    expect(missiles(advance(waiting, waiting.time + HOUR / 60))).toHaveLength(1);
+  });
+  it.each(['any', 'confirmed'] as const)('needs direct sight in a blind veil even with radar in %s mode', (mode) => {
+    const s = world();
+    s.planets.B!.kind = 'blind_veil';
+    s.fleets.layer!.units[0]!.modules!.push('radar');
+    expect(isVisibleTo(s, 'p', { fleetId: 'target' }, data)).toBe(false);
+    const waiting = armed(s, mode);
+    expect(missiles(waiting)).toHaveLength(0);
+    expect(radarSignatures(waiting, 'p', data)).toEqual([]);
+    waiting.fleets.target!.edge!.t = 0.54;
+    expect(missiles(advance(waiting, waiting.time + HOUR / 60))).toHaveLength(1);
+  });
   it('does not borrow an ally radar range or trigger outside the mine radar', () => {
     const s = world();
     s.fleets.target!.edge!.t = 0.95;
@@ -460,6 +496,8 @@ describe('legendary rocket mine', () => {
     expect(missiles(armed(s, 'confirmed'))).toHaveLength(0);
     const launch = armed(s, 'any');
     expect(missiles(launch)[0]!.flight!.to).toEqual({ x: 280, y: 0 });
+    s.planets.C!.kind = 'blind_veil';
+    expect(missiles(armed(s, 'any'))).toHaveLength(0);
     launch.fleets.friend = {
       ...structuredClone(s.fleets.layer!),
       id: 'friend',
@@ -497,6 +535,21 @@ describe('legendary rocket mine', () => {
     expect(act(s, 'fleet.deployRocketMine', { fleetId: 'second', mode: 'any' })).toMatchObject({
       code: 'E_MINE_LIMIT',
     });
+  });
+  it('only missiles fired from mines count towards the active mine limit', () => {
+    const s = world();
+    const payload = { fleetId: 'layer', mode: 'any' };
+    for (let i = 0; i < 6; i++) {
+      const id = 'missile' + i;
+      s.fleets[id] = {
+        id, owner: 'p', location: null, movement: null, traits: [],
+        flight: { from: { x: 0, y: 0 }, to: { x: 400, y: 0 }, departedAt: 0, arrivesAt: HOUR },
+        units: [{ unit: 'missile', count: 1, modules: i === 0 ? [] : ['mine'] }],
+      };
+    }
+    expect(act(s, 'fleet.deployRocketMine', payload).ok).toBe(true);
+    s.fleets.missile0!.units[0]!.modules = ['mine'];
+    expect(act(s, 'fleet.deployRocketMine', payload)).toMatchObject({ code: 'E_MINE_LIMIT' });
   });
   it('changing mode fires at most once and disarm invalidates pending timers', () => {
     const s = armed(world(), 'confirmed');
@@ -879,6 +932,16 @@ describe('a watching mine stops the world only on the minute it finds a target',
     }
     return { state: cur, events };
   };
+
+  it('does not skip the next scan after a fractional stop just before it', () => {
+    const s = structuredClone(armed(world(), 'confirmed'));
+    s.fleets.target!.edge!.t = 0.52;
+    const at = control(s).watch!;
+    // At ×3600 a point-defence stop can precede this scan by only ⅓ ms.
+    const stopped = advance(s, at - 1 / 3);
+    expect(launchedAt(run(s, at + 1).events)).toBe(at);
+    expect(launchedAt(run(stopped, at + 1).events)).toBe(at);
+  });
 
   it('a hostile fleet it cannot identify: one world step for the hour, not sixty', () => {
     const s = armed(world(), 'confirmed'); // цель в 80 от мины, глаз мины — 20

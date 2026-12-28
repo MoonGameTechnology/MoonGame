@@ -28,7 +28,8 @@ import { isCorridorEdge } from '../state/corridor';
 import { laneRoad, polylineLength } from '../state/roads';
 import { distance } from '../state/route';
 import { getStance, stanceToRelation } from '../state/diplomacy';
-import { isVisibleTo, sightCircles, type SightCircle } from '../state/visibility';
+import { fleetSeenInCircles, isVisibleTo, sightCircles, type SightCircle } from '../state/visibility';
+import { cloakedReach, fleetCloak } from '../state/cloak';
 import { detectSignals, fleetSignalStrength, type SignalEmitter } from '../state/radarSignals';
 import { requireOwnedUnengagedFleet } from '../util/fleet';
 import {
@@ -65,12 +66,8 @@ function targetPoint(
 ): { x: number; y: number; fleetId?: string } | null {
   // Круги зрения владельца собираются, только когда в радаре кто-то есть: хук `time.stop`
   // спрашивает мину о каждой минуте, а пустой радар — обычный ответ.
-  let circles: SightCircle[] | null = null;
-  const identified = (at: { x: number; y: number }): boolean =>
-    inRadius(at, position, def.sightRange) ||
-    (circles ??= sightCircles(h.state, mine.owner, h.ctx.data)).some((c) =>
-      inRadius(at, c, c.identify),
-    );
+  let eyes: SightCircle[] | undefined;
+  const circles = () => (eyes ??= sightCircles(h.state, mine.owner, h.ctx.data));
   const emitters: SignalEmitter[] = [];
   const sources: { x: number; y: number; id: string }[] = [];
   const confirmed: { x: number; y: number; id: string }[] = [];
@@ -86,7 +83,13 @@ function targetPoint(
     if (isOrdnanceFleet(fleet, h.ctx.data)) continue;
     const location = fleetNodeAt(h.state, fleet, h.ctx.now);
     if (!location) continue;
-    const known = identified(at);
+    // Учитываем реальную дальность радара мины, а опознание (включая саму
+    // мину и глаза союзника) берём из тех же кругов, что и карта владельца.
+    const cloak = fleetCloak(h.state, fleet, h.ctx.data);
+    if (cloak > 0 && !inRadius(at, position, cloakedReach(def.radarRange, cloak))) continue;
+    const veil = h.state.planets[location]?.kind === 'blind_veil';
+    const known = fleetSeenInCircles(at, circles(), cloak, veil);
+    if (veil && !known) continue;
     if (known && stance !== 'war') continue;
     if (mode === 'confirmed') {
       if (known) confirmed.push({ ...at, id: fleet.id });
@@ -111,8 +114,10 @@ function targetPoint(
   for (const hero of Object.values(h.state.heroes ?? {})) {
     if (!hero.alive || getStance(h.state, mine.owner, hero.owner) === 'alliance') continue;
     for (const decoy of hero.activeDecoys ?? []) {
-      const at = h.state.planets[decoy.at]?.position;
-      if (at && decoy.until > h.ctx.now && !identified(at)) {
+      const planet = h.state.planets[decoy.at];
+      if (!planet || planet.kind === 'blind_veil' || decoy.until <= h.ctx.now) continue;
+      const at = planet.position;
+      if (inRadius(at, position, def.radarRange) && !circles().some((c) => inRadius(at, c, c.identify))) {
         emitters.push({ ...at, location: decoy.at, strength: decoy.signature });
       }
     }
@@ -582,7 +587,7 @@ export const rocketMinesModule: GameModule = {
   //        отметкой, пока он не дальше радиуса радара мины с запасом от точки пуска, иначе
   //        промах (`missile.missed`). Полёт и попадание общие с ракетой из ангара
   //        (`util/missileFlight.ts`); ракета по миру бьёт и его здания.
-  version: '3.7.3',
+  version: '3.7.4',
   setup(api) {
     api.on('fleet.merged', (event, h) => {
       const { from, into } = event.payload as { from: string; into: string };
@@ -628,12 +633,12 @@ export const rocketMinesModule: GameModule = {
       if (ord.installations.some((m) => m.fleetId === fleet.id))
         return h.reject('E_MINE_INSTALLING');
       if ((ord.cooldowns[action.playerId] ?? 0) > h.ctx.now) return h.reject('E_MINES_COOLDOWN');
-      // Standing mines and flying missiles are fleets now (SM-3.7a/b); only installations
-      // still live in `ordnance`.
+      // До конца полёта заряд мины остаётся активным. Ракета из ангара
+      // не несёт модуль мины и не занимает место в этом лимите.
       const standing = Object.values(h.state.fleets).filter(
         (f) =>
           f.owner === action.playerId &&
-          (isRocketMineFleet(f, h.ctx.data) || isMissileFleet(f, h.ctx.data)),
+          (isRocketMineFleet(f, h.ctx.data) || missileModule(f, h.ctx.data) !== null),
       ).length;
       const active = standing + ord.installations.filter((m) => m.owner === action.playerId).length;
       if (active >= layer.def.maxActive) return h.reject('E_MINE_LIMIT');
@@ -740,8 +745,9 @@ export const rocketMinesModule: GameModule = {
         const def = mine && rocketMineModule(mine, h.ctx.data)?.def;
         if (!mine || !def) continue;
         const step = scanStep(h, def);
-        for (let t = gridFrom(control.watch, step, from + 1); t <= to && t < stop; t += step)
-          if (targetAt(h, mine, def, control.mode, t)) stop = t;
+        // A fractional stop can leave less than a millisecond before the next scan.
+        for (let t = gridFrom(control.watch, step, from); t <= to && t < stop; t += step)
+          if (t > from && targetAt(h, mine, def, control.mode, t)) stop = t;
       }
       return stop;
     });

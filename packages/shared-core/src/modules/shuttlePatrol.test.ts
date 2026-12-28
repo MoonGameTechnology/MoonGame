@@ -705,6 +705,27 @@ const engage = (strikeId: string, radar: unknown, playerId = 'p1'): Action =>
   act('shuttle.engage', { strikeId, radar }, playerId);
 
 describe('SHU-6.18 — правило целей патруля', () => {
+  it('radar patrol ignores a veiled fleet until direct sight identifies it', () => {
+    let s = withFleet(shortSight(world([sq('sq:b', 'bomber', 2)])), 'E1', 'freighter', { x: 150, y: 45 });
+    s.planets['n:E1']!.kind = 'blind_veil';
+    const watch = act('shuttle.patrol', { planetId: 'A', squadronId: 'sq:b', at: P, radar: true });
+    expect(hullOf(until(apply(s, watch), 2.5), 'E1')).toBeUndefined();
+    s = withFleet(s, 'OWN', 'freighter', { x: 150, y: 50 }, 'p1');
+    expect(hullOf(until(apply(s, watch), 2.5), 'E1')).toBe(60);
+  });
+
+  it.each([true, false])('patrol radar=%s cannot intercept an unseen sortie inside a blind veil', radar => {
+    const s = withRaid(shortSight(world([sq('sq:h', 'hunter', 2)])));
+    s.planets.V = { ...planet('V', null, 150, 25), kind: 'blind_veil' };
+    const watch = act('shuttle.patrol', { planetId: 'A', squadronId: 'sq:h', at: P, radar });
+    const flying = apply(until(apply(s, watch), 0.9), raid());
+    // At 2.25 h the bombers are 25 units from the patrol and 45 from the nearest friendly world.
+    const before = until(flying, 2.3);
+    expect(before.strikes?.some(st => st.owner === 'p2')).toBe(true);
+    // The flight then reaches the unshielded world, in range of the patrol again.
+    expect(until(before, 2.6).strikes?.some(st => st.owner === 'p2')).toBe(false);
+  });
+
   it('ПО УМОЛЧАНИЮ — ТОЛЬКО ОПОЗНАННЫЕ: метку в дальнем кольце круга патруль не трогает', () => {
     const s = withFleet(shortSight(world([sq('sq:b', 'bomber', 2)])), 'E1', 'freighter', { x: 150, y: 45 });
     const { state, events } = run(apply(s, patrol('sq:b')), 8);

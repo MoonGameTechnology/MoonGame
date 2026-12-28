@@ -45,6 +45,7 @@ import type {
   Planet,
   PlanetId,
   PlayerId,
+  RoadPoint,
   ScheduledEvent,
   SeenPatrol,
   SightRules,
@@ -340,6 +341,21 @@ export function sightCircles(
   return bloc.flatMap((memberId) => byOwner.get(memberId)!);
 }
 
+/** One ship position, using the same optical and radar limits on the map and in mine scans. */
+export function fleetSeenInCircles(
+  at: RoadPoint,
+  eyes: readonly SightCircle[],
+  cloak: number,
+  veil: boolean,
+): boolean {
+  for (const c of eyes) {
+    if (veil && c.direct === 0) continue;
+    const reach = eyeReach(c, cloak);
+    if (inRadius(at, c, veil ? Math.min(c.direct ?? c.identify, reach) : reach)) return true;
+  }
+  return false;
+}
+
 /** Fleets identified at their actual position by any shared sight circle.
  * Nearest worlds only anchor radar markers; they cannot identify a ship in transit.
  * Mines and missiles retain their own visibility rules. */
@@ -357,7 +373,7 @@ export function fleetsSeenByPosition(
     const at = fleetPosition(state, fleet);
     const cloak = fleetCloak(state, fleet, data);
     const veil = inVeil(state, fleet);
-    if (at && eyes.some((c) => (!veil || c.direct !== 0) && inRadius(at, c, veil ? Math.min(c.direct ?? c.identify, eyeReach(c, cloak)) : eyeReach(c, cloak)))) seen.add(fleet.id);
+    if (at && fleetSeenInCircles(at, eyes, cloak, veil)) seen.add(fleet.id);
   }
   return seen;
 }
@@ -896,8 +912,7 @@ export function isVisibleTo(
   }
   const at = fleetPositionAt(state, fleet, state.time);
   const veil = inVeil(state, fleet);
-  return !!at && sightCircles(state, viewerId, data).some((c) =>
-    (!veil || c.direct !== 0) && inRadius(at, c, veil ? Math.min(c.direct ?? c.identify, eyeReach(c, cloak)) : eyeReach(c, cloak)));
+  return !!at && fleetSeenInCircles(at, sightCircles(state, viewerId, data), cloak, veil);
 }
 
 /**

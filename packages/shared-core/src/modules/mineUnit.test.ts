@@ -31,6 +31,7 @@ const data: GameData = parseGameData({
   resources: ['metal'],
   units: {
     ship: { faction: 'x', domain: 'space', stats: { attack: 5, defense: 5, speed: 5, hp: 10 } },
+    carrier: { faction: 'x', domain: 'space', stats: { attack: 5, defense: 5, speed: 5, hp: 10, cargoCapacity: 1 } },
     mine: {
       faction: 'neutral',
       domain: 'space',
@@ -182,6 +183,30 @@ describe('мина захвату не мешает', () => {
   });
 });
 
+describe('потеря носителей вне боевого залпа', () => {
+  const k = createKernel([movementModule, interceptModule, combatModule, minefieldModule, fleetOpsModule, shuttleModule]);
+
+  it.each(['mine', 'retreat'] as const)('сразу списывает только машины без места в ангаре (%s)', kind => {
+    const fleet = ships('E', 'p2', 'M');
+    fleet.units = [{ unit: 'carrier', count: 10 }];
+    fleet.hangar = [{ id: 'bombers', units: [{ unit: 'bomber', count: 10 }], readyAt: HOUR }];
+    const target = kind === 'mine' ? mine({ location: 'M' }) : ships('F', 'p1', 'M');
+    const fight = k.applyAction(world([fleet, target]), act('fleet.engage', 'p2', { fleetId: 'E', targetId: target.id }), ctx(0));
+    if (!fight.ok) throw new Error(fight.code);
+    const result = kind === 'mine' ? fight : k.applyAction(fight.state, act('fleet.retreat', 'p2', { fleetId: 'E', to: 'N' }), ctx(0));
+    if (!result.ok) throw new Error(result.code);
+    const survivors = kind === 'mine' ? 8 : 6;
+    expect(result.state.fleets.E!.units[0]!.count).toBe(survivors);
+    expect(result.state.fleets.E!.hangar).toEqual([{ id: 'bombers', units: [{ unit: 'bomber', count: survivors }], readyAt: HOUR }]);
+    expect(result.events.filter(e => e.type === 'shuttle.lost')).toMatchObject([
+      { payload: { baseId: 'E', owner: 'p2', count: 10 - survivors } },
+    ]);
+    const next = k.advanceTo(result.state, ctx(1));
+    if (!next.ok) throw new Error(next.code);
+    expect(next.events.some(e => e.type === 'shuttle.lost')).toBe(false);
+  });
+});
+
 describe('«Атака» по мине — подрыв по атакующему; мина не атакует', () => {
   it('атаковать мину на своём узле: подрыв, боя нет', () => {
     const s0 = world([ships('E', 'p2', 'M'), mine({ location: 'M' })]);
@@ -330,6 +355,31 @@ describe('зональное ПВО бьёт чужую мину в радиус
     expect(r.state.fleets.MINE).toBeUndefined();
     expect(step(s0, 41).state.fleets).toEqual(r.state.fleets);
     expect(r.state.scheduled.map((e) => e.type)).not.toContain('pd.reload');
+  });
+
+  it.each([1, 24, 3600])('при ×%i залп первой минуты опережает одновременный подрыв на дороге', timeScale => {
+    const k = createKernel([movementModule, interceptModule, minefieldModule, shuttleModule]);
+    const ship = flak('FLAK', 'p2', 'N');
+    const fast = { ...data, units: { ...data.units, flak: {
+      ...data.units.flak!, stats: { ...data.units.flak!.stats, speed: 60 },
+    } } };
+    const context = (now: number) => ({ data: fast, now, config: { timeScale } });
+    const s = world([ship, mine({ edge: { from: 'N', to: 'M', t: 0.01 } })]);
+    // Первая единица пути из 100 пройдена ровно за минуту. При ×3600 это 16⅔ мс.
+    const moved = k.applyAction(s, act('fleet.move', 'p2', { fleetId: 'FLAK', to: 'M' }), context(0));
+    if (!moved.ok) throw new Error(moved.code);
+    const minute = HOUR / timeScale / 60;
+    const before = k.advanceTo(moved.state, context(Math.ceil(minute) - 1));
+    if (!before.ok) throw new Error(before.code);
+    expect(before.state.fleets.MINE!.units[0]!.count).toBe(3);
+    for (const start of [moved.state, JSON.parse(JSON.stringify(before.state))]) {
+      const r = k.advanceTo(start, context(Math.ceil(minute) + 1));
+      if (!r.ok) throw new Error(r.code);
+      expect(r.failures).toEqual([]);
+      expect(r.events.map(e => e.type)).not.toContain('mines.triggered');
+      expect(r.events.filter(e => e.type === 'pd.mineCleared')).toHaveLength(1);
+      expect(r.state.fleets.FLAK!.units[0]!.hp).toBeUndefined();
+    }
   });
 
   it('летящий разведчик открывает мину для стоящего корабля только с расстояния обнаружения', () => {

@@ -24,8 +24,8 @@ import { captureCasualtyCost } from '../util/casualtyCost';
  * корабля, героя на борту и десанта в трюме: флот всегда остаётся флотом.
  *
  * **Только корабли** (решение владельца 2026-09-30: «мина наносит урон только космическим
- * кораблям»): десант в трюме и челноки в ангаре не страдают. **Щит мины не держит**:
- * снимается корпус.
+ * кораблям»): десант и челноки урона не получают. При потере носителей в ангаре
+ * остаются только машины, для которых есть место. Урон по корпусу обходит щит.
  *
  * **Челноки уничтожают мину безопасно** — обычным ударом по корпусу: оружия у мины нет,
  * ответки нет. Это даёт сам удар челноков по флоту, здесь для этого кода нет.
@@ -44,6 +44,7 @@ import {
   isHostile,
   laneOccupancy,
   posAt,
+  reconcileFleetHangar,
   trunkContactAt,
 } from '../util/combat';
 import { nextFleetSeq, requireOwnedUnengagedFleet } from '../util/fleet';
@@ -145,16 +146,15 @@ function placeMine(h: HandlerContext, job: MinelayingJob): { mine: Fleet; create
     .find((f) => f.owner === job.owner && !f.movement && isMineFleet(f, h.ctx.data) && samePlace(f, job) &&
       f.units.every((st) => st.unit === job.stack.unit));
   if (own) {
-    const match = own.units.find((st) => sameWarhead(st, job.stack));
-    if (match) match.count += job.stack.count;
-    else own.units.push({ ...job.stack });
-    // Заряды сверх потолка срезаются с конца: новое не вытесняет уже стоящее.
-    let room = MINEFIELD_MAX_CHARGE;
-    for (const st of own.units) {
-      st.count = Math.min(st.count, room);
-      room -= st.count;
+    // Ограничиваем добавку до слияния, иначе пополнение первого стека вытеснит
+    // заряды другой мощности в конце списка.
+    const room = MINEFIELD_MAX_CHARGE - own.units.reduce((n, st) => n + st.count, 0);
+    if (room > 0) {
+      const count = Math.min(room, job.stack.count);
+      const match = own.units.find((st) => sameWarhead(st, job.stack));
+      if (match) match.count += count;
+      else own.units.push({ ...job.stack, count });
     }
-    own.units = own.units.filter((st) => st.count > 0);
     return { mine: own, created: false };
   }
   const id = `fleet:mine:${job.owner}:${h.ctx.now}:${nextFleetSeq(h.state)}`;
@@ -205,6 +205,7 @@ function damageShips(h: HandlerContext, fleet: Fleet, hit: number, at: string, b
     }
   }
   fleet.lastDamagedAt = h.ctx.now;
+  if (lost > 0) reconcileFleetHangar(h, fleet);
   return lost;
 }
 
@@ -307,7 +308,7 @@ export const minefieldModule: GameModule = {
   // 2.1.0: ревью #1411 — мина не ставит мины; мины одной точки дороги срабатывают одним
   // подрывом с общим потолком; пополнение не назначает вторую встречу.
   // 2.2.0: заряды не вливаются в ракетную мину той же точки — она тоже отряд (SM-3.7a).
-  version: '2.3.1',
+  version: '2.3.2',
   setup(api) {
     api.onAction('fleet.layMines', (action, h) => {
       const { fleetId } = (action.payload ?? {}) as { fleetId?: unknown };
