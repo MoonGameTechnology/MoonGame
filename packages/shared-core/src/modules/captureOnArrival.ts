@@ -45,7 +45,9 @@ function tryCapture(h: HandlerContext, payload: unknown): void {
   if (!fleet || !planet || planet.owner === fleet.owner) return;
   if (requiresAssaultLanding(planet) || !isCapturable(h.ctx.data, planet)) return;
   if (planet.owner !== null && getStance(h.state, fleet.owner, planet.owner) !== 'war') return;
-  if (planet.garrison.some((s) => s.count > 0)) return; // ≥1 garrison unit → assault only
+  if (planet.garrison.some((s) => s.count > 0)) return;
+  // The last defender can fall before the ground battle awards the province.
+  if (Object.values(h.state.battles).some(b => b.phase === 'ground' && b.location === at)) return;
   if (isReconFleet(fleet, h.ctx.data)) return; // разведчик провинцию не берёт
   // Мина захвату не мешает (решение владельца 2026-09-30): она не гарнизон, а ловушка.
   const contested = Object.values(h.state.fleets).some(
@@ -64,7 +66,7 @@ export const captureOnArrivalModule: GameModule = {
   id: 'capture-on-arrival',
   // 0.3.0: мина захвату не мешает (SM-3.6).
   // 0.4.0: флот из одних разведчиков прилётом не берёт.
-  version: '0.5.0',
+  version: '0.5.1',
   setup(api) {
     api.on('fleet.arrived', (event, h) => tryCapture(h, event.payload));
     api.on('fleet.transit', (event, h) => tryCapture(h, event.payload));

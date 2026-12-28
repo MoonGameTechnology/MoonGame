@@ -16,6 +16,7 @@ import { orbitalModule } from './orbital';
 import { interceptModule } from './intercept';
 import { diplomacyModule } from './diplomacy';
 import { fleetOpsModule } from './fleetOps';
+import { heroModule } from './hero';
 import {
   createInitialState,
   type Battle,
@@ -43,6 +44,7 @@ const data: GameData = parseGameData({
     bastion: { faction: 'x', domain: 'ground', stats: { attack: 40, defense: 40, speed: 1, hp: 300 } },
   },
   factions: {},
+  heroAbilities: { annihilate: { name: 'Annihilate', type: 'annihilate', cooldownHours: 48, range: 500 } },
   buildings: {},
   events: {},
 });
@@ -111,6 +113,79 @@ function okAdvance(r: AdvanceResult) {
 }
 const payloads = (events: DomainEvent[], type: string) =>
   events.filter((e) => e.type === type).map((e) => e.payload as Record<string, unknown>);
+
+describe('assault orders track changes of control and hostilities', () => {
+  const kernel = createKernel([orbitalModule, combatModule, diplomacyModule, fleetOpsModule]);
+  const transport = (id: string, owner: string) =>
+    fleet(id, owner, [['transport', 1]], [{ unit: 'marine', count: 1, hp: 17 }]);
+
+  it('accepting peace stops the assault and another declaration cannot revive its landing timer', () => {
+    const s = world([transport('A', 'p1')], []);
+    const started = okApply(kernel.applyAction(s, assault('A'), ctx(0)));
+    const declare = (who: string, target: string, stance: string) =>
+      act('diplomacy.declare', { target, stance }, who);
+    const offer = okApply(kernel.applyAction(started.state, declare('p1', 'p2', 'peace'), ctx(1)));
+    expect(offer.state.fleets.A?.assaultLanding?.doneAt).toBe(LANDED);
+    const peace = okApply(kernel.applyAction(offer.state, declare('p2', 'p1', 'peace'), ctx(2)));
+    const war = okApply(kernel.applyAction(peace.state, declare('p2', 'p1', 'war'), ctx(3)));
+    const later = okAdvance(kernel.advanceTo(war.state, ctx(LANDED)));
+    expect(later.state.planets.P?.owner).toBe('p2');
+    expect(later.state.fleets.A?.landing).toEqual(s.fleets.A?.landing);
+    expect(peace.state.fleets.A?.assaultLanding).toBeUndefined();
+    expect(payloads(peace.events, 'assault.cancelled')).toEqual([{ fleetId: 'A', planetId: 'P', owner: 'p1' }]);
+  });
+
+  it.each(['p1', 'p3'])('an earlier landing by %s releases a later transport when the world becomes friendly', owner => {
+    const s = world([transport('A', 'p1'), transport('B', owner)], [], ['p1', 'p2', 'p3']);
+    setStance(s, 'p1', 'p3', 'alliance');
+    const first = okApply(kernel.applyAction(s, assault('B', owner), ctx(0)));
+    const second = okApply(kernel.applyAction(first.state, assault('A'), ctx(HOUR)));
+    const captured = okAdvance(kernel.advanceTo(second.state, ctx(LANDED)));
+    expect(captured.state.planets.P?.owner).toBe(owner);
+    expect(captured.state.fleets.A?.assaultLanding).toBeUndefined();
+    expect(payloads(captured.events, 'assault.cancelled')).toEqual([{ fleetId: 'A', planetId: 'P', owner: 'p1' }]);
+    expect(captured.state.fleets.A?.landing).toEqual(s.fleets.A?.landing);
+    const later = okAdvance(kernel.advanceTo(captured.state, ctx(LANDED + HOUR)));
+    expect(payloads(later.events, 'assault.ashore')).toHaveLength(0);
+  });
+
+  it.each(['p1', 'p3'])('a living beachhead of %s prevents occupation from orbit even outside a planet', owner => {
+    const s = world([transport('A', 'p1')], [], ['p1', 'p2', 'p3']);
+    s.planets.P!.kind = 'asteroid';
+    s.planets.P!.beachheads = [{ owner, units: [{ unit: 'marine', count: 1, hp: 9 }] }];
+    s.fleets.A!.landing = [];
+    expect(rej(kernel.applyAction(s, assault('A'), ctx(0)))).toBe('E_NO_TROOPS');
+    s.fleets.A!.landing = [{ unit: 'marine', count: 1, hp: 17 }];
+    const started = okApply(kernel.applyAction(s, assault('A'), ctx(0)));
+    expect(started.state.planets.P?.owner).toBe('p2');
+    expect(started.state.fleets.A?.assaultLanding?.doneAt).toBe(LANDED);
+    const landed = okAdvance(kernel.advanceTo(started.state, ctx(LANDED)));
+    expect(landed.state.planets.P?.owner).toBe('p1');
+    if (owner === 'p1') expect(marines(landed.state.planets.P!.garrison)).toBe(2);
+    else expect(payloads(landed.events, 'battle.started')).toHaveLength(1);
+  });
+
+  it('annihilation ends ground combat without a victory and stops reinforcements still on board', () => {
+    const game = createKernel([orbitalModule, combatModule, heroModule]);
+    const s = world([transport('A', 'p1'), transport('B', 'p1')], [['militia', 10]]);
+    s.heroes = { hero: { id: 'hero', owner: 'p1', alive: true, location: 'P', abilities: ['annihilate'], cooldowns: {} } };
+    const first = okApply(game.applyAction(s, assault('A'), ctx(0)));
+    const second = okApply(game.applyAction(first.state, assault('B'), ctx(HOUR)));
+    const landed = okAdvance(game.advanceTo(second.state, ctx(LANDED)));
+    expect(landed.state.planets.P!.beachheads).toHaveLength(1);
+    expect(landed.state.fleets.B?.assaultLanding).toBeDefined();
+    const cast = act('hero.ability', { heroId: 'hero', abilityId: 'annihilate', target: 'P' });
+    const dead = okApply(game.applyAction(landed.state, cast, ctx(LANDED)));
+    const later = okAdvance(game.advanceTo(dead.state, ctx(LANDED + 2 * HOUR)));
+    expect(later.state.planets.P!.owner).toBeNull();
+    expect(later.state.fleets.B?.landing).toEqual(s.fleets.B?.landing);
+    expect(dead.state.planets.P!.beachheads).toBeUndefined();
+    expect(dead.state.fleets.B?.assaultLanding).toBeUndefined();
+    expect(dead.state.battles).toEqual({});
+    expect(payloads(dead.events, 'battle.resolved')).toMatchObject([{ end: 'destroyed', winners: [], losers: [] }]);
+    expect(payloads(later.events, 'battle.resolved')).toEqual([]);
+  });
+});
 
 describe('посадка на борт не уводит трюм в минус (замечание Codex на #1409)', () => {
   it('если гарнизон исчез до высадки, свой старый плацдарм остаётся вместе с подкреплением', () => {

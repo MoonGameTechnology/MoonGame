@@ -4408,6 +4408,7 @@ export const ru: Record<string, string> = {
     '⚔ штурм невозможен: на борту нет десанта, а мир защищён — погрузите войска',
   'log.assault.warn-no-troops':
     '⚔ внимание: на борту нет десанта — защищённый мир штурмом не взять',
+  'log.battle.planetDestroyed': 'планета уничтожена',
   'log.battle.draw': 'ничья',
   'log.battle.end': '⚔ бой завершён · {at} — {res}',
   'log.battle.losses': ' · потери: {tally}',
@@ -4466,7 +4467,7 @@ export const ru: Record<string, string> = {
   'log.army.unload-cancelled': '⚠ выгрузка отменена: флот ушёл, {n}× {u} остались на борту · {at}',
   // MSB-9: высадка штурмом идёт полтора часа; прилёт врага на орбиту её срывает.
   'log.assault.landing': '⤓ высадка на {at}: десант на земле через {t}',
-  'log.assault.cancelled': '⚠ высадка на {at} отменена: флот ушёл, десант на борту',
+  'log.assault.cancelled': '⚠ Высадка на {at} отменена. Десант остаётся на борту.',
   'log.assault.interrupted': '⚠ высадка на {at} сорвана: враг на орбите, десант на борту',
   'log.market.buy': 'покупка',
   'log.market.sell': 'продажа',

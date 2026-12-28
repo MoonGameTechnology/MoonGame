@@ -1,6 +1,6 @@
 /** Челноки: события полёта и правила баз. Разрезан из `../shuttle.ts` (SLIM). */
 import { isVisibleTo } from '../../state/visibility';
-import type { ModuleSetupApi } from '../../kernel/module';
+import type { EventHandler, ModuleSetupApi } from '../../kernel/module';
 import {
   CHASE_STEP_MINUTES,
   flightOf,
@@ -366,7 +366,7 @@ export function registerBaseUpkeep(api: ModuleSetupApi): void {
   /** Мир захвачен — челноки прежнего владельца гибнут вместе с портом, а не достаются
    *  захватчику (резолюция владельца 2026-09-08). Сразу, не дожидаясь тика: между
    *  захватом и следующим `time.advanced` ангар иначе числился бы за новым хозяином. */
-  api.on('planet.captured', (event, h: HandlerContext) => {
+  const losePort: EventHandler = (event, h) => {
     const { planetId, from } = event.payload as { planetId?: string; from?: string | null };
     if (typeof planetId !== 'string') return;
     const planet = h.state.planets[planetId];
@@ -379,7 +379,9 @@ export function registerBaseUpkeep(api: ModuleSetupApi): void {
       owner: from, // planet.owner уже сменился, но погиб ангар прежнего хозяина
       count: lost,
     });
-  });
+  };
+  api.on('planet.captured', losePort);
+  api.on('planet.destroyed', losePort);
 
   api.on('station.destroyed', (event, h: HandlerContext) => {
     const p = event.payload as { planetId?: string; owner?: string };

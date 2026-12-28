@@ -221,7 +221,7 @@ export const stationModule: GameModule = {
   // 1.3.0: крепость на развилке — новая точка постройки (FORT-6.1).
   // 1.4.1: fortress deployment costs four times as much (480 metal before fittings).
   // 1.5.0: a fork fortress obeys its province kind — none in a province with a planet.
-  version: '1.5.0',
+  version: '1.5.1',
   setup(api) {
     api.onAction('station.deploy', (action, h: HandlerContext) => {
       const { planetId, trail, modules } = action.payload as { planetId?: string; trail?: unknown; modules?: unknown };

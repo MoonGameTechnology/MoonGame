@@ -423,12 +423,7 @@ function assaultPlanet(h: HandlerContext, fleet: Fleet): string | null {
   if (!planet) {
     return 'E_NO_PLANET';
   }
-  // RULES-3. Пустое пространство захватить нельзя, и раньше это правило жило ТОЛЬКО
-  // ниже по течению: приказ проходил, `capturePlanet` молча выходил, и штурм пустоты
-  // был «успешным» приказом без единого последствия. Молчаливый no-op противоречит
-  // fail-secure (инвариант #4) и делает правило неспрашиваемым: `canApply` отвечал
-  // «можно» на то, что заведомо ничего не сделает, поэтому каждый драйвер постоянных
-  // приказов держал СВОЮ копию `isCapturable`, чтобы не сыпать пустыми штурмами.
+  // RULES-3: canApply must reject an uncapturable destination at order time.
   if (!isCapturable(h.ctx.data, planet)) {
     return 'E_NOT_CAPTURABLE';
   }
@@ -445,12 +440,7 @@ function assaultPlanet(h: HandlerContext, fleet: Fleet): string | null {
   for (const id of Object.keys(h.state.battles).sort()) {
     const b = h.state.battles[id];
     if (b && b.phase === 'ground' && b.location === at) {
-      // MSB-4: второй штурм больше не отбивается — он ВСТУПАЕТ в идущий наземный бой
-      // своей стороной (решение владельца §0.0 №3 «свой плацдарм у каждого»). Прежний
-      // запрет стоял не против совместного штурма, а против ДВУХ БОЁВ за один гарнизон:
-      // они делили бы одну ссылку защитника, и тот отвечал бы дважды за раунд и мог быть
-      // захвачен дважды подряд. Один бой на гарнизон остаётся — просто сторон в нём
-      // больше. Второй десант высаживается своим плацдармом, и бой его принимает.
+      // MSB-4: each attacker joins with a separate beachhead.
       if (!(fleet.landing ?? []).some((x) => x.count > 0)) return 'E_NO_TROOPS';
       joined = b;
       break;
@@ -516,6 +506,22 @@ function interruptLandingsAt(h: HandlerContext, at: string): void {
     delete f.assaultLanding;
     h.emit('assault.interrupted', { fleetId: f.id, planetId: at, owner: f.owner });
   }
+}
+
+/** Before touchdown the troops are still aboard. Release the fleet immediately
+ * so a later war cannot revive an earlier order and pending merges can resume. */
+function cancelLanding(h: HandlerContext, fleet?: Fleet): void {
+  if (!fleet?.assaultLanding) return;
+  const { planetId } = fleet.assaultLanding;
+  delete fleet.assaultLanding;
+  h.emit('assault.cancelled', { fleetId: fleet.id, planetId, owner: fleet.owner });
+}
+
+function cancelLandings(h: HandlerContext, matches: (owner: string, at: string) => boolean): void {
+  const ids = peekValues(h.state.fleets)
+    .filter(f => f.assaultLanding && matches(f.owner, f.assaultLanding.planetId))
+    .map(f => f.id).sort();
+  for (const id of ids) cancelLanding(h, h.state.fleets[id]);
 }
 
 /**
@@ -765,13 +771,11 @@ function releaseParticipant(h: HandlerContext, ref: CombatantRef, battleId: stri
  * Чем кончился бой:
  *  · `decided`   — обычный исход, победитель тот, кто остался жив;
  *  · `stalemate` — предохранитель `MAX_COMBAT_ROUNDS`: обе стороны живы, победителя нет;
- *  · `ceasefire` — стороны перестали быть враждебными (CMB-7).
- *
- * Два последних ведут себя одинаково: победителя нет и цепочки «победитель сцепляется
- * со следующим» не будет. Раньше это был булев `stalemate`; третий смысл в булеве не
- * помещался, а звать перемирие «ничьёй» значило бы соврать и игроку, и журналу.
+ *  · `ceasefire` — стороны перестали быть враждебными (CMB-7);
+ *  · `destroyed` — штурмуемый мир уничтожен вместе с войсками на поверхности.
+ * Only a decided battle can have a winner.
  */
-type BattleEnd = 'decided' | 'stalemate' | 'ceasefire';
+type BattleEnd = 'decided' | 'stalemate' | 'ceasefire' | 'destroyed';
 
 function finishBattle(h: HandlerContext, battle: Battle, end: BattleEnd = 'decided'): void {
   // Report anchors come from the side list, including a retreat continuation where
@@ -1079,7 +1083,7 @@ export const combatModule: GameModule = {
   // (резолюция владельца 2026-11-18, `util/battleLine.ts`).
   // 4.3.0: линия флотов вместо линии кораблей — N снова по кораблям флота, а сверх пяти
   // флотов державы каждый бьёт на 5/M (резолюция владельца 2026-11-19, MSB-13).
-  version: '4.6.7',
+  version: '4.6.8',
   setup(api) {
     // Заряд флота разряжается, как только перед ним появился враг: бой начался или флот в
     // него вступил. Раньше первого залпа — это хвост прошлого выстрела, а не новый.
@@ -1111,21 +1115,7 @@ export const combatModule: GameModule = {
       engageFleets(h, fleetId, at);
     });
 
-    /**
-     * CMB-5. Вражда началась — стоящие рядом флоты сходятся НЕМЕДЛЕННО.
-     *
-     * Бой заводили только ПРИБЫТИЕ (`fleet.arrived`/`fleet.transit`), перехват и штурм.
-     * То есть «встреча» понималась как движение, и оставалась дыра ровно в другую
-     * сторону: флоты уже стоят на одном узле мирно, игрок объявляет войну — и не
-     * происходит НИЧЕГО, пока кто-нибудь не сдвинется. Стой хоть сутки.
-     *
-     * В соло этого не видно: прототип покадрово зовёт `checkFleetClashes`, который
-     * выдаёт `fleet.engage` за игрока. То есть правило было, но жило В КЛИЕНТЕ — а на
-     * сервере такого цикла нет вовсе. Та же болезнь, что у очереди стройки (BLD-1):
-     * соло и сеть играли по разным правилам, и разошлись они молча.
-     *
-     * После примирения проверяем состав текущих боёв. Новый бой открывает только вражда.
-     */
+    // CMB-5: newly hostile fleets sharing a node engage without moving.
     api.on('diplomacy.changed', (event, h) => {
       const { a, b } = event.payload as { a?: unknown; b?: unknown };
       if (typeof a !== 'string' || typeof b !== 'string') return;
@@ -1136,7 +1126,11 @@ export const combatModule: GameModule = {
         const battle = h.state.battles[id];
         if (battle?.sides.some(s => s.owner === a || s.owner === b)) reconcileBattle(h, battle);
       }
-      if (!isHostile(h, a, b)) return;
+      if (!isHostile(h, a, b)) {
+        cancelLandings(h, (owner, at) =>
+          (owner === a && h.state.planets[at]?.owner === b) || (owner === b && h.state.planets[at]?.owner === a));
+        return;
+      }
       // Порядок обхода фиксирован сортировкой: кто из пары окажется атакующим, не
       // должно зависеть от порядка создания флотов (инвариант детерминизма).
       for (const id of Object.keys(h.state.fleets).sort()) {
@@ -1300,22 +1294,27 @@ export const combatModule: GameModule = {
       if (fleet) landAssault(h, fleet);
     });
 
-    /**
-     * Вылет отменяет высадку — так же, как погрузку (`army.ts`, заказ владельца
-     * 2026-11-01). Десант не сходил, он всё это время в трюме и улетает с флотом. Снимается
-     * сразу, а не по сроку: иначе флот, уже ушедший к другому миру, числился бы
-     * высаживающимся на прежний. Отложенный `assault.landed` по старому сроку потом найдёт
-     * флот без заявки и ничего не сделает (`landAssault`). Отмена не молчит:
-     * `assault.cancelled` попадает в журнал игрока.
-     */
     api.on('fleet.departed', (event, h) => {
       const { fleetId } = event.payload as { fleetId?: unknown };
-      if (typeof fleetId !== 'string') return;
-      const fleet = h.state.fleets[fleetId];
-      const claim = fleet?.assaultLanding;
-      if (!fleet || !claim) return;
-      delete fleet.assaultLanding;
-      h.emit('assault.cancelled', { fleetId, planetId: claim.planetId, owner: fleet.owner });
+      if (typeof fleetId === 'string') cancelLanding(h, h.state.fleets[fleetId]);
+    });
+
+    api.on('planet.captured', (event, h) => {
+      const { planetId } = event.payload as { planetId?: string };
+      const owner = planetId && h.state.planets[planetId]?.owner;
+      if (owner) cancelLandings(h, (who, at) => at === planetId && !isHostile(h, who, owner));
+    });
+
+    api.on('planet.destroyed', (event, h) => {
+      const { planetId } = event.payload as { planetId?: string };
+      const planet = planetId && h.state.planets[planetId];
+      if (!planet) return;
+      cancelLandings(h, (_, at) => at === planetId);
+      // Surface forces fall with the garrison. No one wins the old siege.
+      delete planet.beachheads;
+      for (const battle of Object.values(h.state.battles)) {
+        if (battle.phase === 'ground' && battle.location === planetId) finishBattle(h, battle, 'destroyed');
+      }
     });
 
     api.on('beachhead.landed', (event, h) => {

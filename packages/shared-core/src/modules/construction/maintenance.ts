@@ -6,7 +6,7 @@ import { MS_PER_HOUR } from '../../util/time';
 import { buildingLevel } from '../../data/schemas';
 import { battleLocations } from '../../state/battle';
 import { forkSiteInBattle } from '../../state/forkSite';
-import { fortressSiteOf, serviceSitesForFleet, indexServiceSites } from '../../state/fortress';
+import { advanceRepair, fortressSiteOf, serviceSitesForFleet, indexServiceSites, takeDeferredCompletion } from '../../state/fortress';
 import { bestFleetStat, effectiveStats } from '../../util/loadout';
 import { mergeStacks } from '../../util/stacks';
 import { applyMarchWear, poolRestored, type MarchWearRate } from '../../util/repair';
@@ -78,10 +78,11 @@ export function registerConstructionMaintenance(api: ModuleSetupApi, clearInfect
         if (paused) { repair.doneAt += span; continue; }
         const def = data.buildings[building.type];
         const full = def ? buildingLevel(def, building.level).hp : 0;
-        const restored = Math.min(repair.remainingHp, repair.hpPerHour * hours, Math.max(0, full - building.hp));
-        building.hp += restored;
-        repair.remainingHp = Math.max(0, repair.remainingHp - restored);
-        if (building.hp >= full) repair.remainingHp = 0;
+        if (full > 0) building.hp = advanceRepair(repair, building.hp, full, to, hours);
+        if (to >= repair.doneAt) {
+          const due = takeDeferredCompletion(h.state, to, planet.id, 'building.repair.complete', building.type, building.uid);
+          if (due) h.emit(due.type, due.payload);
+        }
       }
       if (paused) continue;
       const holds = holdsAt.get(planet.id) ?? [];

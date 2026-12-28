@@ -1,7 +1,28 @@
 import { expect, it } from 'vitest';
-import { createInitialState, type Fleet } from '../packages/shared-core/src/index';
+import { createInitialState, createKernel, orbitalModule, isBombarded, type Fleet } from '../packages/shared-core/src/index';
 import { fixtureData } from '../packages/shared-core/src/testkit/arbitraries';
 import { bombardCommandAvailable } from './bombardCommand';
+import { shippedGameData } from '../data/bundle';
+
+it('only armed hulls can start a siege or keep a production blockade', () => {
+  const data = shippedGameData();
+  const kernel = createKernel([orbitalModule]);
+  const state = createInitialState({ seed: 'blockade', version: { data: data.version, manifest: '1' } });
+  state.planets.P = { id: 'P', kind: 'planet', owner: 'p2', position: { x: 0, y: 0 },
+    resources: {}, buildings: [], garrison: [], traits: [] };
+  for (const unit of ['evac_transport', 'swarm_relay', 'swarm_relay_small']) {
+    const fleet: Fleet = { id: 'F', owner: 'p1', movement: null, location: 'P', orbit: 'near',
+      units: [{ unit, count: 1 }], traits: [] };
+    state.fleets.F = fleet;
+    const order = { id: 'order', type: 'fleet.bombard', playerId: 'p1', issuedAt: 0, payload: { fleetId: 'F', on: true } };
+    expect(kernel.applyAction(state, order, { now: 0, data }), unit).toMatchObject({ ok: false, code: 'E_NO_SHIPS' });
+    expect(bombardCommandAvailable(state, fleet, 'p1', data, true), unit).toBe(false);
+    fleet.bombarding = true;
+    expect(isBombarded(state, 'P', data), unit).toBe(false);
+    fleet.units.push({ unit: 'cruiser', count: 1 });
+    expect(isBombarded(state, 'P', data), unit).toBe(true);
+  }
+});
 
 it('checking a command does not switch bombardment on or mutate a frozen view', () => {
   const state = createInitialState({ seed: 'command', version: { data: 'test', manifest: '1' } });

@@ -1,6 +1,6 @@
 import { CAPITAL_SEAT, capitalSiteBlocker } from '../../state/capitol';
 /** Стройка: события завершения и войны. Вынесено из `../construction.ts` (SLIM). */
-import type { ModuleSetupApi } from '../../kernel/module';
+import type { EventHandler, ModuleSetupApi } from '../../kernel/module';
 import type { CompletePayload } from '../../state/construction';
 import type { DamageHookArgs } from '../../util/combat';
 import { FORTRESS_CORE, stationBerth } from '../../state/fortress';
@@ -117,23 +117,27 @@ export function registerCompletion(api: ModuleSetupApi): void {
 
   registerControlRecheck(api, parkActive);
 
-  // При захвате прежний хозяин теряет незавершённые работы. Чужой таймер
+  // При захвате или уничтожении мира прежний хозяин теряет незавершённые работы. Чужой таймер
   // иначе занимает линию, а после быстрого перезахвата даже сдаёт старый заказ.
-  api.on('planet.captured', (event, h) => {
+  const loseSite: EventHandler = (event, h) => {
     const p = (event.payload ?? {}) as { planetId?: unknown };
     if (typeof p.planetId !== 'string') return;
     const planet = h.state.planets[p.planetId];
     if (!planet) return;
     const isCapitol = (type: string | undefined) => !!type && h.ctx.data.buildings[type]?.traits.includes(CAPITAL_SEAT);
     planet.buildings = planet.buildings.filter(b => !isCapitol(b.type));
+    for (const building of planet.buildings) delete building.repair;
     delete planet.pausedConstruction;
     h.state.scheduled = h.state.scheduled.filter(e => {
-      if (e.type !== 'construction.complete' && e.type !== 'construction.queue.pump') return true;
+      if (e.type !== 'construction.complete' && e.type !== 'construction.queue.pump' &&
+          e.type !== 'building.repair.complete') return true;
       const order = e.payload as CompletePayload;
       return order.planetId !== planet.id;
     });
     if (planet.buildQueue) delete planet.buildQueue;
-  });
+  };
+  api.on('planet.captured', loseSite);
+  api.on('planet.destroyed', loseSite);
 
   function landCompletion(h: HandlerContext, planet: Planet, p: CompletePayload): void {
     if (p.kind === 'building' && typeof p.building === 'string') {

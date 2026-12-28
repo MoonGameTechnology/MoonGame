@@ -1,4 +1,4 @@
-import type { HandlerContext, ModuleSetupApi } from '../../kernel/module';
+import type { EventHandler, HandlerContext, ModuleSetupApi } from '../../kernel/module';
 import type { Hero, PlanetId } from '../../state/gameState';
 import { hoursToMs } from '../../action/types';
 import { canDemobilizeHero } from '../../state/heroFlagship';
@@ -219,7 +219,7 @@ export function registerHeroDeployment(api: ModuleSetupApi, bodies: DeploymentBo
     const planetId = (event.payload as { planetId?: string })?.planetId;
     if (typeof planetId === 'string') pump(h, planetId);
   });
-  api.on('planet.captured', (event, h) => {
+  const recheckDeployment: EventHandler = (event, h) => {
     const planetId = (event.payload as { planetId?: string })?.planetId;
     if (typeof planetId !== 'string') return;
     for (const hero of Object.values(h.state.heroes ?? {})) {
@@ -235,7 +235,9 @@ export function registerHeroDeployment(api: ModuleSetupApi, bodies: DeploymentBo
       h.emit('hero.mobilization.cancelled', { owner: hero.owner, heroId: hero.id });
     }
     pump(h, planetId);
-  });
+  };
+  api.on('planet.captured', recheckDeployment);
+  api.on('planet.destroyed', recheckDeployment);
   api.onAction('hero.mobilization.cancel', (action, h) => {
     const heroId = (action.payload as { heroId?: string })?.heroId;
     if (typeof heroId !== 'string') return h.reject('E_BAD_PAYLOAD');

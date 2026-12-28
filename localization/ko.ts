@@ -4214,6 +4214,7 @@ export const ko: Record<string, string> = {
   // --- log — Журнал событий матча (сводки) и гейт объявления войны.
   'log.assault.no-troops': '⚔ 강습 불가: 함대에 탑승한 병력이 없고 월드가 방어 중이에요 — 병력을 싣고 오세요',
   'log.assault.warn-no-troops': '⚔ 주의: 탑승한 병력이 없어요 — 방어 중인 월드는 강습할 수 없어요',
+  'log.battle.planetDestroyed': '행성 파괴',
   'log.battle.draw': '무승부',
   'log.battle.end': '⚔ {at} 전투 종료 — {res}',
   'log.battle.losses': ' · 손실: {tally}',
@@ -4272,7 +4273,7 @@ export const ko: Record<string, string> = {
   'log.army.unload-cancelled': '⚠ 하역 취소: 함대가 떠났고 {n}× {u} 함선에 남음 · {at}',
   // MSB-9: высадка штурмом идёт полтора часа; прилёт врага на орбиту её срывает.
   'log.assault.landing': '⤓ {at} 상륙: 병력 지상 도착까지 {t}',
-  'log.assault.cancelled': '⚠ {at} 상륙 취소: 함대가 떠났고 병력은 함선에 있어요',
+  'log.assault.cancelled': '⚠ {at} 상륙이 취소됐어요. 병력은 함선에 남아 있어요.',
   'log.assault.interrupted': '⚠ {at} 상륙 중단: 궤도에 적이 있어요, 병력은 함선에 있어요',
   'log.market.buy': '매수',
   'log.market.sell': '판매',

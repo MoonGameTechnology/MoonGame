@@ -7,8 +7,8 @@ import { effectiveStats } from '../../util/loadout';
 import { matchCost, matchBuildingHours } from '../../util/pricing';
 import { canAfford, payCost } from '../../util/treasury';
 import { forkSiteInBattle } from '../../state/forkSite';
-import { FORTRESS_BODY, FORTRESS_CORE, fortressFleetId, fortressRepairQuote,
-  stationBerth, refreshFortressBody, fortressAssemblyScale } from '../../state/fortress';
+import { advanceRepair, FORTRESS_BODY, FORTRESS_CORE, fortressFleetId, fortressRepairQuote,
+  stationBerth, refreshFortressBody, fortressAssemblyScale, takeDeferredCompletion } from '../../state/fortress';
 
 /** A single progressive body; new capacity preserves absolute wounds. */
 export function syncModelGuns(h: HandlerContext, site: Planet, create = false): void {
@@ -63,7 +63,11 @@ export function registerFortressLifecycle(api: ModuleSetupApi): void {
     const work = site?.fortress?.assembly;
     if (!site || !work || site.owner === null) return;
     if (h.ctx.now < work.doneAt || work.paused) {
-      h.schedule(Math.max(work.doneAt, h.ctx.now + hoursToMs(h.ctx, 1)), 'station.complete', p);
+      // Only a blocked site needs a periodic retry. An earlier battle may
+      // have shifted the deadline by less than one game hour.
+      const blocked = work.paused || forkSiteInBattle(h.state, site);
+      const retryAt = blocked ? h.ctx.now + hoursToMs(h.ctx, 1) : h.ctx.now;
+      h.schedule(Math.max(work.doneAt, retryAt), 'station.complete', p);
       return;
     }
     delete site.fortress!.assembly;
@@ -76,11 +80,12 @@ export function registerFortressLifecycle(api: ModuleSetupApi): void {
     const site = p.planetId ? h.state.planets[p.planetId] : undefined;
     const repair = site?.fortress?.repair;
     if (!site || !repair) return;
-    if (repair.remainingHp > 1e-8) {
-      h.schedule(Math.max(repair.doneAt, h.ctx.now + hoursToMs(h.ctx, repair.remainingHp / repair.hpPerHour)),
-        'station.repair.complete', p);
+    if (repair.remainingHp > 0 && repair.doneAt > h.ctx.now) {
+      const retryAt = forkSiteInBattle(h.state, site) ? h.ctx.now + hoursToMs(h.ctx, 1) : h.ctx.now;
+      h.schedule(Math.max(repair.doneAt, retryAt), 'station.repair.complete', p);
       return;
     }
+    if (repair.remainingHp > 0) repairBody(h, site, 0);
     delete site.fortress!.repair;
     h.emit('station.repaired', { planetId: site.id, owner: site.owner });
   });
@@ -135,17 +140,29 @@ export function registerFortressLifecycle(api: ModuleSetupApi): void {
         model.assembly.doneAt += to - from;
       }
       syncModelGuns(h, site);
+      if (!fighting && model.assembly && !model.assembly.paused && to >= model.assembly.doneAt) {
+        const due = model.assembly.to === 1 ? takeDeferredCompletion(h.state, to, id, 'station.complete')
+          : takeDeferredCompletion(h.state, to, id, 'construction.complete', FORTRESS_CORE);
+        if (due) h.emit(due.type, due.payload);
+      }
       const repair = model.repair;
-      const body = h.state.fleets[fortressFleetId(id)]?.units[0];
-      const def = body ? h.ctx.data.units[body.unit] : undefined;
-      if (!repair || !body || !def) continue;
+      if (!repair) continue;
       if (fighting) { repair.doneAt += to - from; continue; }
-      const full = effectiveStats(def, body, h.ctx.data).hp ?? 0;
-      const hp = body.hp ?? full;
-      const restored = Math.min(repair.remainingHp, repair.hpPerHour * hours, Math.max(0, full - hp));
-      body.hp = hp + restored;
-      repair.remainingHp = Math.max(0, repair.remainingHp - restored);
-      if (body.hp >= full) { delete body.hp; repair.remainingHp = 0; }
+      repairBody(h, site, hours);
+      if (to >= repair.doneAt) {
+        const due = takeDeferredCompletion(h.state, to, id, 'station.repair.complete');
+        if (due) h.emit(due.type, due.payload);
+      }
     }
   });
+}
+
+function repairBody(h: HandlerContext, site: Planet, hours: number): void {
+  const repair = site.fortress?.repair;
+  const body = h.state.fleets[fortressFleetId(site.id)]?.units[0];
+  const def = body ? h.ctx.data.units[body.unit] : undefined;
+  if (!repair || !body || !def) return;
+  const full = effectiveStats(def, body, h.ctx.data).hp ?? 0;
+  body.hp = advanceRepair(repair, body.hp ?? full, full, h.ctx.now, hours);
+  if (body.hp >= full) delete body.hp;
 }

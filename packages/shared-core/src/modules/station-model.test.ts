@@ -155,6 +155,46 @@ describe('separate fortress model', () => {
     expect(state.planets[siteId]?.fortress?.repair).toBeUndefined();
   });
 
+  it.each(['station', 'building'])('settles fractional %s repairs once at a real clock timestamp', kind => {
+    const now = 1_786_543_210_000;
+    const fast = (time: number) => ({ ...ctx(time), config: { timeScale: 3600 } });
+    const state = built();
+    state.time = now;
+    const target = (s: GameState) => kind === 'station' ? s.fleets[bodyId]!.units[0]! : s.planets.A!.buildings[0]!;
+    target(state).hp = 100 - 11.12345;
+    const request = kind === 'station' ? action('station.repair', { planetId: siteId })
+      : action('building.repair', { planetId: 'A', building: 'mine' });
+    const order = ok(kernel.applyAction(state, request, fast(now))).state;
+    const due = order.scheduled.find(e => e.type === kind + '.repair.complete')!.at;
+    const mid = ok(kernel.advanceTo(order, fast(now + 100))).state;
+    target(mid).hp! -= 10;
+    const result = ok(kernel.advanceTo(mid, fast(due)));
+    expect(result.partial).not.toBe(true);
+    expect(result.failures).toEqual([]);
+    expect(result.events.filter(e => e.type === kind + '.repaired')).toHaveLength(1);
+    expect(target(result.state).hp).toBeCloseTo(90, 9);
+    expect(result.state.scheduled.some(e => e.type === kind + '.repair.complete')).toBe(false);
+  });
+
+  it.each(['station', 'building'])('pauses nearly finished %s repairs without rapid retries during a battle', kind => {
+    const state = built();
+    const body = state.fleets[bodyId]!.units[0]!;
+    const target = kind === 'station' ? body : state.planets.A!.buildings[0]!;
+    target.hp = 50;
+    const request = kind === 'station' ? action('station.repair', { planetId: siteId })
+      : action('building.repair', { planetId: 'A', building: 'mine' });
+    const order = ok(kernel.applyAction(state, request, ctx(state.time))).state;
+    const due = order.scheduled.find(e => e.type === kind + '.repair.complete')!.at;
+    const start = ok(kernel.advanceTo(order, ctx(due - 1000))).state;
+    start.battles.b = { id: 'b', location: 'A', phase: 'orbital', round: 0, sides: [] };
+    const paused = ok(kernel.advanceTo(start, ctx(due + H / 2 - 1000)));
+    expect(paused.events.filter(e => e.type === kind + '.repair.complete').length).toBeLessThan(3);
+    delete paused.state.battles.b;
+    const end = ok(kernel.advanceTo(paused.state, ctx(due + H / 2)));
+    expect(end.events.filter(e => e.type === kind + '.repaired')).toHaveLength(1);
+    expect(end.state.scheduled.some(e => e.type === kind + '.repair.complete')).toBe(false);
+  });
+
   it('repairs planetary buildings manually and preserves wounds through an upgrade', () => {
     let state = world();
     state.planets.A!.buildings[0]!.hp = 25;
@@ -279,16 +319,64 @@ describe('separate fortress model', () => {
     expect(state.planets[siteId]?.fortress?.repair).toBeUndefined();
   });
 
+  it.each([1, 3600])('opens the station at its displayed deadline after a brief battle at ×%i', (speed) => {
+    const at = (hours: number) => ({ ...ctx(hours * H / speed), config: { timeScale: speed } });
+    let state = ok(kernel.applyAction(world(), action('station.deploy', { planetId: 'A' }), at(0))).state;
+    state = ok(kernel.advanceTo(state, at(3))).state;
+    state.battles.b = { id: 'b', location: 'A', phase: 'orbital', round: 0, sides: [] };
+    state = ok(kernel.advanceTo(state, at(3.25))).state;
+    delete state.battles.b;
+    const ending = at(6.25);
+    expect(state.planets[siteId]!.fortress!.assembly!.doneAt).toBe(ending.now);
+    const complete = ok(kernel.advanceTo(state, ending));
+    expect(complete.events.filter(e => e.type === 'station.completed')).toHaveLength(1);
+    expect(complete.state.planets[siteId]!.fortress!.assembly).toBeUndefined();
+    expect(kernel.applyAction(complete.state, action('building.construct', {
+      planetId: siteId, building: 'station_radar',
+    }), ending).ok).toBe(true);
+  });
+
+  it.each([1, 2])('opens level %i without an extra hour when the battle crosses the old deadline', level => {
+    const initial = level === 1 ? deployed() : ok(kernel.applyAction(built(),
+      action('building.upgrade', { planetId: siteId, building: 'starfort' }), ctx(6 * H))).state;
+    const due = level * 6 * H;
+    const start = ok(kernel.advanceTo(initial, ctx(due - H / 4))).state;
+    start.battles.b = { id: 'b', location: 'A', phase: 'orbital', round: 0, sides: [] };
+    const paused = ok(kernel.advanceTo(start, ctx(due + H / 4))).state;
+    delete paused.battles.b;
+    const done = ok(kernel.advanceTo(paused, ctx(due + H / 2)));
+    expect(done.state.planets[siteId]!.fortress!.assembly).toBeUndefined();
+    expect(done.state.planets[siteId]!.buildings[0]!.level).toBe(level);
+    expect(done.state.scheduled).toEqual([]);
+  });
+
+  it('prices hull repairs by the assembled level even when a fresh upgrade is refunded', () => {
+    let state = built();
+    state.fleets[bodyId]!.units[0]!.hp = 50;
+    const initial = fortressRepairQuote(state, state.planets[siteId]!, data);
+    const treasury = state.players.p1!.resources.metal;
+    state = ok(kernel.applyAction(state, action('building.upgrade', { planetId: siteId, building: 'starfort' }), ctx(6 * H))).state;
+    const order = state.scheduled.find(e => e.type === 'construction.complete')!;
+    state = ok(kernel.applyAction(state, action('construction.cancel', { planetId: siteId, seq: order.seq }), ctx(6 * H))).state;
+    expect(state.players.p1!.resources.metal).toBe(treasury);
+    expect(fortressRepairQuote(state, state.planets[siteId]!, data)).toEqual(initial);
+  });
+
   it('preserves upgrade progress, wounds and the remaining paid duration across cancel/resume', () => {
     let state = built();
     state.fleets[bodyId]!.units[0]!.hp = 70;
     state = ok(kernel.applyAction(state, action('building.upgrade', { planetId: siteId, building: 'starfort' }), ctx(6 * H))).state;
     state = ok(kernel.advanceTo(state, ctx(9 * H))).state;
     expect(state.fleets[bodyId]?.units[0]).toMatchObject({ stationScale: 1.5, hp: 120 });
+    // At halfway, the paid value is 480 + 120/2 for 150 HP. Repairing
+    // the 30 HP wound costs 108 even if the remaining half is refunded.
+    const halfway = fortressRepairQuote(state, state.planets[siteId]!, data);
+    expect(halfway.cost.metal).toBe(108);
     const event = state.scheduled.find((e) => e.type === 'construction.complete')!;
     state = ok(kernel.applyAction(state, action('construction.cancel', { planetId: siteId, seq: event.seq }), ctx(9 * H))).state;
     state = ok(kernel.advanceTo(state, ctx(12 * H))).state;
     expect(state.fleets[bodyId]?.units[0]).toMatchObject({ stationScale: 1.5, hp: 120 });
+    expect(fortressRepairQuote(state, state.planets[siteId]!, data)).toEqual(halfway);
     const paused = state.planets[siteId]!.pausedConstruction![0]!;
     state = ok(kernel.applyAction(state, action('construction.resume', { planetId: siteId, id: paused.id }), ctx(12 * H))).state;
     state = ok(kernel.advanceTo(state, ctx(15 * H))).state;

@@ -4214,6 +4214,7 @@ export const ja: Record<string, string> = {
   // --- log — Журнал событий матча (сводки) и гейт объявления войны.
   'log.assault.no-troops': '⚔ 強襲不可： 艦隊に揚陸部隊がなく、世界は防衛中 — 部隊を搭載してください',
   'log.assault.warn-no-troops': '⚔ 警告： 艦隊に揚陸部隊がいません — 防衛された世界は強襲できません',
+  'log.battle.planetDestroyed': '惑星消滅',
   'log.battle.draw': '引き分け',
   'log.battle.end': '⚔ 戦闘終了 · {at} — {res}',
   'log.battle.losses': ' · 損失： {tally}',
@@ -4272,7 +4273,7 @@ export const ja: Record<string, string> = {
   'log.army.unload-cancelled': '⚠ 荷下ろしがキャンセル： 艦隊が出発、{n}× {u} が艦内に残存 · {at}',
   // MSB-9: высадка штурмом идёт полтора часа; прилёт врага на орбиту её срывает.
   'log.assault.landing': '⤓ {at} への揚陸： {t} 後に上陸',
-  'log.assault.cancelled': '⚠ {at} への揚陸は中止： 艦隊が出発、部隊は艦内',
+  'log.assault.cancelled': '⚠ {at} への揚陸は中止されました。部隊は艦内に残ります。',
   'log.assault.interrupted': '⚠ {at} への揚陸が阻止： 敵が軌道上にいる、部隊は艦内',
   'log.market.buy': '購入',
   'log.market.sell': '売却',

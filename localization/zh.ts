@@ -4214,6 +4214,7 @@ export const zh: Record<string, string> = {
   // --- log — Журнал событий матча (сводки) и гейт объявления войны.
   'log.assault.no-troops': '⚔ 无法强攻：舰上没有登陆部队且星球有防守——请装载部队',
   'log.assault.warn-no-troops': '⚔ 注意：舰上没有登陆部队——有防守的星球无法强攻',
+  'log.battle.planetDestroyed': '行星已被摧毁',
   'log.battle.draw': '平局',
   'log.battle.end': '⚔ {at} 战斗结束 — {res}',
   'log.battle.losses': ' · 损失：{tally}',
@@ -4272,7 +4273,7 @@ export const zh: Record<string, string> = {
   'log.army.unload-cancelled': '⚠ 卸载已取消：舰队离开，{n}× {u} 仍留在舰上 · {at}',
   // MSB-9: высадка штурмом идёт полтора часа; прилёт врага на орбиту её срывает.
   'log.assault.landing': '⤓ 正在登陆 {at}：{t} 后登陆部队抵达地面',
-  'log.assault.cancelled': '⚠ {at} 的登陆已取消：舰队离开，部队留在舰上',
+  'log.assault.cancelled': '⚠ 在 {at} 的登陆已取消。部队仍在舰上。',
   'log.assault.interrupted': '⚠ {at} 的登陆被打断：敌方已入轨道，部队留在舰上',
   'log.market.buy': '买入',
   'log.market.sell': '卖出',

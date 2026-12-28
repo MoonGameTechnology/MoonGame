@@ -1,6 +1,7 @@
 import { getStance } from './diplomacy';
 import { hasOrbit, isBombardable } from './sectorKind';
 import { isMineFleet } from './minefields';
+import { effectiveStat } from '../util/loadout';
 import { peek, peekValues } from '../util/draft';
 import type { GameData } from '../data/schemas';
 import type { Fleet, GameState, PlanetId, PlayerId, UnitStack } from './gameState';
@@ -8,7 +9,10 @@ import type { Fleet, GameState, PlanetId, PlayerId, UnitStack } from './gameStat
 /** Read the hull capability from the match catalogue, including for previously pinned matches. */
 export function canShellFromOrbit(stack: UnitStack, data: GameData): boolean {
   const hull = data.units[stack.unit];
-  return stack.count > 0 && !!hull && hull.orbitalBombardment !== false;
+  if (stack.count <= 0 || !hull || hull.orbitalBombardment === false) return false;
+  // An unarmed support ship cannot keep a blockade. A siege-only fitting can.
+  return (effectiveStat(hull, stack, data, 'attack') ?? 0) > 0 ||
+    (effectiveStat(hull, stack, data, 'siegeDamage') ?? 0) > 0;
 }
 
 /**

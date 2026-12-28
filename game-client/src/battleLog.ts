@@ -8,8 +8,8 @@
  *
  * 1. **Фаза называется всегда.** Орбита и десант — разные бои с разными войсками; «бой у
  *    X» без фазы не говорит игроку, кого туда слать и успеет ли он.
- * 2. **Итог — победитель ИЛИ ничья, третьего нет.** Молчание вместо исхода читалось бы как
- *    «бой ещё идёт», а бой уже кончился.
+ * 2. **Итог называется всегда.** Если планета погибла во время штурма, указываем
+ *    причину прекращения боя. В остальных случаях показываем победителя или ничью.
  * 3. **Потери приписываются, только если они есть.** Пустой хвост «· потери:» — строка ни
  *    о чём, она удлиняет запись и обесценивает соседние цифры.
  * 4. **Потери сводятся ПО ИГРОКУ, а не по типам.** В одной строке журнала важно, кто
@@ -38,11 +38,12 @@ export function battleWinners(winner: unknown, winners: unknown): string[] {
 }
 
 /** Имя победителя есть и при нескольких союзниках. */
-export function battleOutcome(winner: string | undefined | null): {
-  key: 'log.battle.win' | 'log.battle.draw';
+export function battleOutcome(winner: string | undefined | null, end?: unknown): {
+  key: 'log.battle.win' | 'log.battle.draw' | 'log.battle.planetDestroyed';
   /** Нужна ли подстановка имени победителя. */
   named: boolean;
 } {
+  if (end === 'destroyed') return { key: 'log.battle.planetDestroyed', named: false };
   return winner ? { key: 'log.battle.win', named: true } : { key: 'log.battle.draw', named: false };
 }
 

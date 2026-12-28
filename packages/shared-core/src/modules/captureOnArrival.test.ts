@@ -178,6 +178,14 @@ describe('captureOnArrival module (map-roadmap.md M2.2)', () => {
     expect(state.planets.B!.owner).toBeNull();
   });
 
+  it.each([0, 1])('checks troops already ashore before occupying a province (count %i)', count => {
+    const b = planet('B', null, 30, { kind: 'asteroid' });
+    b.beachheads = [{ owner: 'p2', units: [{ unit: 'militia', count }] }];
+    const { state, events } = arriveAt(b);
+    expect(state.planets.B!.owner).toBe(count ? null : 'p1');
+    expect(events.some(e => e.type === 'planet.captured')).toBe(!count);
+  });
+
   it('does NOT capture a contested sector (an enemy fleet with units is present)', () => {
     const { state } = arriveAt(planet('B', null, 30, { kind: 'asteroid' }), [fleet('E', 'p2', 'B')]);
     expect(state.planets.B!.owner).toBeNull();
