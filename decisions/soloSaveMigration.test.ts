@@ -60,6 +60,7 @@ import {
   SHIELD_RECOVERY_SOLO_MIGRATION as shieldRecovery,
   SIEGE_SOLO_MIGRATION as siege,
   FLEET_LOGISTICS_SOLO_MIGRATION as logistics,
+  FLEET_INTERCEPT_SOLO_MIGRATION as fleetIntercept,
   MISSILES_SOLO_MIGRATION as missiles,
   ANNIHILATE_PEACE_SOLO_MIGRATION as annihilatePeace,
   PAUSED_SLOTS_SOLO_MIGRATION as pausedSlots,
@@ -226,6 +227,25 @@ it.each([fleetClocks, fireTimers, airCover, mineDetection, shieldRecovery, siege
     hangar: [{ id: 'cover', units: [{ unit: 'interceptor', count: 2 }], readyAt: 1_800_000 }],
     bombarding: true, bombardNextAt: 3_600_000, lastDamagedAt: 100, pdCooldownUntil: 200, retreatHasteUntil: 300 };
   expect(parseCompatibleSoloSave(serializeSoloSave(before, pair.fromRules), pair.toRules)).toEqual(before);
+});
+
+it('loads a fleet parked on a lane with its standing orders and pending intercept intact', () => {
+  const pair = fleetIntercept;
+  const before = oldSave();
+  before.state.version = { data: pair.fromData, dataHash: pair.fromDataHash, manifest: '1' };
+  before.state.fleets.guard = {
+    id: 'guard', owner: 'p1', location: null, movement: null, traits: [],
+    edge: { from: 'A', to: 'B', t: 0.5 }, units: [{ unit: 'frigate', count: 2 }],
+  };
+  before.state.autoRetreat = { guard: { at: 0.3, to: 'A' } };
+  before.state.autoAssault = { guard: true };
+  const seq = before.state.scheduleSeq++;
+  before.state.scheduled.push({
+    id: `evt:${seq}`, seq, at: before.state.time + 3600000, type: 'fleet.intercept',
+    payload: { a: 'guard', b: 'incoming' },
+  });
+  const raw = serializeSoloSave(before, pair.fromRules);
+  expect(parseCompatibleSoloSave(raw, pair.toRules)).toEqual(before);
 });
 
 it('keeps damaged cargo, the selected unloading group and its original deadline', () => {
@@ -508,7 +528,7 @@ describe('the audited release chain (0.1.66 → 0.1.67 → 0.1.68)', () => {
   });
 
   it('registers every audited release in order', () => {
-    expect(SOLO_MIGRATIONS).toEqual([migration, corpFormats, career, reconHalt, spyPrices, spyDelay, reconLayers, spyDisrupt, spyExposed, spyCrew, spyTurn, landingCancel, slowAviation, researchQueue, hospitalWounds, productionLanes, woundedTransport, standUp, bombardVolley, halfModules, fortressModel, loadFirst, heroMobilization, echelons, moduleProgression, armySelection, capitalVictory, spyDevelopment, interceptTurret, cloakField, starLadder, combatContinuity, spyNoWar, controlLimit, controlRecheck, integration, rampSettlement, controlTech, viceroy, technologyPrices, fleetMergeOrders, fortressPrice, longRangeOptics, productionWorkbench, buildProductionTimes, paceRelief, fleetClocks, missiles, annihilatePeace, pausedSlots, pausedUpkeep, accretionDisk, spyTravel, spyLevels, spySalary, spyFog, forcedMarchPace, broodHold, scheduleOrder, rallyAnyWorld, spyDefector, captiveCarrier, squadronRefuel, orbitalTimeOrder, patrolDive, starProvince, volleyOverflow, linePerPower, arrearsInstant, fogInstant, botFavourLine, volleyStep, fleetLine, closedSky, timeValue, speedup, celestialRings, resourcePurchase, fortressSky, capitalShare, spyWay, forkPlanet, spyFeeTenfold, heroPrice, spyFoothold, spyLines, marketFloors, zeroSpies, missileResearch, factionContact, cards, buildQueue, energyWeight, missileSilos, siegeLance, scoutOptics, cruiseDamage, airbornePayload, aircraftLoading, provinceSight, capitol, spyRetry, heroReserve, moduleCycles, progressiveStars, picketOptics, tacticalBalance, provinceTreaties, withdrawOffer, sessionTrade, scoutPassage, fleetOrders, combinedFleetRules, scoutBombardment, pursuit, heroCards, formationSpeed, captureColour, planetAssault, heroTree, flagshipHulls, resourcePrices, starForge, patrolRadius, patrolStation, patrolOrbit, patrolPd, flagshipModules, corporateModules, attackPath, heroRules, treatyRules, marketBudget, fleetFollow, stay, exploration, retireRingworld, fleetTransfer, fireTimers, airCover, battleRelease, mineDetection, shieldRecovery, siege, logistics]);
+    expect(SOLO_MIGRATIONS).toEqual([migration, corpFormats, career, reconHalt, spyPrices, spyDelay, reconLayers, spyDisrupt, spyExposed, spyCrew, spyTurn, landingCancel, slowAviation, researchQueue, hospitalWounds, productionLanes, woundedTransport, standUp, bombardVolley, halfModules, fortressModel, loadFirst, heroMobilization, echelons, moduleProgression, armySelection, capitalVictory, spyDevelopment, interceptTurret, cloakField, starLadder, combatContinuity, spyNoWar, controlLimit, controlRecheck, integration, rampSettlement, controlTech, viceroy, technologyPrices, fleetMergeOrders, fortressPrice, longRangeOptics, productionWorkbench, buildProductionTimes, paceRelief, fleetClocks, missiles, annihilatePeace, pausedSlots, pausedUpkeep, accretionDisk, spyTravel, spyLevels, spySalary, spyFog, forcedMarchPace, broodHold, scheduleOrder, rallyAnyWorld, spyDefector, captiveCarrier, squadronRefuel, orbitalTimeOrder, patrolDive, starProvince, volleyOverflow, linePerPower, arrearsInstant, fogInstant, botFavourLine, volleyStep, fleetLine, closedSky, timeValue, speedup, celestialRings, resourcePurchase, fortressSky, capitalShare, spyWay, forkPlanet, spyFeeTenfold, heroPrice, spyFoothold, spyLines, marketFloors, zeroSpies, missileResearch, factionContact, cards, buildQueue, energyWeight, missileSilos, siegeLance, scoutOptics, cruiseDamage, airbornePayload, aircraftLoading, provinceSight, capitol, spyRetry, heroReserve, moduleCycles, progressiveStars, picketOptics, tacticalBalance, provinceTreaties, withdrawOffer, sessionTrade, scoutPassage, fleetOrders, combinedFleetRules, scoutBombardment, pursuit, heroCards, formationSpeed, captureColour, planetAssault, heroTree, flagshipHulls, resourcePrices, starForge, patrolRadius, patrolStation, patrolOrbit, patrolPd, flagshipModules, corporateModules, attackPath, heroRules, treatyRules, marketBudget, fleetFollow, stay, exploration, retireRingworld, fleetTransfer, fireTimers, airCover, battleRelease, mineDetection, shieldRecovery, siege, logistics, fleetIntercept]);
   });
 
   it('reads a 0.1.67 save under 0.1.68 with only its version pin moved', () => {

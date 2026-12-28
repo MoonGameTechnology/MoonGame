@@ -762,6 +762,10 @@ export const SIEGE_SOLO_MIGRATION = after(SHIELD_RECOVERY_SOLO_MIGRATION, { toRu
 // Keep troops, reservations and routes. Only new orders and future losses change their outcome.
 export const FLEET_LOGISTICS_SOLO_MIGRATION = after(SIEGE_SOLO_MIGRATION, { toRules: '0cfb1b910525f0' });
 
+// Existing positions, intercept deadlines and retreat orders remain valid.
+// Only future diplomacy, splitting and merging recalculate fleet behavior.
+export const FLEET_INTERCEPT_SOLO_MIGRATION = after(FLEET_LOGISTICS_SOLO_MIGRATION, { toRules: '0f3880552c5463' });
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -873,4 +877,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   SHIELD_RECOVERY_SOLO_MIGRATION,
   SIEGE_SOLO_MIGRATION,
   FLEET_LOGISTICS_SOLO_MIGRATION,
+  FLEET_INTERCEPT_SOLO_MIGRATION,
 ];
