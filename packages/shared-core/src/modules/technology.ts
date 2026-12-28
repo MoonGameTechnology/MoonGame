@@ -1,4 +1,4 @@
-import { scientistResearchHours } from '../util/scientistResearch';
+import { activeResearchOf, scientistResearchHours } from '../util/scientistResearch';
 import type { Action } from '../action/types';
 import { hoursToMs } from '../action/types';
 import { MS_PER_DAY } from '../util/time';
@@ -340,8 +340,8 @@ export function technologyLock(
 //     или стоит выше в очереди, слот не держит: его берёт следующая готовая. Так два
 //     слота не простаивают, пока один дорабатывает корень ветки.
 //  4. **В очередь можно то, что откроется само или по плану.** Предок должен быть изучен,
-//     в работе или стоять в очереди раньше; день и условия узла (сектора, постройки,
-//     учёный) могут ещё не наступить — тема ждёт их и честно называет, чего ждёт.
+//     в работе или стоять в очереди раньше. Дня, секторов и построек можно дождаться,
+//     а состав совета закреплён на партию — нужный учёный должен быть уже при постановке.
 //     Нельзя только невозможное: грант-узел, узел не этого матча, тему без предка в плане.
 //  5. **Порядок держит зависимость.** Тему нельзя поднять выше её предка в очереди, а
 //     снятие предка снимает и тех, кто от него зависит, — иначе они висели бы мёртвыми.
@@ -355,13 +355,6 @@ export const MAX_RESEARCH_QUEUE = 8;
 
 /** Как часто очередь, которой не хватило денег или времени, пробует снова (правило 6). */
 const RESEARCH_QUEUE_RETRY_HOURS = 1;
-
-/** Идущие темы, даже если матч сохранён до слотов (одиночный объект, см. `technologyState`):
- *  читающие функции ниже не мутируют состояние и не могут его мигрировать. */
-function activeOf(tech: PlayerTechnologyState | undefined): ActiveResearch[] {
-  const active = tech?.active as ActiveResearch[] | ActiveResearch | undefined;
-  return active === undefined ? [] : Array.isArray(active) ? active : [active];
-}
 
 /** Чего ждёт тема в очереди — по порядку проверок ядра (`technologyLock`). */
 type QueuedFate =
@@ -380,11 +373,17 @@ function queuedFate(
   if (!def) return { fate: 'drop', code: 'E_UNKNOWN_TECHNOLOGY' };
   const tech = state.players[playerId]?.technologies;
   const completed = tech?.completed ?? [];
-  const active = activeOf(tech);
+  const active = activeResearchOf(tech);
   if (completed.includes(id) || active.some((a) => a.technology === id)) {
     return { fate: 'drop', code: 'E_ALREADY_RESEARCHED' };
   }
   const lock = technologyLock(def, state, playerId, data, id);
+  // День и предок проверяются раньше условий. Даже за этими воротами нужно
+  // отличать временное ожидание от недоступной в этой партии специализации.
+  if ((lock === 'E_PREREQUISITE' || lock === 'E_TOO_EARLY' || lock === 'E_CONDITIONS_UNMET') &&
+      def.conditions?.some(c => c.type === 'has_scientist' && !conditionMet(c, state, playerId, data))) {
+    return { fate: 'drop', code: 'E_CONDITIONS_UNMET' };
+  }
   switch (lock) {
     case null:
       return { fate: 'ready' };
@@ -403,6 +402,21 @@ function queuedFate(
   }
 }
 
+/** Старые планы могут содержать недоступные ветки. Проверяем темы по порядку,
+ * чтобы потомок мог опереться только на сохранившегося предка. */
+function viableQueue(
+  state: GameState, playerId: string, data: GameData,
+  dropped?: (id: string, code: string) => void,
+): string[] {
+  const plan: string[] = [];
+  for (const id of state.players[playerId]?.technologies?.queue ?? []) {
+    const fate = queuedFate(state, playerId, data, id, plan);
+    if (fate.fate === 'drop') dropped?.(id, fate.code);
+    else plan.push(id);
+  }
+  return plan;
+}
+
 /** Можно ли поставить тему в хвост очереди — то же правило, что у редьюсера
  *  (`technology.queue`), для кнопки «В очередь». Null — можно, иначе код отказа. */
 export function queueableTechnology(
@@ -415,10 +429,10 @@ export function queueableTechnology(
   if (!def) return 'E_UNKNOWN_TECHNOLOGY';
   if (def.grantOnly) return 'E_GRANT_ONLY';
   const tech = state.players[playerId]?.technologies;
-  if (tech?.completed.includes(id) || activeOf(tech).some((a) => a.technology === id)) {
+  if (tech?.completed.includes(id) || activeResearchOf(tech).some((a) => a.technology === id)) {
     return 'E_ALREADY_RESEARCHED';
   }
-  const queue = tech?.queue ?? [];
+  const queue = viableQueue(state, playerId, data);
   if (queue.includes(id)) return 'E_RESEARCH_QUEUED';
   if (queue.length >= MAX_RESEARCH_QUEUE) return 'E_QUEUE_FULL';
   const fate = queuedFate(state, playerId, data, id, queue);
@@ -443,25 +457,12 @@ export function researchQueueCascade(
   data: GameData,
   id: string,
 ): string[] {
-  const tech = state.players[playerId]?.technologies;
-  const queue = tech?.queue ?? [];
+  const queue = viableQueue(state, playerId, data);
   if (!queue.includes(id)) return [];
-  const completed = tech?.completed ?? [];
-  const active = activeOf(tech);
   const gone = new Set([id]);
-  for (let changed = true; changed; ) {
-    changed = false;
-    for (const q of queue) {
-      if (gone.has(q)) continue;
-      const orphan = (data.technologies[q]?.prerequisites ?? []).some(
-        (p) =>
-          gone.has(p) && !completed.includes(p) && !active.some((a) => a.technology === p),
-      );
-      if (orphan) {
-        gone.add(q);
-        changed = true;
-      }
-    }
+  // В плане нет изученных и активных тем, каждый предок идёт до своих потомков.
+  for (const q of queue) {
+    if (data.technologies[q]!.prerequisites.some(p => gone.has(p))) gone.add(q);
   }
   return queue.filter((q) => gone.has(q));
 }
@@ -480,7 +481,7 @@ export type ResearchQueueWait =
   | 'prerequisite'
   /** день узла ещё не наступил */
   | 'day'
-  /** условия узла (сектора, постройки, учёный) пока не выполнены */
+  /** условия узла (сектора, постройки, войска) пока не выполнены */
   | 'conditions';
 
 export interface ResearchQueueEntry {
@@ -500,8 +501,8 @@ export function researchQueueView(
 ): ResearchQueueEntry[] {
   const player = state.players[playerId];
   const tech = player?.technologies;
-  const queue = tech?.queue ?? [];
-  let free = Math.max(0, slots - activeOf(tech).length);
+  const queue = viableQueue(state, playerId, data);
+  let free = Math.max(0, slots - activeResearchOf(tech).length);
   const purse: Record<string, number> = { ...(player?.resources ?? {}) };
   let blocked = false;
   const out: ResearchQueueEntry[] = [];
@@ -531,14 +532,19 @@ export function researchQueueView(
   return out;
 }
 
-/** Назначить повтор насоса (правило 6), не плодя дублей. */
-function scheduleResearchPump(h: HandlerContext, playerId: string): void {
-  const pending = h.state.scheduled.some(
-    (e) =>
-      e.type === 'technology.queue.pump' &&
-      (e.payload as { playerId?: string } | undefined)?.playerId === playerId,
-  );
-  if (pending) return;
+/** Повтор принадлежит ожидающей очереди. Новая очередь не должна получить
+ * старый таймер и списать ресурсы раньше своего часа. */
+function syncResearchPump(h: HandlerContext, playerId: string, waiting: boolean): void {
+  let pending = false;
+  const scheduled = h.state.scheduled;
+  for (let i = 0; i < scheduled.length; i++) {
+    const e = scheduled[i]!;
+    if (e.type !== 'technology.queue.pump' ||
+        (e.payload as { playerId?: string } | undefined)?.playerId !== playerId) continue;
+    if (waiting && !pending) pending = true;
+    else scheduled.splice(i--, 1);
+  }
+  if (!waiting || pending) return;
   h.schedule(h.ctx.now + hoursToMs(h.ctx, RESEARCH_QUEUE_RETRY_HOURS), 'technology.queue.pump', {
     playerId,
   });
@@ -579,6 +585,18 @@ function setQueue(tech: PlayerTechnologyState, queue: string[]): void {
   else delete tech.queue;
 }
 
+function pruneResearchQueue(h: HandlerContext, playerId: string, tech: PlayerTechnologyState): void {
+  // В старом сохранении у уже пустой очереди мог остаться таймер.
+  if (!tech.queue?.length) return syncResearchPump(h, playerId, false);
+  const queue = viableQueue(h.state, playerId, h.ctx.data, (technology, code) => {
+    h.emit('technology.queue.dropped', { playerId, technology, code });
+  });
+  if (queue.length !== tech.queue.length) {
+    setQueue(tech, queue);
+    if (!queue.length) syncResearchPump(h, playerId, false);
+  }
+}
+
 /**
  * Насос очереди: занять свободные слоты темами из очереди. Единственная точка старта из
  * очереди — её зовут завершение темы, приказы очереди, кража технологии и повтор по
@@ -586,32 +604,22 @@ function setQueue(tech: PlayerTechnologyState, queue: string[]): void {
  */
 function pumpResearchQueue(h: HandlerContext, playerId: string): void {
   const player = h.state.players[playerId];
-  if (!player || player.status === 'defeated' || !player.technologies?.queue?.length) return;
+  if (!player || player.status === 'defeated' || !player.technologies?.queue?.length)
+    return syncResearchPump(h, playerId, false);
   pinTechRules(h);
   const tech = technologyState(player);
+  pruneResearchQueue(h, playerId, tech);
   const slots = researchSlots(h, playerId);
-  for (;;) {
-    if ((tech.active ?? []).length >= slots) return; // слоты заняты — разбудит завершение
-    let pick: string | null = null;
-    for (const id of [...(tech.queue ?? [])]) {
-      const fate = queuedFate(h.state, playerId, h.ctx.data, id, tech.queue ?? []);
-      if (fate.fate === 'drop') {
-        setQueue(tech, (tech.queue ?? []).filter((q) => q !== id));
-        h.emit('technology.queue.dropped', { playerId, technology: id, code: fate.code });
-        continue;
-      }
-      if (fate.fate === 'ready') {
-        pick = id;
-        break;
-      }
-    }
-    if (pick === null) break; // готовых нет — ждут предка, дня или условий
+  while (tech.queue?.length && (tech.active?.length ?? 0) < slots) {
+    const queue = tech.queue;
+    const pick = queue.find(id => queuedFate(h.state, playerId, h.ctx.data, id, queue).fate === 'ready');
+    if (pick === undefined) break; // готовых нет — ждут предка, дня или условий
     const def = h.ctx.data.technologies[pick]!;
     if (!canAfford(player.resources, matchResearchCost(h.state, def.cost))) break; // правило 2
     setQueue(tech, (tech.queue ?? []).filter((q) => q !== pick));
     beginResearch(h, player, playerId, pick, def, true);
   }
-  if (tech.queue?.length) scheduleResearchPump(h, playerId);
+  syncResearchPump(h, playerId, !!tech.queue?.length && (tech.active?.length ?? 0) < slots);
 }
 
 function queuePayload(action: Action, h: HandlerContext): { player: Player; technology: string } | null {
@@ -625,7 +633,8 @@ function queuePayload(action: Action, h: HandlerContext): { player: Player; tech
     h.reject('E_FORBIDDEN');
     return null;
   }
-  technologyState(player); // старый одиночный `active` — в список, до любых проверок
+  pinTechRules(h);
+  pruneResearchQueue(h, action.playerId, technologyState(player));
   return { player, technology: payload.technology };
 }
 
@@ -634,7 +643,6 @@ function queuePayload(action: Action, h: HandlerContext): { player: Player; tech
 function enqueueResearch(action: Action, h: HandlerContext): void {
   const got = queuePayload(action, h);
   if (!got) return;
-  pinTechRules(h);
   const tech = got.player.technologies!;
   const code = queueableTechnology(h.state, action.playerId, h.ctx.data, got.technology);
   if (code) return h.reject(code);
@@ -742,6 +750,7 @@ function startResearch(action: Action, h: HandlerContext): void {
     setQueue(tech, tech.queue.filter((q) => q !== payload.technology));
   }
   beginResearch(h, player, action.playerId, payload.technology, def, false);
+  if (!tech.queue?.length || active.length >= slots) syncResearchPump(h, action.playerId, false);
 }
 
 /** SES-3 (GDD §4.3): sink the premium resource into faster research. One boost
@@ -776,14 +785,15 @@ function boostResearch(action: Action, h: HandlerContext): void {
   if (!canAfford(player.resources, boost.cost)) {
     return h.reject('E_INSUFFICIENT');
   }
-  payCost(player.resources, boost.cost);
   // initialPercent × decay^boosts by repeated multiplication — Math.pow is barred
   // from the core (implementation-approximated); products are correctly rounded.
   let share = boost.initialPercent;
   for (let i = 0; i < (slot.boosts ?? 0); i++) share *= boost.decay;
-  const cut = remaining * share;
+  const completesAt = h.ctx.now + Math.max(1, Math.round(remaining - remaining * share));
+  if (completesAt >= slot.completesAt) return h.reject('E_TOO_LATE');
+  payCost(player.resources, boost.cost);
   slot.boosts = (slot.boosts ?? 0) + 1;
-  slot.completesAt = h.ctx.now + Math.max(0, Math.round(remaining - cut));
+  slot.completesAt = completesAt;
   h.schedule(slot.completesAt, 'technology.complete', {
     playerId: action.playerId,
     technology: payload.technology,
@@ -855,7 +865,8 @@ export const technologyModule: GameModule = {
   // 1.7.0: `effects.armyUpkeep` дорожает содержание войск (хук `economy.unitUpkeep`), условие
   // `has_scientist` знает учёного по id (BAL-19, линия Наместника).
   // 1.8.0: возможность `technology.hasten` — ускорение исследования (TEC-3).
-  version: '1.8.0',
+  // 1.8.1: очередь учитывает закреплённый совет и снимает устаревшие повторы.
+  version: '1.8.1',
   setup(api) {
     api.provideCapability<TechnologyGrant>('technology.grant', grantTechnology);
     api.provideCapability<QueueHasten>('technology.hasten', researchHasten);

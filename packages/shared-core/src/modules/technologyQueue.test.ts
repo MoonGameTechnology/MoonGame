@@ -23,6 +23,7 @@ const data: GameData = parseGameData({
   factions: {},
   buildings: { mine: { name: 'Mine', produces: { metal: 10 } } },
   events: {},
+  scientists: { curator: { name: 'Curator', branch: 'command' } },
   technologies: {
     // Корень ветки и два потомка: потомок второго колена — для каскада снятия.
     optics: { name: 'Optics', cost: { metal: 10 }, researchTimeHours: 2 },
@@ -50,6 +51,11 @@ const data: GameData = parseGameData({
       conditions: [{ type: 'own_sectors', min: 1 }],
     },
     gift: { name: 'Gift', grantOnly: true },
+    command: {
+      name: 'Command', dayGate: 2, prerequisites: ['optics'], researchTimeHours: 1,
+      conditions: [{ type: 'has_scientist', branch: 'command' }],
+    },
+    command2: { name: 'Command II', prerequisites: ['command'], researchTimeHours: 1 },
     t1: { name: 'T1', cost: { metal: 1 }, researchTimeHours: 1 },
     t2: { name: 'T2', cost: { metal: 1 }, researchTimeHours: 1 },
     t3: { name: 'T3', cost: { metal: 1 }, researchTimeHours: 1 },
@@ -205,6 +211,57 @@ describe('очередь исследований (RQ-1)', () => {
     expect(running(s)).toEqual([]);
     s = ok(kernel.advanceTo(s, ctx(2 * DAY)));
     expect(running(s)).toEqual(['blockade']);
+  });
+
+  it.each(['отмена', 'старое сохранение'])('новый план не наследует таймер пустой очереди (%s)', (scenario) => {
+    let s = apply(world(seat({ metal: 0 })), 0, enqueue('reactor'));
+    if (scenario === 'отмена') {
+      s = apply(s, HOUR / 2, dequeue('reactor'));
+      expect(s.scheduled.some(e => e.type === 'technology.queue.pump')).toBe(false);
+    } else {
+      delete tech(s).queue; // до исправления отмена оставляла таймер в сохранении
+    }
+    s = apply(s, HOUR / 2, enqueue('mining'));
+    s.players.p1!.resources.metal = 5;
+    s = ok(kernel.advanceTo(s, ctx(HOUR)));
+    expect(s.players.p1!.resources.metal).toBe(5);
+    expect(running(s)).toEqual([]);
+    s = ok(kernel.advanceTo(s, ctx(1.5 * HOUR)));
+    expect(running(s)).toEqual(['mining']);
+    expect(s.players.p1!.resources.metal).toBe(0);
+  });
+
+  it('ручной старт последней ожидавшей темы снимает повтор только своего игрока', () => {
+    const base = world(seat({ metal: 0 }));
+    base.players.p2 = { ...seat({ metal: 0 }), id: 'p2' };
+    const s = apply(base, 0, enqueue('optics'), { ...enqueue('mining'), playerId: 'p2' });
+    s.players.p1!.resources.metal = 10;
+    const started = apply(s, HOUR / 2, order('technology.research', { technology: 'optics' }));
+    expect(started.scheduled.filter(e => e.type === 'technology.queue.pump').map(e => e.payload))
+      .toEqual([{ playerId: 'p2' }]);
+  });
+
+  it('без учёного нельзя навсегда занять очередь, даже пока тема ждёт предка или дня', () => {
+    const s = apply(world(seat({ metal: 10 })), 0, enqueue('optics'));
+    expect(queueableTechnology(s, 'p1', data, 'command')).toBe('E_CONDITIONS_UNMET');
+    expect(code(kernel.applyAction(s, enqueue('command'), ctx(0)))).toBe('E_CONDITIONS_UNMET');
+    s.players.p1!.scientists = [{ id: 'curator', level: 1 }];
+    const queued = apply(s, 0, enqueue('command'));
+    expect(tech(queued).queue).toEqual(['command']);
+    expect(running(ok(kernel.advanceTo(queued, ctx(2 * DAY))))).toEqual(['command']);
+  });
+
+  it('после загрузки убирает невозможную ветку до подсчёта мест и перестановки даже при заполненных слотах', () => {
+    const s = apply(world(seat({ metal: 100 })), 0, enqueue('optics'), enqueue('mining'));
+    tech(s).queue = ['command', 'command2'];
+    expect(researchQueueCascade(s, 'p1', data, 'command')).toEqual([]);
+    tech(s).queue = ['command', 'command2', 't1', 't2', 't3', 't4', 't5', 't6'];
+    expect(researchQueueView(s, 'p1', data, 2).map(row => row.technology)).toEqual(['t1', 't2', 't3', 't4', 't5', 't6']);
+    expect(queueableTechnology(s, 'p1', data, 't7')).toBeNull();
+    expect(tech(s).queue).toHaveLength(8);
+    const moved = apply(s, 0, move('t2', 0), enqueue('t7'));
+    expect(tech(moved).queue).toEqual(['t2', 't1', 't3', 't4', 't5', 't6', 't7']);
+    expect(moved.scheduled.some(e => e.type === 'technology.queue.pump')).toBe(false);
   });
 
   it('условие узла не выполнено — ставится, ждёт и называет причину', () => {

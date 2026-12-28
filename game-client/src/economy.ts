@@ -13,6 +13,7 @@ import {
   type GameState,
   type Planet,
   type ScheduledEvent,
+  type UnitStack,
   isBombarded,
   bombardedPlanets,
   buildingLevel,
@@ -43,6 +44,7 @@ import {
 import { data } from './gameData';
 import { feedsOnBiomass, isInfected } from '../../packages/shared-core/src/util/infestation';
 import { recordValues } from '../../packages/shared-core/src/util/records';
+import { visitAirborneUpkeep, visitFleetUpkeep, visitPlanetUpkeep } from '../../packages/shared-core/src/util/unitUpkeep';
 import { HOUR } from './time';
 
 /** Investment represented by a completed unit order, for the economy harness.
@@ -132,9 +134,8 @@ export function spyPayPerHour(state: GameState, playerId: string): number {
  *
  *  The map is walked ONCE: the HUD asks on every new world, and on 1675 provinces four
  *  walks (two here, plus the province and inhabited-world counts) and a scan of the whole
- *  schedule per owned world were ~5 ms of a weak phone's frame. The sums run in the same
- *  order as before — world by world in map order, then fleets, then garrisons and
- *  beachheads — so the numbers are bit-for-bit the same (the AI reads them too).
+ *  schedule per owned world were ~5 ms of a weak phone's frame. Unit charges are
+ *  grouped by fleets, airborne wings and stationed troops, just like settlement.
  *  `planets` — the worlds of `state.planets` in record order when the caller already
  *  holds them (the frame keeps the list), so the HUD does not walk the record itself. */
 export function netIncome(
@@ -149,16 +150,17 @@ export function netIncome(
   // My worlds in map order, the count the bonuses need (`inhabitedWorldCount`) and the
   // garrison/beachhead stacks in the order they are charged.
   const owned: Planet[] = [];
-  const stationed: Array<Array<{ unit: string; count: number }>> = [];
+  const stationed: UnitStack[][] = [];
+  const collect = (owner: string, stacks: UnitStack[]) => {
+    if (owner === playerId) stationed.push(stacks);
+  };
   let inhabited = 0; // for the diminishing civic tax
   for (const p of planets) {
     if (p.owner === playerId) {
       owned.push(p);
       if (isInhabited(data, p)) inhabited += 1;
-      if (!onlyPlanet || p.id === onlyPlanet) stationed.push(p.garrison);
     }
-    // Десант на плацдарме содержит его владелец — как ядро (`economy.upkeepByOwner`).
-    for (const b of p.beachheads ?? []) if (b.owner === playerId && (!onlyPlanet || p.id === onlyPlanet)) stationed.push(b.units);
+    if (!onlyPlanet || p.id === onlyPlanet) visitPlanetUpkeep(p, collect);
   }
   // BF-35: mirror the faction + tech `economy.production` hooks (factionModule /
   // technologyModule) — the HUD `+/h` used to apply only the planetType bonus, so a
@@ -328,7 +330,8 @@ export function netIncome(
   }
   // The core's `economy.unitUpkeep` multiplier: research can make the army dearer (BAL-19).
   const unitShare = 1 + armyUpkeepSurcharge(me, data);
-  const addUpkeep = (stacks: Array<{ unit: string; count: number }>) => {
+  const addUpkeep = (owner: string, stacks: UnitStack[]) => {
+    if (owner !== playerId) return;
     for (const st of stacks) {
       const def = data.units[st.unit];
       if (!def) continue;
@@ -339,12 +342,11 @@ export function netIncome(
       }
     }
   };
-  for (const f of recordValues(state.fleets))
-    if (!onlyPlanet && f.owner === playerId) {
-      addUpkeep(f.units);
-      if (f.landing) addUpkeep(f.landing);
-    }
-  for (const stacks of stationed) addUpkeep(stacks);
+  if (!onlyPlanet) {
+    for (const f of recordValues(state.fleets)) if (f.owner === playerId) visitFleetUpkeep(f, addUpkeep);
+    visitAirborneUpkeep(state, addUpkeep);
+  }
+  for (const stacks of stationed) addUpkeep(playerId, stacks);
   // Spies are paid by the whole power, not by a world.
   const pay = onlyPlanet ? 0 : spyPayPerHour(state, playerId);
   if (pay !== 0) {
@@ -422,7 +424,8 @@ export function incomeBreakdown(
     if (credits !== 0) cell('credits').production += credits;
   }
   const unitShare = 1 + armyUpkeepSurcharge(me, data); // как `netIncome`
-  const addUnitUpkeep = (stacks: Array<{ unit: string; count: number }>) => {
+  const addUnitUpkeep = (owner: string, stacks: UnitStack[]) => {
+    if (owner !== playerId) return;
     for (const st of stacks) {
       const def = data.units[st.unit];
       if (!def) continue;
@@ -432,15 +435,9 @@ export function incomeBreakdown(
       }
     }
   };
-  for (const f of Object.values(state.fleets))
-    if (f.owner === playerId) {
-      addUnitUpkeep(f.units);
-      if (f.landing) addUnitUpkeep(f.landing);
-    }
-  for (const p of Object.values(state.planets)) {
-    if (p.owner === playerId) addUnitUpkeep(p.garrison);
-    for (const b of p.beachheads ?? []) if (b.owner === playerId) addUnitUpkeep(b.units);
-  }
+  for (const f of Object.values(state.fleets)) if (f.owner === playerId) visitFleetUpkeep(f, addUnitUpkeep);
+  visitAirborneUpkeep(state, addUnitUpkeep);
+  for (const p of Object.values(state.planets)) visitPlanetUpkeep(p, addUnitUpkeep);
   const pay = spyPayPerHour(state, playerId);
   if (pay !== 0) cell('credits').spySalary += pay;
   for (const res of Object.keys(result)) {

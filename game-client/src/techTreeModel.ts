@@ -9,17 +9,19 @@
  * невыполненным (fail-secure).
  */
 import {
+  activeResearchOf,
   conditionMet,
   clampResearchSlots,
-  scientistSlotBonus, scientistResearchHours,
+  scientistsOf, scientistSlotBonus, scientistResearchHours,
   techInMatch,
   techRulesOf,
   BASE_RESEARCH_SLOTS,
   queueableTechnology,
+  researchQueueView,
   matchResearchCost,
   matchHours,
 } from '../../packages/shared-core/src/index';
-import type { GameState } from '../../packages/shared-core/src/index';
+import type { ActiveResearch, GameState, ResearchQueueEntry } from '../../packages/shared-core/src/index';
 import { t, tData } from '../../localization/runtime';
 import { data } from './gameData';
 import { DAY, HOUR } from './time';
@@ -163,7 +165,8 @@ export interface TechModel {
   /** Узлы ЭТОГО матча без наградных (`isGrantOnlyTech`). */
   techs: Record<string, TechDefLike>;
   done: ReadonlySet<string>;
-  active: ReadonlyArray<{ technology: string; startedAt: number; completesAt: number }>;
+  active: readonly ActiveResearch[];
+  queueEntries: readonly ResearchQueueEntry[];
   queue: readonly string[];
   slots: number;
   freeSlot: boolean;
@@ -199,15 +202,16 @@ export function techModel(state: GameState, me: string): TechModel {
   const dayGates = !!techRulesOf(state).dayGates;
   const gateOf = (td: { dayGate?: number }): number => (dayGates ? (td.dayGate ?? 0) : 0);
   const done = new Set(seat?.technologies?.completed ?? []);
-  const activeRaw = seat?.technologies?.active;
-  const active = Array.isArray(activeRaw) ? activeRaw : activeRaw ? [activeRaw] : [];
+  const active = activeResearchOf(seat?.technologies);
   const res = (seat?.resources ?? {}) as Record<string, number>;
   const started = state.startedAt ?? 0;
   // Число слотов — ФОРМУЛА ЯДРА, а не её копия (CONV-5).
   const slots = clampResearchSlots(BASE_RESEARCH_SLOTS + scientistSlotBonus(seat, data));
-  const queue = seat?.technologies?.queue ?? [];
+  // Позиции для показа и перестановки считаются после отсева устаревших тем, как в ядре.
+  const queueEntries = researchQueueView(state, me, data, slots);
+  const queue = queueEntries.map((entry) => entry.technology);
   const price = (id: string): Record<string, number> => matchResearchCost(state, techs[id]?.cost ?? {});
-  const council = (seat?.scientists ?? []).map((c) => ({ id: c.id, def: data.scientists[c.id] }));
+  const council = scientistsOf(seat).map((c) => ({ id: c.id, def: data.scientists[c.id] }));
   const nodeState = (id: string): TechNodeState => {
     const td = techs[id]!;
     if (done.has(id)) return 'done';
@@ -231,6 +235,7 @@ export function techModel(state: GameState, me: string): TechModel {
     techs,
     done,
     active,
+    queueEntries,
     queue,
     slots,
     freeSlot: active.length < slots,

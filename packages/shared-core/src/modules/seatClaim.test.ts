@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createKernel } from '../kernel/kernel';
 import { seatClaimModule } from './seatClaim';
-import { createInitialState, type GameState, type Player } from '../state/gameState';
+import { createInitialState, scientistsOf, type GameState, type Player } from '../state/gameState';
 import { parseGameData, type GameData } from '../data/schemas';
 import type { Action, ApplyResult, Context } from '../action/types';
 import { deepFreeze } from '../util/clone';
@@ -57,6 +57,13 @@ const okState = (r: ApplyResult): GameState => {
 const code = (r: ApplyResult): string => (r.ok ? 'ok' : r.code);
 
 describe('seatClaimModule (ENTRY-3)', () => {
+  it.each(['seat.release', 'seat.kick'])('%s не возвращает следующему игроку учёного из старого сохранения', (type) => {
+    const s = world({ claimedAt: 0, scientist: { id: 'polymath', level: 1 } });
+    const freed = okState(kernel.applyAction(s, { ...claim({}), type }, ctx()));
+    const next = okState(apply(freed, {}));
+    expect(scientistsOf(next.players.p1)).toEqual([]);
+  });
+
   it('записывает дом и совет в своё место', () => {
     const s = okState(apply(world(), { faction: 'crimson', scientists: ['overseer', 'polymath'] }));
     expect(s.players['p1']?.faction).toBe('crimson');

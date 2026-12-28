@@ -43,7 +43,7 @@ const data: GameData = parseGameData({
   events: {},
   technologies: {
     optics: { name: 'Optics', cost: { metal: 1 }, researchTimeHours: 1 },
-    lasers: { name: 'Lasers', cost: { metal: 1 }, researchTimeHours: 1, requires: ['optics'] },
+    lasers: { name: 'Lasers', cost: { metal: 1 }, researchTimeHours: 1, prerequisites: ['optics'] },
     armor: { name: 'Armor', cost: { metal: 1 }, researchTimeHours: 1 },
   },
 });
@@ -523,6 +523,16 @@ describe('SPY-10 — research theft', () => {
     expect(stolen(events)).toBe('armor');
     expect(state.players.p1!.technologies!.completed).toContain('armor');
     expect(state.players.p1!.technologies!.active ?? []).toEqual([]);
+  });
+
+  it('recognises a legacy single research slot during theft and starts its queued successor', () => {
+    const s = withTech(lab([], ['optics']), ['optics']);
+    s.players.p1!.resources.metal = 1;
+    const science = s.players.p1!.technologies!;
+    Object.assign(science, { active: science.active![0], queue: ['lasers'] });
+    const { state, events } = run('research', [sure, unseen, spared], s);
+    expect(stolen(events)).toBe('optics');
+    expect(state.players.p1!.technologies!.active?.map(a => a.technology)).toEqual(['lasers']);
   });
 
   it('the victim knows nothing new — the civilisation lags behind (tech: null)', () => {

@@ -32,6 +32,7 @@ export function sciInfluenceText(
   id: string,
   data: GameData,
   branchLabel: (branch: string) => string,
+  accountCollections = false,
 ): string {
   const def = data.scientists[id];
   if (!def) return '';
@@ -41,7 +42,8 @@ export function sciInfluenceText(
         (td.conditions ?? []).some(
           (c) =>
             c.type === 'has_scientist' &&
-            (c.scientist !== undefined ? c.scientist === id : td.branch === branch),
+            (c.scientist === undefined || c.scientist === id) &&
+            (c.branch === undefined || c.branch === branch),
         ),
       )
       .map((td) => tData(td.name));
@@ -51,15 +53,22 @@ export function sciInfluenceText(
   }
   const opens = opensFor(def.branch);
   const br = branchLabel(def.branch);
-  return opens.length
+  // В одиночной игре специалист без собственного узла не ускоряет исследования.
+  if (!accountCollections && !opens.length) return t('tech.council.none', { b: br });
+  const focus = opens.length
     ? t('scipick.opens', { br, list: opens.join(', ') })
     : t('scipick.focus', { br });
+  return accountCollections ? focus + ' · ' + t('collection.research') : focus;
 }
 
 function canChoose(id: string, shelf?: ScientistShelf): boolean {
   if (!shelf) return true;
   // A pending or failed read can only guarantee the starter.
   return typeof shelf === 'string' ? id === 'overseer' : !!scientistProgress(shelf, id)?.unlocked;
+}
+
+function canConfirm(chosen: readonly string[], shelf?: ScientistShelf): boolean {
+  return chosen.length >= (shelf ? 1 : COUNCIL_SIZE) && chosen.every(id => canChoose(id, shelf));
 }
 
 const swap = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8h17l-5-5M21 16H4l5 5"/></svg>';
@@ -95,8 +104,7 @@ export function sciPickBodyHtml(
   const name = (id: string) => esc(tData(data.scientists[id]?.name ?? id));
   const color = (id: string) => collectionRarity('scientist', id).color;
   const effect = (id: string) => esc(shortEffect(id, data, branchLabel));
-  const description = (id: string) => esc(sciInfluenceText(id, data, branchLabel) +
-    (shelf && data.scientists[id]?.branch ? ' · ' + t('collection.research') : ''));
+  const description = (id: string) => esc(sciInfluenceText(id, data, branchLabel, !!shelf));
   const slots = Array.from({ length: COUNCIL_SIZE }, (_, i) => {
     const id = chosen[i];
     const selected = i === active && available.length > 0;
@@ -125,7 +133,7 @@ export function sciPickBodyHtml(
   const hint = onlyOne ? t('scipick.one')
     : stock && !available.length ? t('arsenal.scientist.count', { n: chosen.length, total: chosen.length + others.length })
     : t(chosen.length === COUNCIL_SIZE ? 'scipick.full' : 'scipick.pick');
-  const ready = chosen.length >= (shelf ? 1 : COUNCIL_SIZE);
+  const ready = canConfirm(chosen, shelf);
   return `<div class="sp-scroll"><div class="sp-team"><div class="sp-guide"><span>${esc(hint)}</span><b>${chosen.length} / ${COUNCIL_SIZE}</b></div>` +
     `<div class="sp-slots">${slots}</div></div><div class="sp-pool">${notice}<div class="sp-heading"><span>${t('scipick.candidates')} <b>${others.length}</b></span>` +
     `<button type="button" class="sp-more" aria-pressed="false">${t('arsenal.details')}</button></div>` +
@@ -137,9 +145,8 @@ export function sciPickBodyHtml(
 
 /** Строка совета НА экране настройки: кого посвятили и вход в окно (REFM-126.1).
  *  Окно открывается только с этой строки: рекомендованная пара уже стоит, и экран
- *  настройки не заставляет проходить окно ради выбора, который игрок не менял. Закрыть
- *  окно можно и Back'ом мимо запертого подтверждения, поэтому неполный совет строка
- *  помечает: пустой совет не должен выглядеть как полный. */
+ *  настройки не заставляет проходить окно ради выбора, который игрок не менял.
+ *  Строка показывает только подтверждённый состав. */
 export function sciCouncilRowHtml(chosen: readonly string[], data: GameData, size = COUNCIL_SIZE): string {
   // `tData`, а не `t`: в каталоге лежит АНГЛИЙСКОЕ имя (`'Void Admiral'`), а перевод —
   // под слагом `data.void-admiral`. `t()` на имени промахивался и отдавал его как есть,
@@ -175,6 +182,9 @@ export interface SciPickHost {
 
 /** Собрать окно. `open()` зовёт строка совета на экране настройки. */
 export function initSciPick(host: SciPickHost): { open: () => void; render: () => void } {
+  // «Назад» скрывает слой без клика по «Закрыть». До «Готово» меняется только
+  // черновик, поэтому ни один из этих путей не подменит состав для старта матча.
+  let draft: string[] = [];
   let active = 0;
   let expanded = false;
   function showDetails(): void {
@@ -184,9 +194,10 @@ export function initSciPick(host: SciPickHost): { open: () => void; render: () =
     list?.querySelector('.sp-more')?.setAttribute('aria-pressed', String(expanded));
   }
   const render = (): void => {
+    if (!host.root().classList.contains('show')) return;
     const body = host.body();
     const top = body.querySelector?.('.sp-scroll')?.scrollTop;
-    body.innerHTML = sciPickBodyHtml(host.chosen(), host.data(), host.branchLabel, host.stock?.(), active);
+    body.innerHTML = sciPickBodyHtml(draft, host.data(), host.branchLabel, host.stock?.(), active);
     showDetails();
     if (top) body.querySelector('.sp-scroll')!.scrollTop = top;
   };
@@ -219,27 +230,23 @@ export function initSciPick(host: SciPickHost): { open: () => void; render: () =
     const add = tg.closest('[data-spadd]') as HTMLElement | null;
     if (add && !add.hasAttribute('disabled')) {
       const id = add.dataset.spadd ?? '';
-      const chosen = host.chosen();
-      if (!host.data().scientists[id] || chosen.includes(id) || !canChoose(id, host.stock?.())) return;
-      const next = [...chosen];
+      if (!host.data().scientists[id] || draft.includes(id) || !canChoose(id, host.stock?.())) return;
       if (active < 0 || active >= COUNCIL_SIZE || !Number.isInteger(active)) return;
-      next[Math.min(active, next.length)] = id;
-      host.setChosen(next);
-      active = next.length < COUNCIL_SIZE ? next.length : active;
+      draft[Math.min(active, draft.length)] = id;
+      if (draft.length < COUNCIL_SIZE) active = draft.length;
       render();
       host.body().querySelector?.('.sp-scroll')?.scrollTo?.(0, 0);
       return;
     }
     const rm = tg.closest('[data-sprm]') as HTMLElement | null;
     if (rm) {
-      const chosen = [...host.chosen()];
-      chosen.splice(Number(rm.dataset.sprm), 1);
-      host.setChosen(chosen);
-      active = defaultSlot(chosen);
+      draft.splice(Number(rm.dataset.sprm), 1);
+      active = defaultSlot(draft);
       render();
       return;
     }
-    if (tg.id === 'sp-go' && host.chosen().length >= (host.stock?.() ? 1 : COUNCIL_SIZE)) {
+    if (tg.id === 'sp-go' && canConfirm(draft, host.stock?.())) {
+      host.setChosen([...draft]);
       host.root().classList.remove('show');
     }
   });
@@ -247,7 +254,8 @@ export function initSciPick(host: SciPickHost): { open: () => void; render: () =
   return {
     open: () => {
       expanded = false;
-      active = defaultSlot(host.chosen());
+      draft = [...host.chosen()];
+      active = defaultSlot(draft);
       host.root().classList.add('show');
       render();
       host.body().querySelector?.('.sp-scroll')?.scrollTo?.(0, 0);

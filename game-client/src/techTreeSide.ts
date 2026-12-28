@@ -10,7 +10,6 @@ import {
   MAX_RESEARCH_QUEUE,
   researchQueueCascade,
   researchQueueOrderOk,
-  researchQueueView,
 } from '../../packages/shared-core/src/index';
 import type { ResearchQueueWait } from '../../packages/shared-core/src/index';
 import { t, tData } from '../../localization/runtime';
@@ -21,7 +20,6 @@ import {
   DAMAGE_SCOPE_LABEL,
   TECH_FX_LABEL,
   branchLabel,
-  branchOf,
   techCondOk,
   techCondText,
   techCost,
@@ -66,15 +64,13 @@ function waitText(m: TechModel, id: string, wait: ResearchQueueWait | undefined)
 function queueRowsHtml(m: TechModel, queueSel: string | null): string {
   const { queue } = m;
   if (!queue.length) return `<div class="tt-empty">${t('tech.queue.empty')}</div>`;
-  const waitOf = new Map(researchQueueView(m.state, m.me, data, m.slots).map((v) => [v.technology, v.wait]));
   const swapped = (i: number, j: number): string[] => {
     const next = [...queue];
     [next[i], next[j]] = [next[j]!, next[i]!];
     return next;
   };
-  return queue
-    .map((id, i) => {
-      const wait = waitOf.get(id);
+  return m.queueEntries
+    .map(({ technology: id, wait }, i) => {
       const up = i > 0 && researchQueueOrderOk(swapped(i, i - 1), data);
       const down = i < queue.length - 1 && researchQueueOrderOk(swapped(i, i + 1), data);
       const gone = researchQueueCascade(m.state, m.me, data, id);
@@ -84,7 +80,7 @@ function queueRowsHtml(m: TechModel, queueSel: string | null): string {
           : t('tech.action.dequeue');
       const qid = esc(id);
       return (
-        `<div class="tt-qrow w-${wait ?? 'none'}${id === queueSel ? ' sel' : ''}" data-qitem="${qid}">` +
+        `<div class="tt-qrow w-${wait}${id === queueSel ? ' sel' : ''}" data-qitem="${qid}">` +
         `<em>${i + 1}</em>` +
         `<div class="tt-qmain"><b>${nameOf(m, id)}</b><span class="tt-qwait">${waitText(m, id, wait)}</span></div>` +
         `<span class="tt-qbtns">` +
@@ -97,13 +93,12 @@ function queueRowsHtml(m: TechModel, queueSel: string | null): string {
     .join('');
 }
 
-/** Свободный слот: что с ним будет дальше — первая тема очереди или «выберите тему». */
+/** Очередь пропускает закрытые темы, но ждёт оплаты первой доступной. */
 function freeSlotHint(m: TechModel): string {
-  const first = m.queue[0];
-  if (!first) return t('tech.slot.free.pick');
-  const wait = researchQueueView(m.state, m.me, data, m.slots).find((v) => v.technology === first)?.wait;
-  const why = wait === 'starting' ? '' : waitText(m, first, wait);
-  return t('tech.slot.free.next', { x: nameOf(m, first) }) + (why ? ` · ${why}` : '');
+  const next = m.queueEntries.find(({ wait }) => wait === 'starting' || wait === 'resources') ?? m.queueEntries[0];
+  if (!next) return t('tech.slot.free.pick');
+  const why = next.wait === 'starting' ? '' : waitText(m, next.technology, next.wait);
+  return t('tech.slot.free.next', { x: nameOf(m, next.technology) }) + (why ? ` · ${why}` : '');
 }
 
 /** Что учёный совета даёт в матче — только то, что правда делает правило. */
@@ -112,13 +107,16 @@ export function councilEffect(m: TechModel, id: string): { fx: string; none: boo
   const parts: string[] = [];
   if (def?.slotBonus)
     parts.push(t('tech.council.slot', { a: BASE_RESEARCH_SLOTS, b: BASE_RESEARCH_SLOTS + def.slotBonus }));
+  if (m.seat?.accountCollections && def?.branch)
+    parts.push(t('scipick.branch', { br: branchLabel(def.branch) }), t('collection.research'));
   // Узлы, которые открывает именно он: по имени (своя линия) или как лидер их ветки.
   const opens = Object.values(m.techs)
     .filter((td) =>
       (td.conditions ?? []).some(
         (c) =>
           c.type === 'has_scientist' &&
-          (c.scientist !== undefined ? c.scientist === id : !!def?.branch && (c.branch ?? branchOf(td)) === def.branch),
+          (c.scientist === undefined || c.scientist === id) &&
+          (c.branch === undefined || c.branch === def?.branch),
       ),
     )
     .map((td) => esc(tData(td.name)));

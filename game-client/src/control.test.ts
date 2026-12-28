@@ -310,6 +310,31 @@ describe('технологии поднимают лимит управлени�
     }
   });
 
+  it('содержание эскадр и десанта с надбавкой Наместника совпадает в казне и на экране', () => {
+    const s = researched(mainEmpireOf(CONTROL_LIMIT), ...COMMAND_LINE, 'viceroyalties');
+    const base = Object.values(s.planets).find(p => p.owner === 'p1')!;
+    const carrier = Object.values(s.fleets).find(f => f.owner === 'p1')!;
+    const before = netIncome(s, 'p1').credits!;
+    const planet = () => netIncome(s, 'p1', undefined, base.id).credits!;
+    const local = planet();
+    const unitBill = () => incomeBreakdown(s, 'p1').credits!.unitUpkeep;
+    const bill = unitBill();
+    const wing = { id: 'home', units: [{ unit: 'landing_shuttle', count: 1 }], cargo: [{ unit: 'drop_infantry', count: 1 }] };
+    base.hangar = [wing];
+    carrier.hangar = [{ ...wing, id: 'aboard' }];
+    s.strikes = [{
+      ...wing, id: 'strike', squadronId: 'away', owner: 'p1', base: { kind: 'planet', id: base.id },
+      target: { kind: 'base' }, to: base.position, leg: 'back', departedAt: s.time, arrivesAt: s.time + 2 * HOUR,
+    }];
+    const perWing = (data.units.landing_shuttle!.upkeep.credits! + data.units.drop_infantry!.upkeep.credits!) * 1.1 / 24;
+    expect(local - planet()).toBeCloseTo(perWing, 9);
+    expect(unitBill() - bill).toBeCloseTo(3 * perWing, 9);
+    const expected = before - 3 * perWing;
+    expect(netIncome(s, 'p1').credits).toBeCloseTo(expected, 9);
+    const after = advance(s, s.time + HOUR).state;
+    expect(after.players.p1!.resources.credits! - s.players.p1!.resources.credits!).toBeCloseTo(expected, 3);
+  });
+
   it('бот с Наместником и планетами за лимитом идёт в его линию', () => {
     const s = researched(
       botSeat(mainEmpireOf(10 + 3), 12, ['viceroy', 'polymath']),

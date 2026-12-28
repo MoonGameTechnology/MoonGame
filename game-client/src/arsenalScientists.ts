@@ -47,6 +47,6 @@ export function scientistDetail(id?: string, shelf?: ScientistShelf): string {
   return `<article class="ar-hero-detail ar-scientist-detail" style="--rar:${rarity.color}"><header>${collectionArt('scientist', id)}
     <div><small>${esc(t('gw.graduation.scientist'))}</small><h3 id="ar-dt-title">${esc(tData(def.name))}</h3>${rarity.label}</div></header>
     ${scientistStatus(id, shelf, true)}
-    <p>${esc(t(def.description ?? ''))}</p><p>${esc(sciInfluenceText(id, data, branchLabel))}</p>
+    <p>${esc(t(def.description ?? ''))}</p><p>${esc(sciInfluenceText(id, data, branchLabel, true))}</p>
     <p class="ar-note">${esc(t('collection.scientist.note'))}</p></article>`;
 }

@@ -4,7 +4,7 @@ import { setLocale, t, tData } from '../../localization/runtime';
 import { newGame, data, DAY, HOUR, order, researchTech, advance } from './game';
 import { networkSeats } from './matchSetup';
 import type { Action, GameState } from '../../packages/shared-core/src/index';
-import { MAX_RESEARCH_QUEUE } from '../../packages/shared-core/src/index';
+import { MAX_RESEARCH_QUEUE, queueableTechnology } from '../../packages/shared-core/src/index';
 import { queueTech } from '../../decisions/actions';
 import { esc } from './format';
 import { liveRender, plainText } from './liveTimers.fixture';
@@ -513,13 +513,13 @@ describe('дерево технологий — разметка', () => {
     expect(broke).toContain(`data-q="${id}"`);
     expect(broke).not.toContain(`data-go="${id}"`);
     // Очередь полна — поставить в план нельзя, остаётся выключенная кнопка с причиной.
-    const p1 = st.players.p1!;
-    p1.technologies = {
-      completed: p1.technologies?.completed ?? [],
-      queue: Object.keys(TECHS)
-        .filter((x) => x !== id)
-        .slice(0, MAX_RESEARCH_QUEUE),
-    };
+    const queue: string[] = [];
+    st.players.p1!.technologies = { completed: st.players.p1!.technologies?.completed ?? [], queue };
+    for (const candidate of Object.keys(TECHS)) {
+      if (candidate !== id && !queueableTechnology(st, 'p1', data, candidate)) queue.push(candidate);
+      if (queue.length === MAX_RESEARCH_QUEUE) break;
+    }
+    expect(queue).toHaveLength(MAX_RESEARCH_QUEUE);
     const full = techTreeHtml(st, 'p1', 'space', id);
     expect(full).toContain(`disabled>${t('tech.action.no-resources')}`);
     expect(full).not.toContain(`data-q="${id}"`);
@@ -788,6 +788,14 @@ describe('techTreeHtml — дерево забега (PVR-6.17)', () => {
     expect(allTabs(run())).not.toContain('tt-lead');
     expect(allTabs(newGame())).toContain('tt-lead');
   });
+
+  it('шапка считает день от начала партии, как замок технологии', () => {
+    const st = newGame();
+    st.startedAt = 20 * DAY;
+    st.time = st.startedAt + DAY;
+    expect(techChipsHtml(st, 'p1')).toContain(`>${t('tech.day', { n: 2 })}</span>`);
+    expect(techTreeHtml(st, 'p1', 'shuttle', 'flight_decks')).toContain(t('tech.from-day', { n: 3 }));
+  });
 });
 
 
@@ -849,6 +857,41 @@ describe('дерево технологий — очередь исследов�
     expect(html).toContain(`data-q="${root}"`);
     expect(html).not.toContain(`data-go="${root}"`);
     expect(html).toContain('class="lack"');
+  });
+  it('оплаченное исследование не требует повторно пополнить ресурсы', () => {
+    const st = richGame();
+    const paid = order(st, researchTech('p1', root), st.time);
+    expect(paid.error).toBeFalsy();
+    paid.state.players.p1!.resources = {};
+    const html = techTreeHtml(paid.state, 'p1', 'space', root);
+    expect(html).toContain(`data-now="${root}"`);
+    expect(html).not.toContain('class="lack"');
+  });
+  it('свободный слот показывает ближайшую запускаемую тему, пропуская ворота дня', () => {
+    const st = richGame();
+    const funds = st.players.p1!.resources;
+    st.players.p1!.resources = {};
+    const waiting = queued(st, 'flight_decks', root);
+    expect(waiting.players.p1!.technologies?.queue).toEqual(['flight_decks', root]);
+    waiting.players.p1!.resources = funds;
+    const html = techTreeHtml(waiting, 'p1', 'space', null);
+    expect(html).toContain(t('tech.slot.free.next', { x: tData(TECHS[root]!.name) }));
+  });
+  it('нельзя поставить в очередь узел без учёного этого матча, даже до открытия дня', () => {
+    const st = richGame();
+    st.players.p1!.scientists = [{ id: 'void_admiral', level: 1 }];
+    const dossier = () => techTreeHtml(st, 'p1', 'command', 'ai_stewardship');
+    expect(dossier()).not.toContain('data-q="ai_stewardship"');
+    st.players.p1!.scientists.push({ id: 'overseer', level: 1 });
+    expect(dossier()).toContain('data-q="ai_stewardship"');
+  });
+  it('устаревшая тема вне правил партии не занимает строку и не смещает позиции', () => {
+    const st = queued(busy(), 'orbital_logistics', root, child);
+    st.techRules = { dayGates: true, exclude: ['orbital_logistics'] };
+    const html = techTreeHtml(st, 'p1', 'space', child);
+    expect(html).not.toContain('data-qitem="orbital_logistics"');
+    expect(html).toContain(t('tech.state.queued', { n: 2 }));
+    expect(html).toContain(`data-qmove="${child}" data-to="0"`);
   });
   it('очередь видна полосой: номер, имя и чего ждёт каждая тема', () => {
     const st = queued(busy(), root, child);
@@ -988,6 +1031,30 @@ describe('дерево технологий — совет и сумма бон�
     const none = council(['void_admiral']);
     expect(none).toContain('class="none"');
     expect(none).toContain(t('tech.council.none', { b: branchLabel('space') }));
+  });
+
+  it('совет учитывает ускорение обеих профильных веток и открытые узлы', () => {
+    const st = withCouncil(['void_admiral', 'overseer']);
+    st.players.p1!.accountCollections = true;
+    const html = techTreeHtml(st, 'p1', 'space', null);
+    expect(html.split(t('collection.research'))).toHaveLength(3);
+    expect(html).toContain(tData(data.technologies.ai_stewardship!.name));
+    expect(html).not.toContain(t('tech.council.none', { b: branchLabel('space') }));
+  });
+
+  it('в старой записи с одним учёным и исследованием видны бонус и занятый слот', () => {
+    const st = withCouncil([]);
+    delete st.players.p1!.scientists;
+    st.players.p1!.scientist = { id: 'polymath', level: 1 };
+    st.players.p1!.technologies = {
+      completed: [],
+      active: { technology: 'orbital_defense_grid', startedAt: st.time, completesAt: st.time + HOUR },
+    } as unknown as GameState['players'][string]['technologies'];
+    const html = techTreeHtml(st, 'p1', 'space', null);
+    expect(techChipsHtml(st, 'p1')).toContain(t('tech.slots', { a: 1, b: 3 }));
+    expect(html).toContain('data-now="orbital_defense_grid"');
+    expect(html).toContain(tData(data.scientists.polymath!.name));
+    expect(html).toContain(t('tech.council.slot', { a: 2, b: 3 }));
   });
 
   it('без совета (забег) нет ни секции, ни кнопки «Совет»', () => {

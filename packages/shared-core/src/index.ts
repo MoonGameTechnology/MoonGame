@@ -740,7 +740,7 @@ export {
 } from './modules/technology';
 export type { ResearchQueueWait, ResearchQueueEntry } from './modules/technology';
 export { scientistModule, scientistSlotBonus } from './modules/scientist';
-export { scientistResearchHours } from './util/scientistResearch';
+export { activeResearchOf, scientistResearchHours } from './util/scientistResearch';
 export { factionModule } from './modules/faction';
 export {
   controlModule,

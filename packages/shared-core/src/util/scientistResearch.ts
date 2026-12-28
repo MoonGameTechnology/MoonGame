@@ -1,5 +1,12 @@
 import type { GameData } from '../data/schemas';
-import { scientistsOf, type Player } from '../state/gameState';
+import { scientistsOf, type ActiveResearch, type Player, type PlayerTechnologyState } from '../state/gameState';
+
+/** До появления параллельных исследований в сохранении был один объект вместо списка.
+ * Чтение снимка не должно мигрировать его на месте. */
+export function activeResearchOf(tech: PlayerTechnologyState | undefined): readonly ActiveResearch[] {
+  const active = tech?.active as ActiveResearch[] | ActiveResearch | undefined;
+  return active === undefined ? [] : Array.isArray(active) ? active : [active];
+}
 
 export function scientistResearchHours(
   player: Player | undefined,

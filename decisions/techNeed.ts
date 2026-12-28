@@ -16,7 +16,7 @@
 // предложение рисуют только на `E_TECH_LOCKED`, а здесь лишь называют лекарство.
 //
 // Лежит в `/decisions` по правилу CLAUDE.md: окно стройки рисуют оба клиента.
-import { technologiesUnlocking, techInMatch } from '../packages/shared-core/src/index';
+import { activeResearchOf, researchQueueView, technologiesUnlocking, techInMatch } from '../packages/shared-core/src/index';
 import type { GameData, GameState } from '../packages/shared-core/src/index';
 
 /** Где сейчас предлагаемая технология: не начата, ждёт в очереди исследований, уже идёт. */
@@ -40,7 +40,7 @@ export interface TechNeed {
  * привести к ней, а не к соседней, которую он не выбирал.
  */
 export function techNeed(
-  state: Pick<GameState, 'players' | 'techRules'>,
+  state: GameState,
   me: string,
   data: GameData,
   kind: 'unit' | 'building',
@@ -52,14 +52,14 @@ export function techNeed(
   if (locks.some((t) => tech?.completed.includes(t))) return null;
   const needs = locks.filter((t) => techInMatch(state, t, data));
   if (needs.length === 0) return null;
-  const queue = tech?.queue ?? [];
-  // Матч, сохранённый до параллельных слотов, держит `active` одним объектом, а не списком
-  // (его переносит ядро на первом же приказе) — читаем обе формы, как окно технологий.
-  const raw: unknown = tech?.active;
-  const active = (Array.isArray(raw) ? raw : raw ? [raw] : []) as Array<{ technology: string }>;
+  const active = activeResearchOf(tech);
   const running = needs.find((t) => active.some((a) => a.technology === t));
   if (running) return { needs, offer: running, status: 'running', queuePos: 0 };
-  const queued = needs.find((t) => queue.includes(t));
-  if (queued) return { needs, offer: queued, status: 'queued', queuePos: queue.indexOf(queued) + 1 };
+  if (needs.some((t) => tech?.queue?.includes(t))) {
+    // Нужна только позиция после отсева старых тем. Свободные слоты меняют лишь причину ожидания.
+    const queue = researchQueueView(state, me, data, 0).map((entry) => entry.technology);
+    const queued = needs.find((t) => queue.includes(t));
+    if (queued) return { needs, offer: queued, status: 'queued', queuePos: queue.indexOf(queued) + 1 };
+  }
   return { needs, offer: needs[0]!, status: 'locked', queuePos: 0 };
 }
