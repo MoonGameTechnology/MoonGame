@@ -27,7 +27,7 @@ import {
   suppressed,
 } from './kit';
 import type { Planet } from '../../state/gameState';
-import { FORTRESS_CORE, buildingRepairQuote } from '../../state/fortress';
+import { FORTRESS_CORE, advanceRepair, buildingRepairQuote } from '../../state/fortress';
 import {
   GROUND_FACILITY,
   hasGroundFacility,
@@ -36,7 +36,7 @@ import {
 } from '../../state/buildFacilities';
 import type { StructureDamage } from '../../util/structureDamage';
 import { allowedBuildings, isBuildable } from '../../state/sectorKind';
-import { buildingMaxLevel } from '../../data/schemas';
+import { buildingLevel, buildingMaxLevel } from '../../data/schemas';
 import { canAfford, payCost } from '../../util/treasury';
 import { hoursToMs } from '../../action/types';
 import { matchBuildingHours, matchCost } from '../../util/pricing';
@@ -111,11 +111,15 @@ export function registerBuildingOrders(api: ModuleSetupApi): void {
     const repair = instance?.repair;
     if (!planet || !instance || !repair) return;
     if (planet.owner !== repair.owner) { delete instance.repair; return; }
-    if (repair.remainingHp > 1e-8) {
-      h.schedule(Math.max(repair.doneAt, h.ctx.now + hoursToMs(h.ctx, repair.remainingHp / repair.hpPerHour)),
-        'building.repair.complete', p);
+    if (repair.remainingHp > 0 && repair.doneAt > h.ctx.now) {
+      const retryAt = suppressed(h, planet.id) ? h.ctx.now + hoursToMs(h.ctx, 1) : h.ctx.now;
+      h.schedule(Math.max(repair.doneAt, retryAt), 'building.repair.complete', p);
       return;
     }
+    // A due event restored from a save can fire without a time.advanced span.
+    const def = h.ctx.data.buildings[instance.type];
+    if (def && repair.remainingHp > 0)
+      instance.hp = advanceRepair(repair, instance.hp, buildingLevel(def, instance.level).hp, h.ctx.now);
     delete instance.repair;
     h.emit('building.repaired', { planetId: planet.id, building: instance.type, uid: instance.uid, owner: planet.owner });
   });

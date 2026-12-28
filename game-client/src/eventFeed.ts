@@ -439,7 +439,7 @@ export function handleEvents(events: DomainEvent[]) {
         // 3–5 в `battleLog.ts`): пустой хвост «· потери:» — строка ни о чём.
         const tally = lossTally(battleLosses.get(loc), (who) => NAME[who] ?? who);
         const winners = battleWinners(p.winner, p.winners);
-        const out = battleOutcome(winners[0]);
+        const out = battleOutcome(winners[0], p.end);
         // Свой бой, учтённый, пока шёл: рапорт о врагах и корпусе, а следом — награды.
         const entry = typeof p.battleId === 'string' ? battleBook.get(p.battleId) : undefined;
         const endText =

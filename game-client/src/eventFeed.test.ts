@@ -323,6 +323,21 @@ describe('REFM-230 — бои', () => {
     t('log.battle.end', { at: `«${at}»`, res: t('log.battle.win', { who }) }) +
     (tally ? t('log.battle.losses', { tally }) : '');
 
+  it('гибель планеты объясняет прекращение штурма в журнале и открытом окне боя', async () => {
+    const { feed, env, lines } = await boot();
+    feed.handleEvents([
+      ev('assault.cancelled', { fleetId: 'F', planetId: 'A', owner: 'p1' }),
+      ev('battle.resolved', {
+        battleId: 'b1', location: 'A', phase: 'ground', end: 'destroyed',
+        winner: null, winners: [], losers: [],
+      }),
+    ]);
+    const at = '«A»';
+    const end = t('log.battle.end', { at, res: t('log.battle.planetDestroyed') });
+    expect(lines()).toEqual([t('log.assault.cancelled', { at }), end]);
+    expect(env.ended).toEqual([['b1', end]]);
+  });
+
   it('свой бой: начало, итог с потерями по игроку, счёт войны и окно боя', async () => {
     const { feed, env, lines } = await boot();
     feed.handleEvents([

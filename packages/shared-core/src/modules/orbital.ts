@@ -1,5 +1,5 @@
 import { fittedCycleMs } from '../util/moduleCycles';
-import type { GameModule, HandlerContext } from '../kernel/module';
+import type { EventHandler, GameModule, HandlerContext } from '../kernel/module';
 import type { BuildingInstance, Fleet, UnitStack } from '../state/gameState';
 import type { GameData } from '../data/schemas';
 import { buildingLevel } from '../data/schemas';
@@ -449,7 +449,7 @@ export const orbitalModule: GameModule = {
   //        за отрезок уже начислены. Залпы и ремонт идут вперемешку при любой нарезке.
   // 1.11.1: stop invalid orders and their clocks as soon as the target becomes friendly.
   // 1.11.2: dropping the last capable hull immediately disarms the fleet.
-  version: '1.11.2',
+  version: '1.11.3',
   setup(api) {
     // Another action (e.g. a merge) can arrive before time advances again.
     // Scouts left behind must never transfer the old firing deadline to it.
@@ -463,12 +463,14 @@ export const orbitalModule: GameModule = {
       const fleet = fleetId && h.state.fleets[fleetId];
       if (fleet) cancelInvalidBombard(h, fleet);
     });
-    api.on('planet.captured', (event, h) => {
+    const recheckTarget: EventHandler = (event, h) => {
       const { planetId } = event.payload as { planetId?: string };
       for (const f of peekValues(h.state.fleets)) {
         if (f.bombarding && f.location === planetId) cancelInvalidBombard(h, h.state.fleets[f.id]!);
       }
-    });
+    };
+    api.on('planet.captured', recheckTarget);
+    api.on('planet.destroyed', recheckTarget);
     api.on('diplomacy.changed', (event, h) => {
       const { a, b } = event.payload as { a?: string; b?: string };
       if (!a || !b || isHostile(h, a, b)) return;

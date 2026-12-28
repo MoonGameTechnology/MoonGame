@@ -49,9 +49,11 @@ export function provinceBuildingScore(data: GameData, planet: { buildings: reado
   return divisor === 1 ? raw : Math.floor(raw / divisor);
 }
 
-/** Legacy worlds without an explicit kind are planets too. */
-export function requiresAssaultLanding(planet: Pick<Planet, 'kind'>): boolean {
-  return (planet.kind ?? 'planet') === 'planet';
+/** Legacy worlds are planets. A surviving beachhead also prevents a walk-in
+ *  after a ceasefire, even when the original garrison is gone. */
+export function requiresAssaultLanding(planet: Pick<Planet, 'kind' | 'beachheads'>): boolean {
+  return (planet.kind ?? 'planet') === 'planet' ||
+    !!planet.beachheads?.some(b => b.units.some(stack => stack.count > 0));
 }
 
 /** Can this sector be owned (captured)? Empty space cannot. */

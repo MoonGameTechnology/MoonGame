@@ -437,7 +437,7 @@ describe('BLD-1 — отмена, потолок, захват, туман', () 
     expect(errCode(kernel.applyAction(s, build('cruiser', 7), ctx(0)))).toBe('E_QUEUE_FULL');
   });
 
-  it('захват освобождает линии от активных, отложенных и ожидающих заказов прежнего хозяина', () => {
+  function captureKernel() {
     // `planet.captured` приходит по шине от боевых модулей; здесь его подаёт крошечный
     // модуль-звонок — проверяется именно ПОДПИСКА стройки, а не путь захвата.
     const capture: GameModule = {
@@ -452,7 +452,30 @@ describe('BLD-1 — отмена, потолок, захват, туман', () 
         });
       },
     };
-    const kernel = createKernel([constructionModule, capture]);
+    return createKernel([constructionModule, capture]);
+  }
+
+  it('releases repairs on capture so the new owner can repair the fort immediately', () => {
+    const kernel = captureKernel();
+    const st = stateWith({
+      players: ['p1', 'p2'].map(id => player(id, { metal: 300, credits: 50 })),
+      planets: [planet('A', 'p1', [{ uid: 'old', type: 'fort', level: 1, hp: 10 }])],
+    });
+    const repair = (playerId: string): Action => ({
+      id: 'rep:' + playerId, playerId, issuedAt: 0, type: 'building.repair',
+      payload: { planetId: 'A', building: 'fort', uid: 'old' },
+    });
+    const started = okApply(kernel.applyAction(st, repair('p1'), ctx(0)));
+    const taken = okApply(kernel.applyAction(started.state, {
+      id: 'cap', playerId: 'p2', issuedAt: 0, type: 'test.capture', payload: { planetId: 'A', owner: 'p2' },
+    }, ctx(0)));
+    const restarted = okApply(kernel.applyAction(taken.state, repair('p2'), ctx(0)));
+    expect(restarted.state.scheduled.filter(e => e.type === 'building.repair.complete')).toHaveLength(1);
+    expect(restarted.state.planets.A!.buildings[0]).toMatchObject({ hp: 10, repair: { owner: 'p2' } });
+  });
+
+  it('захват освобождает линии от активных, отложенных и ожидающих заказов прежнего хозяина', () => {
+    const kernel = captureKernel();
     const st = stateWith({
       players: [player('p1', { metal: 300, credits: 50 }), player('p2', { metal: 100 })],
       planets: [planet('A', 'p1'), planet('B', 'p1')],

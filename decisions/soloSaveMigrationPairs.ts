@@ -756,6 +756,9 @@ export const MINE_DETECTION_SOLO_MIGRATION = after(BATTLE_RELEASE_SOLO_MIGRATION
 // Keep current hull, shield and damage timestamps. Recovery uses the fitted modules on the next step.
 export const SHIELD_RECOVERY_SOLO_MIGRATION = after(MINE_DETECTION_SOLO_MIGRATION, { toRules: '1c73588d74aab9' });
 
+// Keep repairs, assault claims and bombardment clocks. Only their resolution changed.
+export const SIEGE_SOLO_MIGRATION = after(SHIELD_RECOVERY_SOLO_MIGRATION, { toRules: '19246bdf639b17' });
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -865,4 +868,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   BATTLE_RELEASE_SOLO_MIGRATION,
   MINE_DETECTION_SOLO_MIGRATION,
   SHIELD_RECOVERY_SOLO_MIGRATION,
+  SIEGE_SOLO_MIGRATION,
 ];

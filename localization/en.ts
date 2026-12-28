@@ -4401,6 +4401,7 @@ export const en: Record<string, string> = {
     '⚔ assault impossible: no landing force aboard and the world is defended — load troops',
   'log.assault.warn-no-troops':
     '⚔ warning: no landing force aboard — a defended world cannot be stormed',
+  'log.battle.planetDestroyed': 'planet destroyed',
   'log.battle.draw': 'a stalemate',
   'log.battle.end': '⚔ battle at {at} ended — {res}',
   'log.battle.losses': ' · losses: {tally}',
@@ -4459,7 +4460,7 @@ export const en: Record<string, string> = {
   'log.army.unload-cancelled': '⚠ unloading cancelled: the fleet left, {n}× {u} stayed aboard at {at}',
   // MSB-9: an assault landing takes an hour and a half; an enemy fleet in orbit breaks it off.
   'log.assault.landing': '⤓ landing on {at}: troops ashore in {t}',
-  'log.assault.cancelled': '⚠ landing on {at} called off: the fleet left, troops stay aboard',
+  'log.assault.cancelled': '⚠ Landing on {at} cancelled. Troops remain aboard.',
   'log.assault.interrupted': '⚠ landing on {at} broken off: enemy in orbit, troops stay aboard',
   'log.market.buy': 'buy',
   'log.market.sell': 'sell',

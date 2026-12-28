@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { createKernel } from '../kernel/kernel';
 import { heroModule } from './hero';
+import { orbitalModule } from './orbital';
+import { constructionModule } from './construction';
+import { shuttleModule } from './shuttle';
 import { createInitialState, type GameState, type Planet, type Player } from '../state/gameState';
 import { parseGameData, type GameData } from '../data/schemas';
 import type { Action, AdvanceResult, ApplyResult, Context } from '../action/types';
@@ -19,14 +22,17 @@ const data: GameData = parseGameData({
   version: '0.1.0',
   resources: ['metal'],
   units: {
+    wing: { faction: 'vanguard', stats: { attack: 1, defense: 1, speed: 20, hp: 10 }, traits: ['shuttle'] },
     maw: { faction: 'swarm', stats: { attack: 40, defense: 36, speed: 32, hp: 900 }, traits: ['hero'] },
   },
   heroes: { maw: { name: 'Maw', ship: { unit: 'maw' }, startAbilities: ['devour'], boss: true } },
   heroAbilities: {
+    annihilate: { name: 'Annihilate', type: 'annihilate', cooldownHours: 48, range: 500 },
     devour: { name: 'Devour', type: 'devour', cooldownHours: 1, params: { siegeHours: 4 } },
   },
   factions: { swarm: { name: 'Swarm' }, vanguard: { name: 'Vanguard' } },
-  buildings: {},
+  buildings: { port: { name: 'Port', hp: 1000, shuttleBay: 4 } },
+  sectorKinds: { dead_world: { orbit: false } },
   events: {},
 });
 
@@ -101,6 +107,34 @@ function errCode(r: ApplyResult): string {
 function besieged(): GameState {
   return ok(kernel.applyAction(world(), devour(), ctx(0))).state;
 }
+
+it.each(['devour', 'annihilate'])('%s ends shelling, clears orders and loses the stationed wing on destruction', abilityId => {
+  const game = createKernel([heroModule, orbitalModule, constructionModule, shuttleModule]);
+  const s = world();
+  const site = s.planets.A!;
+  site.buildings = [{ type: 'port', hp: 1000, level: 1 }];
+  site.hangar = [{ id: 'wing', units: [{ unit: 'wing', count: 2 }] }];
+  site.buildQueue = [{ id: 2, kind: 'building', playerId: 'p1', building: 'port' }];
+  const mobilization = { target: 'A', paid: { metal: 20 }, startedAt: 0, readyAt: 8 * HOUR };
+  s.heroes!.waiting = { id: 'waiting', owner: 'p1', alive: false, location: 'A', cooldowns: {}, mobilization };
+  s.heroes![HERO]!.abilities = [abilityId];
+  s.fleets.maw!.bombardNextAt = HOUR;
+  s.scheduled.push(
+    { type: 'hero.mobilization.complete', id: 'hero', seq: 10, at: 8 * HOUR, payload: { heroId: 'waiting' } },
+    { type: 'construction.complete', id: 'order', seq: 11, at: 9 * HOUR, payload: { planetId: 'A', playerId: 'p1', kind: 'building', building: 'port' } },
+  );
+  const cast = ok(game.applyAction(s, act('hero.ability', 'swarm', { heroId: HERO, abilityId, target: 'A' }), ctx(0)));
+  const { state, events } = abilityId === 'annihilate' ? cast : ok(game.advanceTo(cast.state, ctx(4 * HOUR)));
+  expect(state.planets.A?.kind).toBe('dead_world');
+  expect.soft(state.fleets.maw?.bombarding).toBe(false);
+  expect.soft(state.fleets.maw?.bombardNextAt).toBeUndefined();
+  expect.soft(state.planets.A?.buildQueue).toBeUndefined();
+  expect.soft(state.planets.A?.hangar).toEqual([]);
+  expect.soft(events.filter(e => e.type === 'shuttle.lost')).toMatchObject([{ payload: { owner: 'p1', count: 2 } }]);
+  expect.soft(state.heroes?.waiting?.mobilization).toBeUndefined();
+  expect.soft(state.players.p1?.resources.metal).toBe(20);
+  expect.soft(state.scheduled.filter(e => e.id === 'order' || e.id === 'hero')).toEqual([]);
+});
 /** Подать событие шины в `at` и прогнать часы до него. */
 function inject(s: GameState, at: number, type: string, payload: unknown) {
   const next: GameState = {

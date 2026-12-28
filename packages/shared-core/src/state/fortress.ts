@@ -1,4 +1,4 @@
-import type { Fleet, ForkAnchor, GameState, Planet, ResourceBag, UnitStack } from './gameState';
+import type { Fleet, ForkAnchor, GameState, Planet, RepairWork, ResourceBag, UnitStack } from './gameState';
 import type { GameData, UnitDef } from '../data/schemas';
 import { buildingLevel } from '../data/schemas';
 import { forkAnchorAt, forkSiteEdge } from './forkSite';
@@ -143,6 +143,37 @@ export interface RepairQuote {
   hours: number;
 }
 
+/** Settle only the prepaid HP. At a real clock timestamp a fractional final
+ * millisecond can round away, so the deadline consumes the last instalment. */
+export function advanceRepair(work: RepairWork, hp: number, full: number, now: number, hours = 0): number {
+  const amount = now >= work.doneAt ? work.remainingHp : Math.min(work.remainingHp, work.hpPerHour * hours);
+  const next = hp + amount;
+  if (full - next <= 8 * Number.EPSILON * full) {
+    work.remainingHp = 0;
+    return full;
+  }
+  work.remainingHp -= amount;
+  return next;
+}
+
+/** A battle can postpone a completion check by a full hour while only
+ * seconds of work remain. Once that work is done, consume the deferred
+ * check immediately. Keep on-time events in their normal sequence. */
+export function takeDeferredCompletion(
+  state: GameState, now: number, siteId: string,
+  type: 'station.complete' | 'station.repair.complete' | 'construction.complete' | 'building.repair.complete',
+  building?: string, uid?: string,
+) {
+  const index = state.scheduled.findIndex(e => {
+    if (e.type !== type || e.at <= now) return false;
+    const p = e.payload as { planetId?: string; building?: string; uid?: string; kind?: string } | null;
+    if (p?.planetId !== siteId || p.building !== building) return false;
+    if (type === 'construction.complete') return p.kind === 'upgrade';
+    return type !== 'building.repair.complete' || p.uid === uid;
+  });
+  return index < 0 ? undefined : state.scheduled.splice(index, 1)[0];
+}
+
 export function repairQuote(maxHp: number, hp: number, fullCost: ResourceBag, fullHours: number): RepairQuote {
   const missingHp = Math.max(0, maxHp - hp);
   const share = maxHp > 0 ? Math.min(1, missingHp / maxHp) : 0;
@@ -171,7 +202,11 @@ export function fortressRepairQuote(state: GameState, site: Planet, data: GameDa
   const def = data.units[FORTRESS_BODY];
   const core = data.buildings[FORTRESS_CORE];
   if (!body || !def || !core || !site.fortress) return { missingHp: 0, cost: {}, hours: 0 };
-  const full = effectiveStats(def, { ...body, stationScale: site.fortress.level }, data).hp ?? 0;
+  // The target level changes when an upgrade is ordered, even if it is then
+  // paused and refunded. Price the hull already built. The initial frame
+  // keeps the level-one rate throughout its assembly.
+  const scale = Math.max(1, body.stationScale ?? site.fortress.level);
+  const full = effectiveStats(def, { ...body, stationScale: scale }, data).hp ?? 0;
   const available = effectiveStats(def, body, data).hp ?? 0;
   const missing = Math.max(0, available - (body.hp ?? available));
   const cost: ResourceBag = { ...FORTRESS_DEPLOY_COST };
@@ -179,10 +214,11 @@ export function fortressRepairQuote(state: GameState, site: Planet, data: GameDa
     cost[key] = (cost[key] ?? 0) + value;
   }
   let hours = buildingLevel(core, 1).buildTimeHours;
-  for (let level = 2; level <= site.fortress.level; level++) {
+  for (let level = 2; level <= Math.ceil(scale); level++) {
     const step = buildingLevel(core, level);
-    hours += step.buildTimeHours;
-    for (const [key, value] of Object.entries(step.cost)) cost[key] = (cost[key] ?? 0) + value;
+    const built = Math.min(1, scale - (level - 1));
+    hours += built * step.buildTimeHours;
+    for (const [key, value] of Object.entries(step.cost)) cost[key] = (cost[key] ?? 0) + built * value;
   }
   return repairQuote(full, full - missing, cost, hours);
 }
