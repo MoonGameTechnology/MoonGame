@@ -441,16 +441,16 @@ export interface PlayerReward {
 }
 
 export interface Planet {
+  /** Full-board name suffix on partial charts only. */
+  chartNumber?: number;
   /** Exact outline in a partially charted board. Hidden edge neighbours are null on the wire. */
   chartCell?: { poly: [number, number][]; peers: (string | null)[] };
-  /** Destination for newly produced ground units on this world. */
-  groundRally?: { fleetId: string; enabled: boolean };
+  groundRally?: { fleetId: string; enabled: boolean }; // Newly produced ground units.
   id: PlanetId;
   /** Owning player, or null for a neutral / unclaimed sector. */
   owner: PlayerId | null;
   position: { x: number; y: number };
-  /** Star lanes: ids of directly-connected planets. The map is this graph;
-   *  fleets travel along lanes (GDD §1 — секторная структура, узлы-планеты). */
+  /** Star lanes to directly connected planets (GDD §1). */
   links?: PlanetId[];
   /** Which pairs of neighbours connect THROUGH this sector (MAP-TRANSIT), projected
    *  from the map. Undefined = full interchange (every earlier sector, and most still):
