@@ -39,13 +39,13 @@ import type { GameData } from '../data/schemas';
 import { hoursToMs } from '../action/types';
 import { effectiveStats } from '../util/loadout';
 import { loadoutKey } from '../util/stacks';
+import { reconcileFleetCargo, troopCapacity } from '../util/fleetCargo';
 import {
   INTERCEPT_TOL,
   afterHullToll,
   isHostile,
   laneOccupancy,
   posAt,
-  reconcileFleetHangar,
   trunkContactAt,
 } from '../util/combat';
 import { nextFleetSeq, requireOwnedUnengagedFleet } from '../util/fleet';
@@ -186,6 +186,7 @@ function spendCharge(stack: UnitStack, data: GameData): void {
 /** Урон подрыва по КОСМИЧЕСКИМ стекам флота: доля текущего корпуса, мимо щита. */
 function damageShips(h: HandlerContext, fleet: Fleet, hit: number, at: string, by: string): number {
   const data = h.ctx.data;
+  const previous = troopCapacity(h, fleet);
   let lost = 0;
   for (const stack of fleet.units) {
     const def = data.units[stack.unit];
@@ -204,7 +205,7 @@ function damageShips(h: HandlerContext, fleet: Fleet, hit: number, at: string, b
     }
   }
   fleet.lastDamagedAt = h.ctx.now;
-  if (lost > 0) reconcileFleetHangar(h, fleet);
+  if (lost > 0) reconcileFleetCargo(h, fleet, previous, { at, killedBy: by });
   return lost;
 }
 
@@ -307,7 +308,7 @@ export const minefieldModule: GameModule = {
   // 2.1.0: ревью #1411 — мина не ставит мины; мины одной точки дороги срабатывают одним
   // подрывом с общим потолком; пополнение не назначает вторую встречу.
   // 2.2.0: заряды не вливаются в ракетную мину той же точки — она тоже отряд (SM-3.7a).
-  version: '2.3.3',
+  version: '2.3.4',
   setup(api) {
     api.onAction('fleet.layMines', (action, h) => {
       const { fleetId } = (action.payload ?? {}) as { fleetId?: unknown };

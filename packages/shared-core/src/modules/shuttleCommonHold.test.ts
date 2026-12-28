@@ -29,12 +29,14 @@ import {
 import { parseGameData, type GameData } from '../data/schemas';
 import type { Action, Context } from '../action/types';
 import { fleetHoldFree, hangarSize, trimHangar } from '../state/shuttle';
+import { applyDamageToSide, hookedDamage, removeIfWiped } from '../util/combat';
 
 const data: GameData = parseGameData({
   version: '0.1.0',
   resources: ['metal'],
   units: {
     cruiser: { faction: 'x', stats: { attack: 5, defense: 5, speed: 6, hp: 100, cargoCapacity: 5 } },
+    escort: { faction: 'x', stats: { attack: 5, defense: 5, speed: 6, hp: 100 } },
     bomber: {
       faction: 'x',
       traits: ['shuttle'],
@@ -49,7 +51,8 @@ const data: GameData = parseGameData({
       traits: ['shuttle'],
       stats: { attack: 20, defense: 3, speed: 100, hp: 20, strikeRange: 180, cargoSize: 2 },
     },
-    infantry: { faction: 'x', domain: 'ground', stats: { attack: 1, defense: 1, speed: 1, hp: 10, cargoSize: 1 } },
+    infantry: { faction: 'x', domain: 'ground', cost: { metal: 4 }, stats: { attack: 1, defense: 1, speed: 1, hp: 10, cargoSize: 1 } },
+    tank: { faction: 'x', domain: 'ground', stats: { attack: 1, defense: 1, speed: 1, hp: 10, cargoSize: 2 } },
   },
   factions: {},
   buildings: { spaceport: { name: 'Spaceport', cost: {}, buildTimeHours: 0, hp: 30, shuttleBay: 6 } },
@@ -206,6 +209,70 @@ describe('SHU-5.1 — общий трюм', () => {
     s.fleets.CR!.landing = [{ unit: 'infantry', count: 4 }];
     s = advance(s, 1);
     expect(aboard(s)).toEqual(['sq:1']);
+  });
+
+  function hit(s: GameState, damage: number) {
+    const sim = createKernel([armyModule, shuttleModule, {
+      id: 'hit', version: '1.0.0',
+      setup(api) {
+        api.onAction('test.hit', (_, h) => {
+          const amount = hookedDamage(h, damage, { phase: 'orbital', location: 'HOME', attacker: 'p2', defender: 'p1' });
+          applyDamageToSide(h, { kind: 'fleet', fleetId: 'CR' }, amount, data, 'HOME', undefined, undefined, 'p2');
+          removeIfWiped(h, 'CR');
+        });
+      },
+    }]);
+    const hit = sim.applyAction(s, act('test.hit', {}), at(s));
+    if (!hit.ok) throw new Error(hit.code);
+    return hit;
+  }
+
+  it('losing a cruiser limits troops to the surviving hold and unloads only the surviving group', () => {
+    const s = world();
+    const fleet = s.fleets.CR!;
+    fleet.units[0]!.count = 2;
+    fleet.landing = [{ unit: 'tank', count: 1 },
+      { unit: 'infantry', count: 6, hp: 48, shieldHp: 12, battles: 2 }];
+    const loading = apply(s, act('army.unload', { fleetId: 'CR', unit: 'infantry', count: 6 }));
+    const damaged = hit(loading, 100);
+    const survivor = damaged.state.fleets.CR!;
+    expect(survivor.units[0]!.count).toBe(1);
+    expect(survivor.landing).toMatchObject([{ unit: 'tank', count: 1 },
+      { unit: 'infantry', count: 3, hp: 24, shieldHp: 6, battles: 2 }]);
+    expect(survivor.unloading).toMatchObject([{ count: 3, sources: [{ count: 3 }] }]);
+    expect(fleetHoldFree(damaged.state, survivor, data)).toBe(0);
+    expect(survivor.hangar).toEqual([]);
+    expect(damaged.events.filter(e => e.type === 'unit.died').map(e => e.payload)).toMatchObject([
+      { unit: 'cruiser', count: 1 },
+      { unit: 'infantry', count: 3, owner: 'p1', killedBy: 'p2', lossCost: { metal: 12 } },
+    ]);
+    expect(loading.fleets.CR!.landing![1]!.count).toBe(6);
+    const done = advance(damaged.state, 1);
+    expect(done.planets.HOME!.garrison.reduce((n, st) => n + st.count, 0)).toBe(8);
+    expect(done.fleets.CR!.landing).toEqual([{ unit: 'tank', count: 1, armyGroup: expect.any(String) }]);
+  });
+
+  it('cancels the landing when the last transport is lost even if its escort survives', () => {
+    const s = world();
+    const fleet = s.fleets.CR!;
+    fleet.hangar = [];
+    fleet.units = [{ unit: 'cruiser', count: 1, hp: 1 }, { unit: 'escort', count: 1 }];
+    fleet.assaultLanding = { planetId: 'HOME', startAt: 0, doneAt: 5_400_000, troops: { infantry: 1 } };
+    s.planets.HOME!.owner = 'p2';
+    const result = hit(s, 10);
+    expect(result.state.fleets.CR!.units).toMatchObject([{ unit: 'escort', count: 1 }]);
+    expect(result.state.fleets.CR!.landing).toEqual([]);
+    expect(result.state.fleets.CR!.assaultLanding).toBeUndefined();
+    expect(result.events.find(e => e.type === 'assault.cancelled')?.payload).toMatchObject({ reason: 'lost' });
+  });
+
+  it('counts troops lost with the last hull once, including separate stacks of the same type', () => {
+    const s = world();
+    s.fleets.CR!.landing = [{ unit: 'infantry', count: 1, hp: 3 }, { unit: 'infantry', count: 2 }];
+    const result = hit(s, 100);
+    expect(result.state.fleets.CR).toBeUndefined();
+    const lost = result.events.filter(e => e.type === 'unit.died' && (e.payload as { unit: string }).unit === 'infantry');
+    expect(lost.map(e => e.payload)).toMatchObject([{ count: 3, lossCost: { metal: 12 } }]);
   });
 
   it('флот делится, только если трюм оставшейся половины вмещает её шаттлы', () => {

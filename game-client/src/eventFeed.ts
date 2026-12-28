@@ -364,6 +364,15 @@ function startFoes(
   return n > 0 ? t('log.battle.start.foes', { n }) : '';
 }
 
+function cancelledTransfer(p: Record<string, unknown>, key: 'log.army.load-cancelled' | 'log.army.unload-cancelled') {
+  const why = p.reason === 'ownership' ? t('log.army.ownership')
+    : p.reason === 'permission' ? t('log.army.permission')
+    : p.reason === 'destroyed' ? t('log.army.destroyed')
+    : p.reason === 'incomplete' ? t('log.army.incomplete') : t('log.army.left');
+  const id = p.planetId as string;
+  note(t(key, { n: String(p.count), u: displayUnit(p.unit as string), at: game.placeName(id), why }), id);
+}
+
 export function handleEvents(events: DomainEvent[]) {
   // Мир, своё место и имена — хуками игры, раз на пакет: ни одна ветка ниже их не меняет.
   const s = game.world();
@@ -383,7 +392,7 @@ export function handleEvents(events: DomainEvent[]) {
   const charged = new Set<string>();
   for (const e of events) {
     const p = e.payload as Record<string, unknown>;
-    if (e.type === 'unit.died' && typeof p.battleId === 'string') {
+    if (e.type === 'unit.died' && p.cargo !== true && typeof p.battleId === 'string') {
       const per = batchDeaths.get(p.battleId) ?? new Map<string, number>();
       const who = lossOwner(p.owner);
       per.set(who, (per.get(who) ?? 0) + deathCount(p.count));
@@ -813,16 +822,8 @@ export function handleEvents(events: DomainEvent[]) {
         );
         break;
       case 'army.load.cancelled':
-        // AUDM-4: вылет снял идущую погрузку. Своё — чужая погрузка это разведданные.
         if (!admits('army.load.cancelled', p)) break;
-        note(
-          t('log.army.load-cancelled', {
-            n: String(p.count),
-            u: displayUnit(p.unit as string),
-            at: game.placeName(p.planetId as string),
-          }),
-          p.planetId as string,
-        );
+        cancelledTransfer(p, 'log.army.load-cancelled');
         break;
       case 'fleet.halted':
         // FOG-LEAK: флот встал у закрытой границы, которой игрок не видел (или она закрылась
@@ -838,16 +839,8 @@ export function handleEvents(events: DomainEvent[]) {
         );
         break;
       case 'army.unload.cancelled':
-        // AUDM-4 и для выгрузки (MSB-9): вылет снял идущую выгрузку, десант остался на борту.
         if (!admits('army.unload.cancelled', p)) break;
-        note(
-          t('log.army.unload-cancelled', {
-            n: String(p.count),
-            u: displayUnit(p.unit as string),
-            at: game.placeName(p.planetId as string),
-          }),
-          p.planetId as string,
-        );
+        cancelledTransfer(p, 'log.army.unload-cancelled');
         break;
       case 'assault.landing':
         // MSB-9: высадка идёт полтора часа, и прилёт врага её срывает — защитнику нужно
@@ -871,7 +864,7 @@ export function handleEvents(events: DomainEvent[]) {
       case 'assault.cancelled':
         if (!admits('assault.cancelled', p)) break;
         note(
-          t('log.assault.cancelled', { at: game.placeName(p.planetId as string) }),
+          t(p.reason === 'lost' ? 'log.assault.noTroops' : 'log.assault.cancelled', { at: game.placeName(p.planetId as string) }),
           p.planetId as string,
         );
         break;
@@ -1187,7 +1180,7 @@ export function handleEvents(events: DomainEvent[]) {
           typeof p.battleId !== 'string' &&
           typeof at === 'string' &&
           (p.owner === ME || p.killedBy === ME) &&
-          !mineLocs.has(at) &&
+          (p.cargo === true || !mineLocs.has(at)) &&
           !unitHasTrait(data, p.unit as string, MISSILE_TRAIT)
         )
           strayDeath(at, p.owner === ME, p.unit as string, deathCount(p.count), nowMs);

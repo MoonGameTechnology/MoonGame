@@ -41,7 +41,8 @@ import { forkSiteInBattle } from '../../state/forkSite';
 import { fleetHangarCapacity, hangarSize, hangarUsed, shuttleBayAt, squadronDurability, squadronReach, squadronSize, trimHangar } from '../../state/shuttle';
 import { closedSky, crossesClosedSky } from '../../state/closedSky';
 import { indexServiceSites, serviceSitesForFleet } from '../../state/fortress';
-import { isAllied, type ReconcileFleetHangar } from '../../util/combat';
+import { isAllied } from '../../util/combat';
+import type { ReconcileFleetHangar } from '../../util/fleetCargo';
 import { recordValues } from '../../util/records';
 import { timeScaleOf } from '../../action/types';
 

@@ -10,7 +10,8 @@ import type {
 import type { GameData } from '../data/schemas';
 import { hoursToMs } from '../action/types';
 import { requireOwnedIdleFleet } from '../util/fleet';
-import { splitStackAt } from '../util/stacks';
+import { mergeStacks, splitStackAt } from '../util/stacks';
+import { reconcileFleetCargo, troopCapacity } from '../util/fleetCargo';
 import { effectiveStats } from '../util/loadout';
 import { peekValues } from '../util/draft';
 import { isCapturable, requiresAssaultLanding } from '../state/sectorKind';
@@ -29,7 +30,6 @@ import {
   MAX_COMBAT_ROUNDS,
   ownFleet,
   posAt,
-  reconcileFleetHangar,
   removeIfWiped,
   sideAlive,
   creditBattle,
@@ -540,8 +540,11 @@ function landAssault(h: HandlerContext, fleet: Fleet): void {
   if (planet.owner === fleet.owner) return;
   if (planet.owner !== null && !isHostile(h, fleet.owner, planet.owner)) return;
   if (hostileFleetAt(h, fleet, planet.id)) return;
-  const { ashore: troops, aboard } = splitClaimed(fleet.landing ?? [], claim.troops);
-  if (troops.length === 0) return;
+  const { ashore, aboard } = splitClaimed(fleet.landing ?? [], claim.troops);
+  if (ashore.length === 0) return;
+  // Hold selection IDs stop at the ramp. Otherwise just opening the troop
+  // picker before a split can change rounding in the first ground volley.
+  const troops = mergeStacks([], ashore, h.ctx.data);
   fleet.landing = aboard;
   const defended = planet.garrison.some((s) => s.count > 0);
   const fighting = Object.values(h.state.battles).some(
@@ -586,6 +589,7 @@ function splitClaimed(
     const take = claimed ? Math.min(s.count, Math.max(0, left[s.unit] ?? 0)) : s.count;
     const [landed, rest] = splitStackAt(s, take);
     if (landed) {
+      delete landed.armyGroup;
       ashore.push(landed);
       left[s.unit] = (left[s.unit] ?? 0) - take;
     }
@@ -1083,7 +1087,7 @@ export const combatModule: GameModule = {
   // (резолюция владельца 2026-11-18, `util/battleLine.ts`).
   // 4.3.0: линия флотов вместо линии кораблей — N снова по кораблям флота, а сверх пяти
   // флотов державы каждый бьёт на 5/M (резолюция владельца 2026-11-19, MSB-13).
-  version: '4.6.8',
+  version: '4.6.9',
   setup(api) {
     // Заряд флота разряжается, как только перед ним появился враг: бой начался или флот в
     // него вступил. Раньше первого залпа — это хвост прошлого выстрела, а не новый.
@@ -1437,8 +1441,9 @@ export const combatModule: GameModule = {
         const hooked = h.hook<number>('combat.retreatToll', RETREAT_TOLL, { fleetId: f.id, battleId });
         const toll = Number.isFinite(hooked)
           ? Math.min(RETREAT_TOLL_MAX, Math.max(RETREAT_TOLL, hooked)) : RETREAT_TOLL;
+        const previous = troopCapacity(h, f);
         applyRetreatToll(f, h.ctx.data, toll);
-        reconcileFleetHangar(h, f);
+        reconcileFleetCargo(h, f, previous, { at: battle.location, battleId });
         f.lastDamagedAt = h.ctx.now;
         f.lastCombatExitAt = h.ctx.now;
         f.battleId = null;

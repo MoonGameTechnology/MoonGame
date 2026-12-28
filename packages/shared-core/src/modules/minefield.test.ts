@@ -30,6 +30,7 @@ const data: GameData = parseGameData({
   resources: ['metal'],
   units: {
     ship: { faction: 'x', stats: { attack: 5, defense: 5, speed: 5, hp: 10, shield: 4 } },
+    transport: { faction: 'x', stats: { attack: 1, defense: 1, speed: 5, hp: 10, cargoCapacity: 1 } },
     trooper: { faction: 'x', domain: 'ground', stats: { attack: 2, defense: 2, speed: 0, hp: 5 } },
     mine: {
       faction: 'neutral',
@@ -331,6 +332,18 @@ describe('SM-3.4 / SM-3.6 — мина на узле', () => {
     expect(r.events.find((e) => e.type === 'mines.triggered')?.payload).toMatchObject({
       owner: 'p2', by: ['p1'], lost: 2,
     });
+  });
+
+  it('a mine leaves troops that fit, without carrying ten soldiers on eight transports', () => {
+    const fleetInTransit = fleet('E', 'p2', 'M');
+    fleetInTransit.units = [{ unit: 'transport', count: 10 }];
+    fleetInTransit.landing = [{ unit: 'trooper', count: 10 }];
+    const result = ok(kernel.applyAction(mined([fleetInTransit]), enter('E', 'N'), ctx(HOUR / 4)));
+    expect(result.state.fleets.E!.units[0]!.count).toBe(8);
+    expect(result.state.fleets.E!.landing).toEqual([{ unit: 'trooper', count: 8 }]);
+    expect(result.events.filter(e => e.type === 'unit.died').map(e => e.payload)).toMatchObject([
+      { unit: 'transport', count: 2 }, { unit: 'trooper', count: 2, owner: 'p2', killedBy: 'p1' },
+    ]);
   });
 
   it('транзит через узел мину не проскакивает', () => {

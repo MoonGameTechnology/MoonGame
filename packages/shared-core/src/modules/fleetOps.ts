@@ -36,6 +36,7 @@ import { combatantKey, shipsEngaged } from '../state/battle';
 import { orderBattleAttack } from '../util/battleClocks';
 import { isHostile, ownFleet } from '../util/combat';
 import { fleetForOrder, garrisonUnderAssault, nextFleetSeq } from '../util/fleet';
+import { peekValues } from '../util/draft';
 import { sumUnitStat, takeFromStacks, splitStackAt, loadoutKey, moduleValueKey } from '../util/stacks';
 import { emplacedFleet, fuseFleets, inheritFleetClocks } from '../util/fleetMerge';
 import { armyFreeGroups, groundClaims, prepareArmyGroups, splitLandingCounts } from '../util/armySelection';
@@ -131,7 +132,7 @@ export const fleetOpsModule: GameModule = {
   // 1.15.1: раскол и слияние сохраняют часы кораблей (задержку щитов, перезарядку ПРО,
   //         срыв поля); из двух сроков залпа обстрела остаётся поздний.
   // 1.16.4: fleet.launch preserves troop pools, fittings, service and pending loads.
-  version: '1.16.5',
+  version: '1.16.6',
   setup(api) {
     api.onAction('fleet.launch', launchFleet);
 
@@ -234,19 +235,16 @@ export const fleetOpsModule: GameModule = {
       if (typeof fleetId !== 'string') return;
       const arrived = h.state.fleets[fleetId];
       if (!arrived) return;
-      // Пары «кто с кем» — прилетевший со своей целью и все, кто ждал ЭТОГО прилёта.
-      const pairs: Array<[string, string]> = [];
-      if (typeof arrived.mergeInto === 'string') pairs.push([arrived.id, arrived.mergeInto]);
-      for (const id of Object.keys(h.state.fleets).sort()) {
-        const f = h.state.fleets[id];
-        if (f && f.id !== arrived.id && f.mergeInto === arrived.id) pairs.push([f.id, arrived.id]);
-      }
-      for (const [fromId, intoId] of pairs) {
+      // Resolve the leader first. Its merger can redirect the remaining followers.
+      const waiting = peekValues(h.state.fleets)
+        .filter(f => f.id !== arrived.id && f.mergeInto === arrived.id).map(f => f.id).sort();
+      for (const fromId of [arrived.id, ...waiting]) {
         const from = h.state.fleets[fromId];
+        const intoId = from?.mergeInto;
+        if (!from || !intoId) continue;
         const into = h.state.fleets[intoId];
-        if (!from) continue;
         if (from.battleId) continue; // бой ПРИОСТАНАВЛИВАЕТ, а не отменяет
-        if (!into || into.owner !== from.owner) {
+        if (!into || fromId === intoId || into.owner !== from.owner) {
           delete from.mergeInto; // цели больше нет — сливать не с чем
           continue;
         }
@@ -254,10 +252,9 @@ export const fleetOpsModule: GameModule = {
         // Высадка приостанавливает намерение, как бой: трюм заморожен до её конца (см. приказ).
         if (from.assaultLanding || into.assaultLanding) continue;
         if (!fusable(from, into)) {
-          // Разминулись. На прибытии это ясно сразу; на конце боя или высадки — только если
-          // догоняющий больше никуда не летит (ничья на дороге сняла его марш, `settleMarch`):
-          // прилёта, который решил бы иначе, уже не будет (замечание Codex на #1418).
-          if (conclusive || !from.movement) delete from.mergeInto;
+          // A target's arrival cannot settle its reinforcements still in flight.
+          // Without a march there is no future arrival to wait for (#1418).
+          if ((conclusive && fromId === arrived.id) || !from.movement) delete from.mergeInto;
           continue;
         }
         if (heroByFleet(h.state, fromId) && heroByFleet(h.state, intoId)) {

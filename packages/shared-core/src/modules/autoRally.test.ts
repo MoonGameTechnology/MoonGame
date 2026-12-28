@@ -203,6 +203,21 @@ describe('autoRally module', () => {
     expect(rally[0]?.units).toEqual([{ unit: 'cruiser', count: 4 }]);
   });
 
+  it('prefers a free rally fleet by id regardless of save key order', () => {
+    const make = (id: string): Fleet => ({
+      id, owner: 'p1', location: 'A', movement: null,
+      units: [{ unit: 'cruiser', count: 1 }], traits: ['rally'],
+    });
+    for (const ids of [['a', 'c', 'b'], ['c', 'b', 'a']]) {
+      const state = stateWith(ids.map(make));
+      state.orders = { a: { steps: [{ kind: 'wait', hours: 2 }] } };
+      const next = built(state, 'cruiser');
+      expect(next.fleets.b?.units[0]?.count).toBe(2);
+      expect(next.fleets.a?.units[0]?.count).toBe(1);
+      expect(next.fleets.c?.units[0]?.count).toBe(1);
+    }
+  });
+
   it('never merges into an untagged fleet the player already had on the node', () => {
     const existing: Fleet = {
       id: 'F',
@@ -261,6 +276,13 @@ describe('autoRally — точка сбора (RALLY-1)', () => {
     id: 'test-capture',
     version: '1.0.0',
     setup(api) {
+      api.onAction('test.destroy', (action, h) => {
+        const { planetId } = action.payload as { planetId: string };
+        const planet = h.state.planets[planetId]!;
+        const from = planet.owner;
+        planet.owner = null;
+        h.emit('planet.destroyed', { planetId, from, by: action.playerId, cause: 'annihilate' });
+      });
       api.onAction('test.capture', (action, h) => {
         const { planetId } = action.payload as { planetId: string };
         const planet = h.state.planets[planetId]!;
@@ -438,6 +460,19 @@ describe('autoRally — точка сбора (RALLY-1)', () => {
     expect(lostSource.rallyPoints).toBeUndefined();
     // Захватчик не наследует чужую точку и не получает подкреплений.
     expect(rallyPointOf(lostSource, 'p2', 'A')).toBeNull();
+  });
+
+  it('reclaiming a destroyed shipyard does not revive its old orders', () => {
+    const both = okApply(apply(pointed('B'), rally('B', 'A'))).state;
+    const lost = okApply(apply(both, {
+      id: 'kill', type: 'test.destroy', playerId: 'p2', payload: { planetId: 'A' }, issuedAt: 0,
+    })).state;
+    const back = okApply(apply(lost, {
+      id: 'take', type: 'test.capture', playerId: 'p1', payload: { planetId: 'A' }, issuedAt: 0,
+    })).state;
+    expect(rallyPointOf(back, 'p1', 'B')).toBe('A');
+    expect(flying(launched(back))).toEqual([]);
+    expect(back.rallyPoints).toEqual({ p1: { B: 'A' } });
   });
 
   it('rallyPointOf не верит записи мира, ставшего чужим', () => {

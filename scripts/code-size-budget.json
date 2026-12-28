@@ -20,7 +20,7 @@
   },
   "functions": {
     "game-client/src/corpScreen.ts::initCorp": 1160,
-    "game-client/src/eventFeed.ts::handleEvents": 890,
+    "game-client/src/eventFeed.ts::handleEvents": 838,
     "packages/server/src/main.ts::startServer": 842,
     "packages/server/src/wsServer.ts::createMultiplayerServer": 757,
     "game-client/src/rehearsal.ts::runRehearsal": 669,

@@ -108,6 +108,13 @@ const move = (fleetId: string, to: string): Action => ({
   payload: { fleetId, to },
   issuedAt: 0,
 });
+const merge = (from: string, into: string): Action => ({
+  id: `a:merge:${from}:${into}`,
+  type: 'fleet.merge',
+  playerId: 'p1',
+  payload: { from, into },
+  issuedAt: 0,
+});
 /** Отправить `M` на A и дать ему долететь. */
 function arrive(st: GameState, prep?: (s: GameState) => void) {
   const sent = ok(kernel.applyAction(st, move('M', 'A'), ctx)).state;
@@ -156,6 +163,58 @@ describe('autoMerge — долетевший флот вливается в св
   it('пустой узел — флот просто прибывает', () => {
     const adv = arrive(world([]));
     expect(adv.state.fleets.M?.location).toBe('A');
+  });
+
+  it('keeps the chosen rendezvous when its target joins another fleet before arrival', () => {
+    const s = world(['K', 'Y', 'Z'].map(id => fleet(id, 'p1', 'A', [['cruiser', 1]])));
+    const flying = ok(kernel.applyAction(s, move('M', 'A'), ctx)).state;
+    const pending = ok(kernel.applyAction(flying, merge('M', 'Z'), ctx)).state;
+    const joined = ok(kernel.applyAction(pending, merge('Z', 'Y'), ctx)).state;
+    const adv = kernel.advanceTo(joined, { now: 4 * HOUR, data });
+    if (!adv.ok) throw new Error(adv.code);
+    expect(adv.state.fleets.Y?.units[0]?.count).toBe(4);
+    expect(adv.state.fleets.K?.units[0]?.count).toBe(1);
+    expect(pending.fleets.M?.mergeInto).toBe('Z');
+  });
+
+  it('does not redirect a pending merge back onto itself or its own chain', () => {
+    const s = world(['X', 'Y', 'Z'].map(id => fleet(id, 'p1', 'A', [['cruiser', 1]])));
+    s.fleets.Y!.mergeInto = 'Z';
+    const direct = ok(kernel.applyAction(s, merge('Z', 'Y'), ctx)).state;
+    expect(direct.fleets.Y!.mergeInto).toBeUndefined();
+    s.fleets.Y!.mergeInto = 'X';
+    s.fleets.X!.mergeInto = 'Z';
+    const chain = ok(kernel.applyAction(s, merge('Z', 'Y'), ctx)).state;
+    expect(chain.fleets.X!.mergeInto).toBeUndefined();
+    expect(chain.fleets.Y!.mergeInto).toBe('X');
+  });
+
+  it('does not follow a merged target to a different planet', () => {
+    const s = world(['Y', 'Z'].map(id => fleet(id, 'p1', 'B', [['cruiser', 1]])));
+    const flying = ok(kernel.applyAction(s, move('M', 'A'), ctx)).state;
+    flying.fleets.M!.mergeInto = 'Z';
+    const joined = ok(kernel.applyAction(flying, merge('Z', 'Y'), ctx)).state;
+    expect(joined.fleets.M!.mergeInto).toBeUndefined();
+    expect(joined.fleets.M!.movement).toEqual(flying.fleets.M!.movement);
+  });
+
+  it('resolves a chain from the new target when the leader arrives first', () => {
+    const s = world(['K', 'Z'].map(id => fleet(id, 'p1', 'A', [['cruiser', 1]])));
+    s.fleets.N = fleet('N', 'p1', 'B', [['cruiser', 1]]);
+    const one = ok(kernel.applyAction(s, move('M', 'A'), ctx)).state;
+    const both = ok(kernel.applyAction(one, move('N', 'A'), ctx)).state;
+    both.fleets.N!.mergeInto = 'M';
+    both.fleets.M!.mergeInto = 'Z';
+    const adv = kernel.advanceTo(both, { now: 4 * HOUR, data });
+    if (!adv.ok) throw new Error(adv.code);
+    expect(adv.state.fleets.Z?.units[0]?.count).toBe(4);
+    expect(adv.state.fleets.K?.units[0]?.count).toBe(1);
+  });
+
+  it('discards a stale self-reference on arrival without losing the fleet', () => {
+    const adv = arrive(world([]), s => { s.fleets.M!.mergeInto = 'M'; });
+    expect(adv.state.fleets.M?.units).toEqual([{ unit: 'cruiser', count: 2 }]);
+    expect(adv.state.fleets.M?.mergeInto).toBeUndefined();
   });
 
   it('чужой флот не сливает', () => {

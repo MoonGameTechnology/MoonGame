@@ -535,6 +535,69 @@ describe('army module — no mid-assault evacuation (BF-27)', () => {
   });
 });
 
+describe('army transfers losing their destination or source', () => {
+  const kernel = createKernel([armyModule, diplomacyModule]);
+
+  it('does not donate troops to a different ally after a territory transfer', () => {
+    const st = stateWith({
+      players: [player('p1'), player('p2')], planets: [planet('A', 'p1')],
+      fleets: [fleet('F', 'p1', 'A', [['cruiser', 2]], [['militia', 2]])],
+    });
+    setStance(st, 'p1', 'p2', 'alliance');
+    const ordered = okApply(kernel.applyAction(st, unload('F', 'militia', 2), ctx)).state;
+    const offer = okApply(kernel.applyAction(ordered, {
+      ...load('F', 'militia'), type: 'diplomacy.transfer',
+      payload: { target: 'p2', op: 'offer', give: { territory: 'A' }, request: {} },
+    }, ctx));
+    const accepted = okApply(kernel.applyAction(offer.state, {
+      ...load('F', 'militia'), type: 'diplomacy.transfer', playerId: 'p2',
+      payload: { target: 'p1', op: 'accept', id: 1 },
+    }, ctx));
+    const later = advanced(kernel, accepted.state, HOUR);
+    expect(later.planets.A?.owner).toBe('p2');
+    expect(later.planets.A?.garrison).toEqual([]);
+    expect(later.fleets.F?.landing).toMatchObject([{ unit: 'militia', count: 2 }]);
+    expect(accepted.state.fleets.F?.unloading).toBeUndefined();
+    expect(accepted.events).toContainEqual(expect.objectContaining({
+      type: 'army.unload.cancelled', payload: expect.objectContaining({ reason: 'ownership', count: 2 }),
+    }));
+    okApply(kernel.applyAction(accepted.state, unload('F', 'militia', 2), ctx));
+  });
+
+  it.each(['planet.captured', 'planet.destroyed'])('%s releases both reservations and the rally point', type => {
+    const st = base();
+    st.planets.A!.groundRally = { fleetId: 'F', enabled: true };
+    st.fleets.F!.landing = [{ unit: 'militia', count: 2, hp: 18, shieldHp: 3 }];
+    const a = okApply(kernel.applyAction(st, load('F', 'militia', 2), ctx)).state;
+    const b = okApply(kernel.applyAction(a, unload('F', 'militia', 1), ctx)).state;
+    b.planets.A!.owner = type === 'planet.destroyed' ? null : 'p2';
+    b.planets.A!.garrison = [];
+    b.scheduled.push({ id: type, type, at: 1, seq: b.scheduleSeq++, payload: { planetId: 'A', from: 'p1' } });
+    const r = kernel.advanceTo(b, at(1));
+    if (!r.ok) throw new Error(r.code);
+    expect(r.state.fleets.F?.loading).toBeUndefined();
+    expect(r.state.fleets.F?.unloading).toBeUndefined();
+    expect(r.state.planets.A?.groundRally).toBeUndefined();
+    expect(r.state.scheduled).toEqual([]);
+    expect(r.state.fleets.F!.landing).toEqual(b.fleets.F!.landing);
+    expect(r.events.filter(e => e.type.endsWith('.cancelled')).map(e => e.type)).toEqual([
+      'army.load.cancelled', 'army.unload.cancelled',
+    ]);
+  });
+
+  it('reports the missing part once while preserving the surviving troops', () => {
+    const st = okApply(kernel.applyAction(base(), load('F', 'militia', 4), ctx)).state;
+    st.planets.A!.garrison[0]!.count = 3;
+    st.planets.A!.garrison[0]!.hp = 34;
+    st.planets.A!.garrison[0]!.shieldHp = 5;
+    const r = kernel.advanceTo(st, at(HOUR));
+    if (!r.ok) throw new Error(r.code);
+    expect(r.state.fleets.F!.landing).toMatchObject([{ count: 3, hp: 34, shieldHp: 5 }]);
+    expect(r.events.filter(e => e.type === 'army.load.cancelled').map(e => e.payload))
+      .toEqual([{ fleetId: 'F', owner: 'p1', planetId: 'A', unit: 'militia', count: 1, reason: 'incomplete' }]);
+  });
+});
+
 // --- ALLY-LAND: высадка на мир СОЮЗНИКА ------------------------------------
 // Заказ владельца: «добавь возможность высаживать к членам коалиции и к тем, с кем
 // заключён обмен картами». В этой модели и коалиция, и обмен картами — это ОДНА
@@ -554,6 +617,48 @@ describe('army — ALLY-LAND: высадка к союзнику', () => {
     setStance(st, 'p1', 'p2', stance);
     return st;
   };
+
+  it.each(['alliance', 'peace'] as const)('revoking map sharing during %s rechecks all landing rights', stance => {
+    const st = abroad(stance);
+    setMapShare(st, 'p1', 'p2', true);
+    const ordered = okApply(kernel.applyAction(st, unload('F', 'militia', 2), ctx)).state;
+    const revoke = (playerId: string, target: string, on: boolean): Action => ({
+      ...load('F', 'militia'), type: 'diplomacy.mapshare', playerId, payload: { target, on },
+    });
+    const ended = okApply(kernel.applyAction(ordered, revoke('p2', 'p1', false), ctx));
+    const offered = okApply(kernel.applyAction(ended.state, revoke('p1', 'p2', true), ctx));
+    const renewed = okApply(kernel.applyAction(offered.state, revoke('p2', 'p1', true), ctx));
+    const later = advanced(kernel, renewed.state, HOUR);
+    expect(later.planets.A!.garrison[0]!.count).toBe(stance === 'alliance' ? 3 : 1);
+    expect(ended.events.filter(e => e.type === 'army.unload.cancelled')).toHaveLength(stance === 'alliance' ? 0 : 1);
+    expect(ordered.fleets.F?.unloading).toHaveLength(1);
+  });
+
+  it.each(['war', 'end'])('stops only the affected unloading when passage ends via %s', reason => {
+    let st = abroad('peace');
+    st.planets.B = planet('B', 'p1', [['militia', 1]]);
+    st.fleets.G = fleet('G', 'p1', 'B', [['cruiser', 1]]);
+    const treaty = (playerId: string, payload: object): Action => ({
+      ...load('F', 'militia'), playerId, type: 'diplomacy.treaty', payload,
+    });
+    st = okApply(kernel.applyAction(st, treaty('p2', {
+      op: 'offer', target: 'p1', give: { passage: { landing: true, provinces: ['A'] } }, request: {},
+    }), ctx)).state;
+    st = okApply(kernel.applyAction(st, treaty('p1', { op: 'accept', target: 'p2', id: 1 }), ctx)).state;
+    st = okApply(kernel.applyAction(st, unload('F', 'militia', 2), ctx)).state;
+    st = okApply(kernel.applyAction(st, load('G', 'militia', 1), ctx)).state;
+    const stop = reason === 'end' ? treaty('p1', { op: 'end', target: 'p2', id: 1 }) : {
+      ...load('F', 'militia'), type: 'diplomacy.declare', payload: { target: 'p2', stance: 'war' },
+    };
+    const ended = okApply(kernel.applyAction(st, stop, ctx));
+    expect(ended.state.fleets.F!.unloading).toBeUndefined();
+    expect(ended.events).toContainEqual(expect.objectContaining({
+      type: 'army.unload.cancelled', payload: expect.objectContaining({ reason: 'permission', count: 2 }),
+    }));
+    const later = advanced(kernel, ended.state, HOUR);
+    expect(later.fleets.F!.landing).toMatchObject([{ count: 3 }]);
+    expect(later.fleets.G!.landing).toMatchObject([{ count: 1 }]);
+  });
 
   it('на мир СОЮЗНИКА десант высаживается и пополняет ЕГО гарнизон', () => {
     const out = okApply(kernel.applyAction(abroad('alliance'), unload('F', 'militia', 2), ctx));

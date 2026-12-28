@@ -1,5 +1,6 @@
 import { grantsLanding } from '../state/treaties';
 import { announceCasualty } from './casualties';
+import { reconcileFleetCargo, troopCapacity } from './fleetCargo';
 import { captureCasualtyCost, partitionCasualtyCost } from './casualtyCost';
 import type { HandlerContext } from '../kernel/module';
 import type {
@@ -69,22 +70,15 @@ export function beachheadOf(
   return state.planets[planetId]?.beachheads?.find((b) => b.owner === owner);
 }
 
-/** Resolve the carried aircraft before a wiped fleet disappears from the world. */
-export type ReconcileFleetHangar = (h: HandlerContext, fleet: Fleet) => void;
-
-/** Reconcile the bay in the same event that removed the carrying hulls. */
-export function reconcileFleetHangar(h: HandlerContext, fleet: Fleet): void {
-  if (fleet.hangar?.length) h.capability<ReconcileFleetHangar>('shuttle.resizeHangar')?.(h, fleet);
-}
-
-function setSideUnits(h: HandlerContext, ref: CombatantRef, units: UnitStack[]): void {
+function setSideUnits(h: HandlerContext, ref: CombatantRef, units: UnitStack[],
+  previousCapacity: number, source: Record<string, unknown>): void {
   const { state } = h;
   switch (ref.kind) {
     case 'fleet': {
       const f = state.fleets[ref.fleetId];
       if (!f) return;
       f.units = units;
-      reconcileFleetHangar(h, f);
+      reconcileFleetCargo(h, f, previousCapacity, source);
       return;
     }
     case 'landing': {
@@ -668,6 +662,7 @@ export function applyDamageToSide(
     }
   }
   const value = captureCasualtyCost(h.state, units, data);
+  const previous = ref.kind === 'fleet' ? troopCapacity(h, h.state.fleets[ref.fleetId]!) : 0;
   const laid = evenly
     ? damageUnits(units, dmg, data, evenly)
     : byClass
@@ -675,7 +670,7 @@ export function applyDamageToSide(
       : null;
   if (!laid) {
     const { survivors, unspent } = applyDamageCounted(h, units, dmg, data, source);
-    setSideUnits(h, ref, survivors);
+    setSideUnits(h, ref, survivors, previous, source);
     if (site) for (const body of survivors) refreshFortressBody(site, body, data);
     return unspent;
   }
@@ -688,7 +683,7 @@ export function applyDamageToSide(
       ...(!unitHasTrait(data, d.unit, MISSILE_TRAIT) ? { lossCost: costs[index] ?? {} } : {}),
     });
   }
-  setSideUnits(h, ref, laid.survivors);
+  setSideUnits(h, ref, laid.survivors, previous, source);
   return laid.unspent;
 }
 

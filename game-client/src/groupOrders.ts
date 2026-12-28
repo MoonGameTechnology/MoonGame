@@ -25,7 +25,6 @@ import {
   MAX_CHAIN_STEPS,
   getStance,
   sumUnitStat,
-  type ChainStep,
 } from '../../packages/shared-core/src/index';
 import { requiresAssaultLanding } from '../../packages/shared-core/src/state/sectorKind';
 import { garrisonUnderAssault } from '../../packages/shared-core/src/util/fleet';
@@ -124,6 +123,7 @@ export interface WarPrompt {
    *  prompt reads as "this is a friendly faction's world — declare war?". */
   assault?: boolean;
   assaultDeparture?: AssaultDeparture;
+  afterLoad?: readonly string[];
   shuttle?: { action: Action; cargo: boolean };
 }
 // A staged move that would cross territory of a player you're at PEACE with: held
@@ -252,19 +252,30 @@ function livingFleets(fleetIds: readonly string[]): Fleet[] {
 }
 /** Order every selected fleet to a world. If the route crosses PEACE territory, stage
  *  a war-declaration prompt instead of dispatching (confirm → declare war + advance). */
-export function tryMoveGroup(fleetIds: string[], destId: string, askLoading = true): void {
-  const ME = game.me();
+export function tryMoveGroup(fleetIds: string[], destId: string, askLoading = true, afterLoad?: readonly string[]): void {
   // Отсев участников и сбор виновников — `warPrompt.ts` (REFM-57).
   const movers = moveMovers(livingFleets(fleetIds), destId);
   if (!movers.length) return;
   if (askLoading && stageLoadPrompt(movers, { kind: 'move', to: destId })) return;
   const blockers = collectBlockers(movers, id => courseBlockers(game.world(), id, { to: destId }, ctx(game.world().time).config, scoutPassageEnabled() ? data : undefined));
   if (blockers.length) {
-    warPrompt = { fleetIds: movers, destId, blockers };
+    warPrompt = { fleetIds: movers, destId, blockers, ...(afterLoad && { afterLoad }) };
     renderWarPrompt();
     return;
   }
-  for (const id of movers) playerOrder(moveFleet(ME, id, destId));
+  dispatchMove(movers, destId, afterLoad);
+}
+
+function dispatchMove(ids: readonly string[], to: string, afterLoad?: readonly string[]): void {
+  const me = game.me();
+  for (const id of ids) {
+    if (!afterLoad?.includes(id)) playerOrder(moveFleet(me, id, to));
+    else {
+      const current = game.world().orders?.[id];
+      const steps = afterLoadSteps({ kind: 'move', to }, current?.steps ?? [], MAX_CHAIN_STEPS, current?.assaultAt);
+      playerOrder(orderChain(me, id, steps));
+    }
+  }
 }
 /** PC ШТУРМ: send every selected fleet at `destId` (someone else's capturable world)
  *  and assault on arrival. A peaceful target/route stages the war prompt first —
@@ -439,8 +450,8 @@ function dispatchAssault(fleetIds: string[], destId: string, departure?: Assault
     // starts movement first, which cancels those transfers through fleet.departed.
     if (departure?.choice === 'now' && departure.busy.includes(step.id) &&
       !playerOrder(moveFleet(ME, step.id, destId))) continue;
-    const existing = waitForCargo(step.id) ? game.world().orders?.[step.id]?.steps ?? [] : [];
-    const steps = afterLoadSteps({ kind: 'assault', to: destId }, existing, MAX_CHAIN_STEPS);
+    const existing = waitForCargo(step.id) ? game.world().orders?.[step.id] : undefined;
+    const steps = afterLoadSteps({ kind: 'assault', to: destId }, existing?.steps ?? [], MAX_CHAIN_STEPS, existing?.assaultAt);
     if (playerOrder(orderChain(ME, step.id, steps))) issued = true;
   }
   if (issued) game.clearSelection();
@@ -498,7 +509,7 @@ export function confirmWarPrompt(): void {
     else if (step.kind === 'assault') dispatchAssault([...step.fleetIds], step.destId, wp.assaultDeparture);
     else if (step.kind === 'move-edge')
       for (const id of step.fleetIds) playerOrder(moveFleetEdge(ME, id, step.edge, wp.attackApproach, wp.follow));
-    else for (const id of step.fleetIds) playerOrder(moveFleet(ME, id, step.destId));
+    else dispatchMove(step.fleetIds, step.destId, wp.afterLoad);
   }
   if (blockers.length) game.note(t('log.war.declared'));
 }
@@ -539,21 +550,9 @@ export function confirmLoadPrompt(choice: 'after' | 'now'): void {
   hideWarPrompt();
   if (lp.order.kind === 'assault')
     return tryAssaultGroup(lp.fleetIds, lp.order.to, { busy: lp.busy, choice });
-  const ME = game.me();
-  let ids = lp.fleetIds;
-  if (choice === 'after' && lp.order.kind !== 'edge') {
-    const plans = (game.world() as { orders?: Record<string, { steps: ChainStep[] }> }).orders;
-    for (const id of lp.busy) {
-      playerOrder(
-        orderChain(ME, id, afterLoadSteps(lp.order, plans?.[id]?.steps ?? [], MAX_CHAIN_STEPS)),
-      );
-    }
-    ids = ids.filter((id) => !lp.busy.includes(id));
-    if (!ids.length) return;
-  }
   const o = lp.order;
-  if (o.kind === 'edge') tryMoveEdgeGroup(ids, o.edge, false, o.attackApproach, o.follow);
-  else tryMoveGroup(ids, o.to, false);
+  if (o.kind === 'edge') tryMoveEdgeGroup(lp.fleetIds, o.edge, false, o.attackApproach, o.follow);
+  else tryMoveGroup(lp.fleetIds, o.to, false, choice === 'after' ? lp.busy : undefined);
 }
 
 function renderLoadPrompt(): void {

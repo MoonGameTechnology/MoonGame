@@ -29,6 +29,7 @@ const data: GameData = parseGameData({
   resources: ['metal'],
   units: {
     fighter: { faction: 'x', stats: { attack: 10, defense: 0, speed: 10, hp: 20 }, line: 'front' },
+    transport: { faction: 'x', stats: { attack: 0, defense: 0, speed: 10, hp: 100, cargoCapacity: 2 } },
     shield: { faction: 'x', stats: { attack: 0, defense: 0, speed: 5, hp: 50 }, line: 'front' },
     // Shielded hull: 50 hull + 15 ablative shield. Inert (attack/defense 0) so a
     // scenario deals it a known, un-returned amount of damage.
@@ -998,6 +999,20 @@ describe('fleet retreat', () => {
     const started = okApply(kernel.applyAction(st, arrive('A'), ctx(0)));
     return { state: started.state, battleId: started.state.fleets.A?.battleId ?? undefined };
   }
+
+  it('a retreat leaves only the troops the surviving transports can carry', () => {
+    const { state, battleId } = engaged([['transport', 5]]);
+    const fleet = state.fleets.A!;
+    const before = fleet.units[0]!.count * 2;
+    const loaded = { ...state, fleets: { ...state.fleets, A: { ...fleet, landing: [{ unit: 'marine', count: before }] } } };
+    const r = okApply(kernel.applyAction(loaded, retreat('A'), ctx(0)));
+    const limit = r.state.fleets.A!.units[0]!.count * 2;
+    expect(limit).toBeLessThan(before);
+    expect(r.state.fleets.A!.landing).toEqual([{ unit: 'marine', count: limit }]);
+    const deaths = r.events.filter(e => e.type === 'unit.died').map(e => e.payload);
+    expect(deaths).toMatchObject([{ battleId, owner: 'p1', unit: 'marine', count: before - limit }]);
+    expect(deaths[0]).not.toHaveProperty('killedBy');
+  });
 
   it('disengages: leaves the battle, dissolves it, frees the opponent', () => {
     const { state, battleId } = engaged([['fighter', 2]]);

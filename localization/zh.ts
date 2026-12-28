@@ -4268,9 +4268,15 @@ export const zh: Record<string, string> = {
   'loadprompt.landing.now': '取消并出发',
   'loadprompt.landing.title': '正在进行登陆',
   'log.fleet.halted': '⛔ {f} 在边界停下：{to} 归 {who} 所有，无通行权',
-  'log.army.load-cancelled': '⚠ 装载已取消：舰队离开，{n}× {u} 留在原地 · {at}',
+  'log.army.load-cancelled': '⚠ 装载取消 · {n}× {u} · {at} · {why}',
   // MSB-9: выгрузка идёт по таймеру, и вылет её снимает — десант остался на борту.
-  'log.army.unload-cancelled': '⚠ 卸载已取消：舰队离开，{n}× {u} 仍留在舰上 · {at}',
+  'log.army.unload-cancelled': '⚠ 卸载取消 · {n}× {u} · {at} · {why}',
+  'log.army.ownership': '所有者已更换',
+  'log.army.destroyed': '行星已被摧毁',
+  'log.army.permission': '登陆许可已撤销',
+  'log.army.incomplete': '未能运送整支部队',
+  'log.army.left': '舰队已离开',
+  'log.assault.noTroops': '在 {at} 的登陆已取消。登陆部队已全军覆没。',
   // MSB-9: высадка штурмом идёт полтора часа; прилёт врага на орбиту её срывает.
   'log.assault.landing': '⤓ 正在登陆 {at}：{t} 后登陆部队抵达地面',
   'log.assault.cancelled': '⚠ 在 {at} 的登陆已取消。部队仍在舰上。',

@@ -22,6 +22,7 @@
 import type { GameModule } from '../kernel/module';
 import type { Fleet } from '../state/gameState';
 import { validateChainSteps } from '../state/chain';
+import { journeyDestination, parksOnLane } from '../state/route';
 import { ownFleet } from '../util/combat';
 import { rejectMine } from '../util/fleet';
 
@@ -36,7 +37,7 @@ export const standingOrdersModule: GameModule = {
   // 1.1.0: мине приказы не отдаются (`E_MINE_PASSIVE`, ревью #1411).
   // 1.2.0: дежурный вылет `order.scramble` снят — его заменил патруль (SHU-6.6).
   // 1.2.1: a queued assault stays bound to its destination after the move is consumed.
-  version: '1.2.1',
+  version: '1.2.2',
   setup(api) {
     function ownedFleet(state: Parameters<typeof ownFleet>[0], playerId: string, id: unknown) {
       if (typeof id !== 'string') return undefined;
@@ -106,7 +107,16 @@ export const standingOrdersModule: GameModule = {
         }
         return;
       }
-      (h.state.orders ??= {})[f.id] = { steps };
+      // «Лететь сейчас» first issues a course to cancel cargo handling. Its
+      // follow-up assault must not start that same journey again after Stop.
+      const first = steps[0];
+      const orders = h.state.orders ??= {};
+      if (first?.kind === 'move' && steps[1]?.kind === 'assault' && f.movement &&
+          !parksOnLane(f.movement) && journeyDestination(f.movement) === first.to) {
+        orders[f.id] = { steps: steps.slice(1), assaultAt: first.to };
+      } else {
+        orders[f.id] = { steps };
+      }
     });
 
     // Server-driver-only (no client gate schema): the runtime stamp that advances a

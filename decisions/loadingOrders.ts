@@ -14,7 +14,8 @@
  *    гонит хост, и его драйвер ждёт, пока флот свободен, а флот с заявкой не свободен
  *    (`fleetIdle`). Так отложенный приказ переживает закрытую вкладку и офлайн.
  * 4. **Уже составленный план не теряется:** новый приказ встаёт ПЕРЕД ним, как и прямой
- *    приказ флоту, после которого план возобновляется. Длина режется по пределу ядра.
+ *    приказ флоту, после которого план возобновляется. Если прежний штурм привязан к уже
+ *    пройденному шагу, смена цели пропускает этот штурм. Длина режется по пределу ядра.
  * 5. **Точку на лейне в план не поставить** — шаг плана умеет только мир. Для такого
  *    приказа остаётся выбор «сбросить и лететь».
  * 6. **Сколько ждать — по самой поздней заявке**, округлённо вверх до минуты: окно
@@ -94,10 +95,18 @@ export function afterLoadSteps(
   order: DeferredOrder,
   existing: readonly ChainStep[],
   max: number,
+  assaultAt?: string,
 ): ChainStep[] {
   const head: ChainStep[] =
     order.kind === 'assault'
       ? [{ kind: 'move', to: order.to }, { kind: 'assault' }]
       : [{ kind: 'move', to: order.to }];
-  return [...head, ...existing].slice(0, max);
+  // The driver normally skips an assault following a diversion. Prepending
+  // a new course would otherwise bind that pending assault to the detour.
+  let diverted = assaultAt !== undefined && assaultAt !== order.to;
+  for (const step of existing) {
+    if (step.kind === 'move') diverted = false;
+    if (step.kind !== 'assault' || !diverted) head.push(step);
+  }
+  return head.slice(0, max);
 }
