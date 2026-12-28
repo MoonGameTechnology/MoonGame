@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global window, document -- эти имена живут внутри page.evaluate, то есть в браузере */
+/* global window, document, localStorage -- эти имена живут в браузере */
 /**
  * SHU-6.14 — эскадра В ВОЗДУХЕ в интерфейсе, проверенная настоящим браузером.
  *
@@ -141,6 +141,9 @@ try {
       ...(process.env.ALOFT_LOCALE ? { locale: process.env.ALOFT_LOCALE } : {}),
     });
     const page = await context.newPage();
+    if (process.env.ALOFT_LOCALE) {
+      await page.addInitScript((lang) => localStorage.setItem('vd.locale', lang), process.env.ALOFT_LOCALE.split('-')[0]);
+    }
     page.setDefaultTimeout(15000);
     const press = (locator) => (phone ? locator.tap() : locator.click());
     const tapAt = (p) => (phone ? page.touchscreen.tap(p.x, p.y) : page.mouse.click(p.x, p.y));
@@ -197,7 +200,7 @@ try {
         assert.equal(await button(name).count(), 1, `кнопка ${name} на карточке`);
       }
       // UIX-14.2 (заказ владельца 2026-10-16): окно эскадры — по содержимому. Две строки,
-      // состав и шесть кнопок встают в одну колонку 440 px, а не в окно 1040 px газетой
+      // состав и семь кнопок встают в одну колонку 440 px, а не в окно 1040 px газетой
       // из пустых колонок, — и ничего не прячется ни справа, ни под рамкой.
       if (!phone) {
         const win = page.locator('#holo-selection-window');
@@ -256,13 +259,20 @@ try {
       const struck = (await flights()).find((f) => f.id === strikeId);
       assert.deepEqual(struck.target, { kind: 'planet', id: aim.id }, 'новая цель — мир');
 
-      // 5. «Вернуть»: эскадра поворачивает домой, бить снова нечем — «Удара» нет.
+      // 5. При возвращении приказы остаются с причиной блокировки (orderGate.ts).
       await page.evaluate((id) => window.__aloftTest.focus(id), strikeId);
       await act('wingrecall');
       const back = (await flights()).find((f) => f.id === strikeId);
       assert.equal(back.leg, 'back');
-      assert.equal(await button('aloftstrike').count(), 0, 'у возвращающейся удара нет');
-      assert.equal(await button('wingrecall').count(), 0);
+      for (const name of ['aloftstrike', 'aloftpatrol', 'wingrecall']) {
+        assert.equal(await button(name).getAttribute('aria-disabled'), 'true', name);
+        assert.equal(await button(name).getAttribute('data-why'), 'order.why.returning', name);
+        // Плитка показывает причину блокировки при нажатии и не меняет полёт.
+        await button(name).evaluate((el) => el.click());
+        await frame();
+        assert.equal(await page.evaluate(() => window.__aloftTest.armed()), null, name);
+        assert.equal((await flights()).find((f) => f.id === strikeId)?.leg, 'back', name);
+      }
       await shot('returning');
 
       // 6. Села — выбор снят, карточки нет.
