@@ -134,6 +134,46 @@ describe('REFM-228 — курс группой', () => {
     expect(prompt.el.innerHTML).not.toContain('<B&>');
   });
 
+  it('a delayed course across a known closed border waits for confirmation and keeps cargo loading', async () => {
+    const { go, env, home, foe, fleet } = await boot();
+    fakePrompt();
+    env.world = {
+      ...env.world,
+      fleets: { ...env.world.fleets, [fleet.id]: {
+        ...fleet, loading: [{ from: home.id, unit: 'militia', count: 1, startAt: 0, doneAt: 3600000 }],
+      } },
+      orders: { [fleet.id]: {
+        steps: [{ kind: 'assault' }, { kind: 'move', to: home.id }], assaultAt: home.id,
+      } },
+    };
+    const before = env.world;
+    go.tryMoveGroup([fleet.id], foe.id);
+    go.confirmLoadPrompt('after');
+    expect(go.warPrompt?.blockers).toEqual(['p2']);
+    expect(env.world).toBe(before);
+    go.confirmWarPrompt();
+    expect(getStance(env.world, 'p1', 'p2')).toBe('war');
+    expect(env.world.fleets[fleet.id]?.loading).toHaveLength(1);
+    expect(env.world.fleets[fleet.id]?.movement).toBeNull();
+    expect(env.world.orders?.[fleet.id]?.steps).toEqual([
+      { kind: 'move', to: foe.id }, { kind: 'move', to: home.id },
+    ]);
+  });
+
+  it('cancelling war for a mixed group leaves the busy fleet without a new plan', async () => {
+    const { go, env, home, foe, fleet } = await boot();
+    fakePrompt();
+    addFleet(env, fleet, 'extra');
+    env.world.fleets.extra!.loading = [{ from: home.id, unit: 'militia', count: 1, startAt: 0, doneAt: 3600000 }];
+    go.tryMoveGroup([fleet.id, 'extra'], foe.id);
+    go.confirmLoadPrompt('after');
+    expect(go.warPrompt?.blockers).toEqual(['p2']);
+    go.cancelWarPrompt();
+    expect(env.world.orders?.extra).toBeUndefined();
+    expect(env.world.fleets[fleet.id]?.movement).toBeNull();
+    expect(getStance(env.world, 'p1', 'p2')).toBe('peace');
+  });
+
   it('подтверждение: сперва война, потом ход; окно закрыто, в ленте объявление', async () => {
     const { go, env, foe, fleet } = await boot();
     const prompt = fakePrompt();
@@ -237,7 +277,16 @@ describe('REFM-228 — штурм группой', () => {
     const live = env.world.fleets[fleet.id]!;
     expect(!!live.movement).toBe(choice === 'now');
     expect(!!live.loading?.length).toBe(choice === 'after');
-    expect(env.world.orders?.[fleet.id]?.steps).toEqual([{ kind: 'move', to: foe.id }, { kind: 'assault' }]);
+    if (choice === 'after') {
+      expect(env.world.orders?.[fleet.id]?.steps).toEqual([{ kind: 'move', to: foe.id }, { kind: 'assault' }]);
+    } else {
+      const { serverChainActions, stopFleet } = await import('./game');
+      const { playerOrder } = await import('./orderPipeline');
+      expect(playerOrder(stopFleet('p1', fleet.id))).toBe(true);
+      expect(serverChainActions(env.world, env.world.time)[0]).toMatchObject({
+        actions: [], patch: { steps: [] },
+      });
+    }
   });
 
   it('стоящему у цели ядро отвечает сейчас: свой мир — отказ в ленте, приказа нет', async () => {

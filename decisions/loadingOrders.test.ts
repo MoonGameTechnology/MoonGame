@@ -48,6 +48,17 @@ describe('loadingOrders — приказ флоту с идущей погруз
     expect(splitByLoading([{ id: 'a' }], 0).minutesLeft).toBe(0);
   });
 
+  it('a detour skips only the old assault bound to another world', () => {
+    const tail = [{ kind: 'move', to: 'C' }, { kind: 'assault' }] as const;
+    const old = [{ kind: 'wait', hours: 2 }, { kind: 'assault' }, ...tail] as const;
+    expect(afterLoadSteps({ kind: 'move', to: 'B' }, old, 8, 'A')).toEqual([
+      { kind: 'move', to: 'B' }, old[0], ...tail,
+    ]);
+    expect(afterLoadSteps({ kind: 'move', to: 'A' }, old, 8, 'A')).toEqual([
+      { kind: 'move', to: 'A' }, ...old,
+    ]);
+  });
+
   it('отложенный приказ встаёт ПЕРЕД планом и режется по пределу (правила 3–4)', () => {
     expect(afterLoadSteps({ kind: 'move', to: 'X' }, [{ kind: 'wait', hours: 2 }], 8)).toEqual([
       { kind: 'move', to: 'X' },

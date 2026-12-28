@@ -135,6 +135,23 @@ describe('standingOrders — order.chain (CC-1 order queue)', () => {
     expect(r.state.orders).toBeUndefined();
   });
 
+  it.each<[Partial<NonNullable<Fleet['movement']>>, boolean]>([
+    [{ destination: 'B', parkT: 0 }, false],
+    [{ destination: 'B', endT: 0.6 }, false],
+    [{ to: 'A', path: ['B'], endT: 0.6 }, true],
+    [{ destination: 'B' }, true],
+  ])('consumes an ongoing move only for a journey reaching the assault world (%o)', (leg, reaching) => {
+    const kernel = createKernel([standingOrdersModule]);
+    const f = fleet('f1', 'p1', null);
+    f.movement = { from: 'C', to: 'B', departedAt: 0, arrivesAt: 100, ...leg };
+    const s = stateWith({
+      players: [player('p1')], planets: [planet('A', 'p1'), planet('B', null), planet('C', null)], fleets: [f],
+    });
+    const steps = [{ kind: 'move', to: 'B' }, { kind: 'assault' }, { kind: 'move', to: 'A' }];
+    const next = okApply(kernel.applyAction(s, act('order.chain', 'p1', { fleetId: f.id, steps }), ctx));
+    expect(next.state.orders?.f1).toEqual(reaching ? { steps: steps.slice(1), assaultAt: 'B' } : { steps });
+  });
+
   it('rejects a step naming an unknown world', () => {
     const kernel = createKernel([standingOrdersModule]);
     const s = stateWith({

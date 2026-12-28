@@ -324,6 +324,13 @@ export function journeyDestination(mv: NonNullable<Fleet['movement']>): PlanetId
   return mv.to;
 }
 
+/** A journey ends on a lane when ordered to park or when a legacy final leg stops short. */
+export function parksOnLane(mv: NonNullable<Fleet['movement']>): boolean {
+  if (mv.parkT !== undefined && mv.parkT < 1) return true;
+  const onFinalLeg = !mv.path || mv.path.length === 0;
+  return onFinalLeg && (mv.endT ?? 1) < 1;
+}
+
 /** ETA (absolute ms) of a moving fleet at its journey's end: the current leg is
  *  authoritative (`arrivesAt`); remaining hops are estimated over the COMMITTED
  *  `path` at the fleet's travel speed ÷ timeScale (the authoritative legs

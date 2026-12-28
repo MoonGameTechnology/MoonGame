@@ -3,7 +3,7 @@ import type { Context } from '../action/types';
 import { getStance } from './diplomacy';
 import { identifiedNodes, isVisibleTo } from './visibility';
 import { isMineFleet } from './minefields';
-import { journeyDestination, journeyEtaMs } from './route';
+import { journeyDestination, journeyEtaMs, parksOnLane } from './route';
 
 /**
  * Node-threat scan — «враг близко к расположению» (ST-3.1, steward-roadmap).
@@ -37,13 +37,6 @@ export interface NodeThreat {
    *  `present`/`nearby` (it is already in effect), `journeyEtaMs` for
    *  `inbound` (exact final leg, estimated earlier hops — see route.ts). */
   eta: number;
-}
-
-/** Does this journey end parked ON a lane (a standoff camp), not at a node? */
-function parksOnLane(mv: NonNullable<Fleet['movement']>): boolean {
-  if (mv.parkT !== undefined && mv.parkT < 1) return true;
-  const onFinalLeg = !mv.path || mv.path.length === 0;
-  return onFinalLeg && (mv.endT ?? 1) < 1;
 }
 
 /** The FINAL leg's origin — the other endpoint of the lane a park-journey ends

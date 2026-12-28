@@ -27,7 +27,12 @@ const data = parseGameData({
     ship: {
       faction: 'x',
       domain: 'space',
-      stats: { attack: 10, defense: 10, hp: 1000, shield: 1000, speed: 10 },
+      stats: { attack: 10, defense: 10, hp: 1000, shield: 1000, speed: 10, cargoCapacity: 1 },
+    },
+    marines: {
+      faction: 'x',
+      domain: 'ground',
+      stats: { attack: 2, defense: 18, hp: 20, speed: 1 },
     },
   },
   buildings: { fort: { name: 'Fort', hp: 10000 } },
@@ -94,7 +99,32 @@ function advance(state: GameState, now: number): GameState {
 }
 const shields = (f: Fleet | undefined) => (f?.units ?? []).map((s) => s.shieldHp);
 
-describe('ship pools after fleet maneuvers', () => {
+describe('combat pools after fleet maneuvers', () => {
+  it.each([undefined, 'army:1'])('rejoining wounded marines keeps the same first assault losses (group %s)', armyGroup => {
+    const s = world('p2');
+    s.planets.P!.garrison = [{ unit: 'marines', count: 1 }];
+    s.fleets.A!.landing = [{ unit: 'marines', count: 2, hp: 36, ...(armyGroup && { armyGroup }) }];
+    const parts = act(s, 'fleet.split', {
+      fleetId: 'A', take: [{ unit: 'ship', count: 1 }], takeLanding: [{ unit: 'marines', count: 1 }],
+    });
+    const from = Object.keys(parts.fleets).find(id => !s.fleets[id])!;
+    const joined = act(parts, 'fleet.merge', { from, into: 'A' });
+    const ashore = (state: GameState) =>
+      advance(act(state, 'fleet.assault', { fleetId: 'A' }), 150 * MIN).planets.P!.beachheads?.[0]?.units;
+    const direct = ashore(s);
+    expect(direct).toMatchObject([{ unit: 'marines', count: 1 }]);
+    expect(ashore(joined)).toEqual(direct);
+  });
+
+  it('keeps distinct troop wounds, critically wounded survivors and reserved groups separate', () => {
+    const s = world('p1');
+    const marine = { unit: 'marines', count: 1, hp: 18 };
+    s.fleets.A!.landing = [marine, { ...marine, hp: 8 }];
+    s.fleets.S!.landing = [{ ...marine, hp: 17 }, { ...marine, hp: 8 }, { ...marine, armyGroup: 'reserved' }];
+    const joined = act(s, 'fleet.merge', { from: 'S', into: 'A' });
+    expect(joined.fleets.A!.landing).toEqual([...s.fleets.A!.landing, ...s.fleets.S!.landing]);
+  });
+
   it.each([
     { count: 2, hp: undefined, shieldHp: 200, take: 1, hit: 1200 },
     { count: 2, hp: 1800, shieldHp: 0, take: 1, hit: 800 },

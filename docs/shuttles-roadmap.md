@@ -1081,7 +1081,8 @@ _Живьём не проверялось:_ это `[core]`-кирпич, и в 
 `fleetHoldFree` (одно число свободных мест для `army.load` и `shuttle.load`); `trimHangar`
 режет по местам. Порт — `bay = ∞` при стоящем порте. Стат `shuttleBay` у корпуса снят из
 схемы. `fleet.split` проверяет трюм под шаттлы, `fleet.merge` переносит ангар. Тесты —
-`shuttleCommonHold.test.ts` (6) и переписанные `shuttleHangar`/`carrierHold`/`hangarPanel`.
+`shuttleCommonHold.test.ts` и переписанные `shuttleHangar`/`carrierHold`/`hangarPanel`.
+При потере транспорта в бою, на минах или при отступлении `util/fleetCargo.ts` сначала оставляет в трюме помещающийся десант с учётом размера бойцов. Затем `shuttle.resizeHangar` пересчитывает места бортовой авиации.
 
 ### SHU-5.2 · Десантный челнок строится с десантом `[core][data]` ✅ — L
 Заказ челнока несёт наземный юнит (`payload`); цена — челнок + юнит, условия постройки

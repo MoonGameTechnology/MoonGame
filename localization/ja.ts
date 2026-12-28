@@ -4268,9 +4268,15 @@ export const ja: Record<string, string> = {
   'loadprompt.landing.now': '中止して出発',
   'loadprompt.landing.title': '揚陸部隊が上陸中です',
   'log.fleet.halted': '⛔ {f} が国境で停止： {to} は {who} の領域、通行不可',
-  'log.army.load-cancelled': '⚠ 積載がキャンセル： 艦隊が出発、{n}× {u} が残留 · {at}',
+  'log.army.load-cancelled': '⚠ 積載中止 · {n}× {u} · {at} · {why}',
   // MSB-9: выгрузка идёт по таймеру, и вылет её снимает — десант остался на борту.
-  'log.army.unload-cancelled': '⚠ 荷下ろしがキャンセル： 艦隊が出発、{n}× {u} が艦内に残存 · {at}',
+  'log.army.unload-cancelled': '⚠ 荷下ろし中止 · {n}× {u} · {at} · {why}',
+  'log.army.ownership': '所有者が変更されました',
+  'log.army.destroyed': '惑星が破壊されました',
+  'log.army.permission': '上陸許可が取り消されました',
+  'log.army.incomplete': '部隊全員を輸送できませんでした',
+  'log.army.left': '艦隊が出発しました',
+  'log.assault.noTroops': '{at} への上陸を中止しました。上陸部隊は全滅しました。',
   // MSB-9: высадка штурмом идёт полтора часа; прилёт врага на орбиту её срывает.
   'log.assault.landing': '⤓ {at} への揚陸： {t} 後に上陸',
   'log.assault.cancelled': '⚠ {at} への揚陸は中止されました。部隊は艦内に残ります。',

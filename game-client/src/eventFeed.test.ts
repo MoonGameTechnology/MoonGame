@@ -323,6 +323,38 @@ describe('REFM-230 — бои', () => {
     t('log.battle.end', { at: `«${at}»`, res: t('log.battle.win', { who }) }) +
     (tally ? t('log.battle.losses', { tally }) : '');
 
+  it('объясняет отмену перевозки и показывает только свои приказы', async () => {
+    const { feed, lines } = await boot();
+    const order = { fleetId: 'F', planetId: 'A', unit: 'militia', count: 2, owner: 'p1' };
+    feed.handleEvents([
+      ev('army.load.cancelled', { ...order, reason: 'ownership' }),
+      ev('army.unload.cancelled', { ...order, reason: 'permission' }),
+      ev('army.load.cancelled', { ...order, owner: 'p2', reason: 'destroyed' }),
+      ev('army.load.cancelled', order),
+    ]);
+    const details = { at: '«A»', u: tData('Militia'), n: '2' };
+    expect(lines()).toEqual([
+      t('log.army.load-cancelled', { ...details, why: t('log.army.ownership') }),
+      t('log.army.unload-cancelled', { ...details, why: t('log.army.permission') }),
+      t('log.army.load-cancelled', { ...details, why: t('log.army.left') }),
+    ]);
+  });
+
+  it('после подрыва отдельно показывает потери кораблей и десанта', async () => {
+    const { feed, env, lines } = await boot();
+    feed.handleEvents([
+      ev('unit.died', { at: 'A', owner: 'p1', unit: 'frigate', count: 1 }),
+      ev('unit.died', { at: 'A', owner: 'p1', unit: 'militia', count: 2, cargo: true }),
+      ev('mines.triggered', { at: 'A', owner: 'p1', lost: 1, by: ['p2'] }),
+    ]);
+    env.clock += 3000;
+    feed.flushStrayLosses();
+    expect(lines()).toEqual([
+      t('log.mines.hit', { n: 1 }),
+      t('log.stray.lost', { at: '«A»', list: t('log.stray.unit', { n: 2, u: tData('Militia') }) }),
+    ]);
+  });
+
   it('гибель планеты объясняет прекращение штурма в журнале и открытом окне боя', async () => {
     const { feed, env, lines } = await boot();
     feed.handleEvents([

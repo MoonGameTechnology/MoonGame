@@ -237,7 +237,7 @@ function compatiblePools(a: UnitStack, b: UnitStack, fleetData?: GameData): bool
   if (a.hp === undefined && b.hp === undefined && a.shieldHp === undefined && b.shieldHp === undefined)
     return true;
   const def = fleetData?.units[a.unit];
-  if (!fleetData || !def || def.domain !== 'space' || a.heroId || def.traits.includes('hero') ||
+  if (!fleetData || !def || a.heroId || def.traits.includes('hero') ||
       a.stationScale !== undefined || b.stationScale !== undefined) return false;
   const sameShare = (x?: number, y?: number) => {
     if (x === undefined || y === undefined) return x === y;
@@ -246,14 +246,14 @@ function compatiblePools(a: UnitStack, b: UnitStack, fleetData?: GameData): bool
   };
   if (!sameShare(a.hp, b.hp) || !sameShare(a.shieldHp, b.shieldHp)) return false;
   if (a.hp === undefined || b.hp === undefined) return true;
-  // Two independently wounded ships can have less than one full hull between
-  // them. Pooling those would cost an extra ship even on a glancing strike.
+  // Two independently wounded units can have less than one full HP bar between
+  // them. Pooling those would cost an extra unit even on a glancing strike.
   const hull = effectiveStat(def, a, fleetData, 'hp');
   return !!hull && a.hp + b.hp > (a.count + b.count - 1) * hull;
 }
 
-/** Match unit, loadout and service grade. Only a fleet merger supplies the
- *  ship data needed to recombine proportional damage pools. */
+/** Match unit, loadout, ground group and service grade. Only a fleet merger
+ *  supplies the unit data needed to recombine proportional damage pools. */
 export function mergeStacks(base: UnitStack[], add: UnitStack[], fleetData?: GameData): UnitStack[] {
   const clone = (st: UnitStack): UnitStack => ({
     ...st,

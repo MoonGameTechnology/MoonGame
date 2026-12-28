@@ -4462,9 +4462,15 @@ export const ru: Record<string, string> = {
   'loadprompt.landing.now': 'Отменить и лететь',
   'loadprompt.landing.title': 'Идёт высадка десанта',
   'log.fleet.halted': '⛔ {f} встал у границы: {to} принадлежит {who}, прохода нет',
-  'log.army.load-cancelled': '⚠ погрузка отменена: флот ушёл, {n}× {u} остались · {at}',
+  'log.army.load-cancelled': '⚠ Погрузка отменена · {n}× {u} · {at} · {why}',
   // MSB-9: выгрузка идёт по таймеру, и вылет её снимает — десант остался на борту.
-  'log.army.unload-cancelled': '⚠ выгрузка отменена: флот ушёл, {n}× {u} остались на борту · {at}',
+  'log.army.unload-cancelled': '⚠ Выгрузка отменена · {n}× {u} · {at} · {why}',
+  'log.army.ownership': 'Владелец сменился',
+  'log.army.destroyed': 'Планета уничтожена',
+  'log.army.permission': 'Разрешение на высадку отозвано',
+  'log.army.incomplete': 'Не удалось перевезти весь отряд',
+  'log.army.left': 'Флот ушёл',
+  'log.assault.noTroops': 'Высадка на {at} отменена. Десант погиб.',
   // MSB-9: высадка штурмом идёт полтора часа; прилёт врага на орбиту её срывает.
   'log.assault.landing': '⤓ высадка на {at}: десант на земле через {t}',
   'log.assault.cancelled': '⚠ Высадка на {at} отменена. Десант остаётся на борту.',

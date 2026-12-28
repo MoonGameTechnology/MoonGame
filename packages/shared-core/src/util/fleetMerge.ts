@@ -3,6 +3,26 @@ import type { Fleet } from '../state/gameState';
 import { defHasTrait } from '../data/traits';
 import { mergeStacks } from './stacks';
 import { fleetCloakRating } from '../state/cloak';
+import { peek, peekValues } from './draft';
+
+/** Reinforcements heading for this rendezvous still want the chosen ships.
+ * Follow the surviving fleet ID without changing a route or closing a cycle. */
+function redirectReinforcements(h: HandlerContext, from: Fleet, into: Fleet): void {
+  const fleets = h.state.fleets;
+  const chain = new Set([into.id]);
+  let next = into.mergeInto;
+  while (next && next !== from.id && !chain.has(next)) {
+    chain.add(next);
+    next = peek(fleets, next)?.mergeInto;
+  }
+  for (const f of peekValues(fleets)) {
+    if (f.owner !== into.owner || f.mergeInto !== from.id) continue;
+    const resume = f.resume && 'to' in f.resume ? f.resume.to : undefined;
+    const rendezvous = f.movement?.destination ?? f.movement?.to ?? resume ?? f.location;
+    if (rendezvous !== into.location || chain.has(f.id)) delete fleets[f.id]!.mergeInto;
+    else fleets[f.id]!.mergeInto = into.id;
+  }
+}
 
 /**
  * Часы, которые история флота повесила на его корабли: задержка щитов после попадания,
@@ -37,7 +57,7 @@ export function fuseFleets(h: HandlerContext, fromId: string, intoId: string, ow
   const into = h.state.fleets[intoId];
   if (!from || !into) return;
   into.units = mergeStacks(into.units, from.units, h.ctx.data);
-  into.landing = mergeStacks(into.landing ?? [], from.landing ?? []);
+  into.landing = mergeStacks(into.landing ?? [], from.landing ?? [], h.ctx.data);
   // Заказы на перевозку принадлежат кораблям. Переносим и адрес таймера,
   // сохраняя исходный срок и порядок относительно других событий в эту миллисекунду.
   if (from.loading?.length || from.unloading?.length) {
@@ -84,6 +104,7 @@ export function fuseFleets(h: HandlerContext, fromId: string, intoId: string, ow
     if (hr.fleetId === fromId) hr.fleetId = intoId;
     if (hr.pursuit?.fleetId === fromId) hr.pursuit.fleetId = intoId;
   }
+  redirectReinforcements(h, from, into);
   delete h.state.fleets[fromId];
   h.emit('fleet.merged', { from: fromId, into: intoId, owner, at: into.location });
 }

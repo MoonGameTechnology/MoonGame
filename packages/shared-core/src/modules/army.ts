@@ -116,6 +116,60 @@ function loadNewTroops(h: HandlerContext, planet: Planet, unit: string, count: n
   if (take > 0) scheduleLoad(h, fleet, planet, unit, take, [{ group, count: take }]);
 }
 
+type CancelReason = 'ownership' | 'destroyed' | 'permission' | 'incomplete';
+
+function reportCancellation(h: HandlerContext, fleet: Fleet, claim: LoadingClaim | UnloadingClaim,
+  reason?: CancelReason, count = claim.count): void {
+  const details = { fleetId: fleet.id, unit: claim.unit, count, ...(reason ? { reason } : {}) };
+  if ('from' in claim) h.emit('army.load.cancelled', { owner: fleet.owner, planetId: claim.from, ...details });
+  else h.emit('army.unload.cancelled', { owner: fleet.owner, planetId: claim.to, ...details });
+}
+
+/** All ground transfers require the same berth. A change of owner also
+ * changes the recipient, even when the new owner happens to be an ally. */
+function cancelTransfers(h: HandlerContext, ids: string[], reason?: CancelReason): void {
+  if (!ids.length) return;
+  for (const id of ids.sort()) {
+    const fleet = h.state.fleets[id]!;
+    for (const claim of fleet.loading ?? []) reportCancellation(h, fleet, claim, reason);
+    for (const claim of fleet.unloading ?? []) reportCancellation(h, fleet, claim, reason);
+    delete fleet.loading;
+    delete fleet.unloading;
+  }
+  const cancelled = new Set(ids);
+  h.state.scheduled = h.state.scheduled.filter(e => {
+    if (e.type !== 'army.load.done' && e.type !== 'army.unload.done') return true;
+    const id = (e.payload as { fleetId?: string } | null)?.fleetId;
+    return !id || !cancelled.has(id);
+  });
+}
+
+const loseGroundSite: EventHandler = (event, h) => {
+  const planetId = (event.payload as { planetId?: unknown } | null)?.planetId;
+  if (typeof planetId !== 'string') return;
+  const planet = h.state.planets[planetId];
+  if (planet) delete planet.groundRally;
+  const ids = peekValues(h.state.fleets).filter(f =>
+    f.loading?.some(c => c.from === planetId) || f.unloading?.some(c => c.to === planetId))
+    .map(f => f.id);
+  cancelTransfers(h, ids, event.type === 'planet.destroyed' ? 'destroyed' : 'ownership');
+};
+
+/** A revoked grant must not resume a delivery if permission returns later.
+ * A second, still active source of landing rights keeps the order valid. */
+const recheckLandingRights: EventHandler = (event, h) => {
+  const p = event.payload as { a?: string; b?: string; from?: string; to?: string } | null;
+  const a = p?.a ?? p?.from;
+  const b = p?.b ?? p?.to;
+  if (!a || !b) return;
+  const ids = peekValues(h.state.fleets).filter(f => (f.owner === a || f.owner === b) &&
+    f.unloading?.some(c => {
+      const owner = h.state.planets[c.to]?.owner;
+      return owner === (f.owner === a ? b : a) && !mayLand(h, f.owner, owner, c.to);
+    })).map(f => f.id);
+  cancelTransfers(h, ids, 'permission');
+};
+
 /**
  * Army — a base module (docs/modulesystem.md). Fleets (ships) and the planetary
  * ground army (tanks / drop-infantry / militia) are separate: ground units sit
@@ -129,7 +183,7 @@ function loadNewTroops(h: HandlerContext, planet: Planet, unit: string, count: n
  */
 export const armyModule: GameModule = {
   id: 'army',
-  version: '1.6.1',
+  version: '1.6.2',
   setup(api) {
     api.onAction('army.rally', (action, h) => {
       const p = action.payload as { planetId?: unknown; fleetId?: unknown; enabled?: unknown } | null;
@@ -155,12 +209,11 @@ export const armyModule: GameModule = {
       if (planet && planet.owner === p.owner && p.count > 0)
         loadNewTroops(h, planet, p.unit, p.count, p.modules, p.moduleSnapshot);
     });
-    api.on('planet.captured', (event, h) => {
-      const p = event.payload as { planetId?: unknown } | null;
-      if (typeof p?.planetId !== 'string') return;
-      const planet = h.state.planets[p.planetId];
-      if (planet) delete planet.groundRally;
-    });
+    api.on('planet.captured', loseGroundSite);
+    api.on('planet.destroyed', loseGroundSite);
+    api.on('diplomacy.changed', recheckLandingRights);
+    api.on('diplomacy.mapshare.changed', recheckLandingRights);
+    api.on('diplomacy.treaty.changed', recheckLandingRights);
     api.onAction('army.prepare', (action, h) => {
       const p = action.payload as { fleetId?: unknown } | undefined;
       if (typeof p?.fleetId !== 'string') return h.reject('E_BAD_PAYLOAD');
@@ -276,11 +329,12 @@ export const armyModule: GameModule = {
         }
         const planet = h.state.planets[claim.from];
         const docked = fleet.location === claim.from && !fleet.movement && !fleet.battleId;
-        if (!planet || !docked || planet.owner !== fleet.owner) continue;
-        if (garrisonUnderAssault(h.state, planet.id)) continue;
         const def = h.ctx.data.units[claim.unit];
+        if (!planet || !docked || planet.owner !== fleet.owner || !def || garrisonUnderAssault(h.state, planet.id)) {
+          reportCancellation(h, fleet, claim, 'incomplete');
+          continue;
+        }
         const have = armyClaimCount(planet.garrison, claim);
-        if (!def || have <= 0) continue;
         // Берём, сколько ЕСТЬ и сколько влезает: за час гарнизон мог поредеть в бою,
         // а трюм — заполниться соседней заявкой. Частичная погрузка честнее отказа:
         // приказ был «подними столько», и он поднимает столько, сколько осталось.
@@ -289,6 +343,7 @@ export const armyModule: GameModule = {
         const room = fleetHoldFree(h.state, { ...fleet, loading: [] }, h.ctx.data);
         const size = def.stats.cargoSize;
         const take = Math.min(claim.count, have, size > 0 ? Math.floor(room / size) : claim.count);
+        if (take < claim.count) reportCancellation(h, fleet, claim, 'incomplete', claim.count - take);
         if (take <= 0) continue;
         // `takeFromStacks` делит пул ран пропорционально и копирует оснастку и заслугу,
         // `mergeStacks` не сливает раненый стек со здоровым — раны не размазываются.
@@ -319,27 +374,7 @@ export const armyModule: GameModule = {
       const p = event.payload as { fleetId?: string };
       if (typeof p?.fleetId !== 'string') return;
       const fleet = h.state.fleets[p.fleetId];
-      if (!fleet) return;
-      for (const claim of fleet.loading ?? []) {
-        h.emit('army.load.cancelled', {
-          fleetId: fleet.id,
-          planetId: claim.from,
-          unit: claim.unit,
-          count: claim.count,
-          owner: fleet.owner,
-        });
-      }
-      for (const claim of fleet.unloading ?? []) {
-        h.emit('army.unload.cancelled', {
-          fleetId: fleet.id,
-          planetId: claim.to,
-          unit: claim.unit,
-          count: claim.count,
-          owner: fleet.owner,
-        });
-      }
-      delete fleet.loading;
-      delete fleet.unloading;
+      if (fleet?.loading?.length || fleet?.unloading?.length) cancelTransfers(h, [fleet.id]);
     });
 
     api.onAction('army.unload', (action, h) => {
@@ -410,8 +445,12 @@ export const armyModule: GameModule = {
         }
         const planet = h.state.planets[claim.to];
         const docked = fleet.location === claim.to && !fleet.movement && !fleet.battleId;
-        if (!planet || !docked || !mayLand(h, fleet.owner, planet.owner, planet.id)) continue;
+        if (!planet || !docked || !mayLand(h, fleet.owner, planet.owner, planet.id)) {
+          reportCancellation(h, fleet, claim, 'incomplete');
+          continue;
+        }
         const take = Math.min(claim.count, armyClaimCount(fleet.landing ?? [], claim));
+        if (take < claim.count) reportCancellation(h, fleet, claim, 'incomplete', claim.count - take);
         if (take <= 0) continue;
         const moved = takeArmySelection(fleet.landing ?? [], claim, take);
         fleet.landing = (fleet.landing ?? []).filter((s) => s.count > 0);

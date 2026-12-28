@@ -4268,9 +4268,15 @@ export const ko: Record<string, string> = {
   'loadprompt.landing.now': '취소하고 출격',
   'loadprompt.landing.title': '병력 상륙 중',
   'log.fleet.halted': '⛔ {f}이(가) 국경에서 정지: {to}은(는) {who} 소유, 통행권 없음',
-  'log.army.load-cancelled': '⚠ 탑재 취소: 함대가 떠났고 {n}× {u} 남음 · {at}',
+  'log.army.load-cancelled': '⚠ 탑재 취소 · {n}× {u} · {at} · {why}',
   // MSB-9: выгрузка идёт по таймеру, и вылет её снимает — десант остался на борту.
-  'log.army.unload-cancelled': '⚠ 하역 취소: 함대가 떠났고 {n}× {u} 함선에 남음 · {at}',
+  'log.army.unload-cancelled': '⚠ 하역 취소 · {n}× {u} · {at} · {why}',
+  'log.army.ownership': '소유자 변경',
+  'log.army.destroyed': '행성 파괴',
+  'log.army.permission': '상륙 허가 철회',
+  'log.army.incomplete': '부대 전체를 수송하지 못했어요',
+  'log.army.left': '함대 출발',
+  'log.assault.noTroops': '{at} 상륙이 취소됐어요. 상륙 부대가 전멸했어요.',
   // MSB-9: высадка штурмом идёт полтора часа; прилёт врага на орбиту её срывает.
   'log.assault.landing': '⤓ {at} 상륙: 병력 지상 도착까지 {t}',
   'log.assault.cancelled': '⚠ {at} 상륙이 취소됐어요. 병력은 함선에 남아 있어요.',

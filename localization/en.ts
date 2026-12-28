@@ -4455,9 +4455,15 @@ export const en: Record<string, string> = {
   'loadprompt.landing.now': 'Call it off and go',
   'loadprompt.landing.title': 'Troops are landing',
   'log.fleet.halted': '⛔ {f} stopped at the border: {to} belongs to {who}, no right of way',
-  'log.army.load-cancelled': '⚠ loading cancelled: the fleet left, {n}× {u} stayed at {at}',
+  'log.army.load-cancelled': '⚠ Loading cancelled · {n}× {u} · {at} · {why}',
   // MSB-9: unloading runs on a timer, and departure cancels it — the troops stay aboard.
-  'log.army.unload-cancelled': '⚠ unloading cancelled: the fleet left, {n}× {u} stayed aboard at {at}',
+  'log.army.unload-cancelled': '⚠ Unloading cancelled · {n}× {u} · {at} · {why}',
+  'log.army.ownership': 'Ownership changed',
+  'log.army.destroyed': 'Planet destroyed',
+  'log.army.permission': 'Landing rights revoked',
+  'log.army.incomplete': 'Could not transfer the entire group',
+  'log.army.left': 'Fleet departed',
+  'log.assault.noTroops': 'Landing on {at} cancelled. The troops were lost.',
   // MSB-9: an assault landing takes an hour and a half; an enemy fleet in orbit breaks it off.
   'log.assault.landing': '⤓ landing on {at}: troops ashore in {t}',
   'log.assault.cancelled': '⚠ Landing on {at} cancelled. Troops remain aboard.',

@@ -65,16 +65,14 @@ function newRallyFleet(h: HandlerContext, owner: PlayerId, at: PlanetId): Fleet 
 
 /** Убирает точки сбора мира, сменившего хозяина: его точка у прежнего хозяина больше
  *  не действует. Точки, НАЦЕЛЕННЫЕ на этот мир, остаются (RALLY-2): цель — любой мир. */
-function dropRallyPointsOf(state: GameState, planetId: PlanetId, keepOwner: PlayerId): void {
+function dropRallyPointsOf(state: GameState, planetId: PlanetId, keepOwner?: PlayerId): void {
   const all = state.rallyPoints;
   if (!all) return;
   for (const owner of Object.keys(all)) {
     if (owner === keepOwner) continue;
     const mine = all[owner];
     if (!mine) continue;
-    for (const from of Object.keys(mine)) {
-      if (from === planetId) delete mine[from];
-    }
+    delete mine[planetId];
     if (Object.keys(mine).length === 0) delete all[owner];
   }
   if (Object.keys(all).length === 0) delete state.rallyPoints;
@@ -84,7 +82,7 @@ export const autoRallyModule: GameModule = {
   id: 'auto-rally',
   // 1.1.0 RALLY-1: точка сбора (`rally.point`); 1.2.0: поднятый на орбиту корабль сходится с врагом.
   // 1.4.0 RALLY-2: цель — любой мир, кроме видимой закрытой территории; путь встаёт у границы.
-  version: '1.4.0',
+  version: '1.4.1',
   setup(api) {
     // RALLY-1: поставить (`to` — другой мир) или снять (`to: null`) точку сбора.
     api.onAction('rally.point', (action, h) => {
@@ -120,6 +118,11 @@ export const autoRallyModule: GameModule = {
       const p = event.payload as { planetId?: unknown; owner?: unknown };
       if (typeof p?.planetId !== 'string' || typeof p.owner !== 'string') return;
       dropRallyPointsOf(h.state, p.planetId, p.owner);
+    });
+
+    api.on('planet.destroyed', (event, h) => {
+      const { planetId } = event.payload as { planetId?: unknown };
+      if (typeof planetId === 'string') dropRallyPointsOf(h.state, planetId);
     });
 
     api.on('unit.built', (event, h) => {
@@ -177,15 +180,17 @@ export const autoRallyModule: GameModule = {
         }
         delete h.state.fleets[wave.id];
       }
-      let rally = Object.values(h.state.fleets).find(
+      // Separate arrivals can leave several rally fleets at the yard.
+      // Prefer one without a queued mission, breaking ties independently of JSON key order.
+      const candidates = Object.values(h.state.fleets).filter(
         (f) =>
           f.owner === p.owner &&
           f.location === planet.id &&
           !f.movement &&
           !f.battleId &&
           f.traits.includes('rally'),
-      );
-      rally ??= newRallyFleet(h, p.owner, planet.id);
+      ).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+      const rally = candidates.find(f => !h.state.orders?.[f.id]) ?? candidates[0] ?? newRallyFleet(h, p.owner, planet.id);
       // Звёздность едет с тем же стеком, что и лоадаут (SZE-1.1) — иначе корабль
       // терял бы заточку ровно в тот момент, когда его поднимают с верфи во флот.
       //
