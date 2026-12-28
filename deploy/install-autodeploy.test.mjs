@@ -71,6 +71,40 @@ exec /usr/bin/install "\${args[@]}"`,
 }
 
 describe('installer bootstrap boundary', () => {
+  it('pins only the initial rollout to the checkout and reuses the pair after DB setup', async () => {
+    const sha = '0123456789abcdef'.repeat(2) + '01234567';
+    for (const resume of [false, true]) {
+      const f = installer();
+      const work = join(dirname(f.state), 'fresh');
+      mkdirSync(work);
+      writeFileSync(join(work, 'host'), '');
+      if (resume) writeFileSync(join(work, 'database'), 'fixture');
+      const script = join(f.deploy, 'install-autodeploy.sh');
+      const body = readFileSync(script, 'utf8')
+        .replaceAll('/var/lib/averion-fresh', work)
+        .replaceAll('/var/lib/moongame', f.state)
+        .replaceAll('/opt/moongame-ops', f.env.INSTALL_DIR);
+      writeFileSync(script, body);
+      mkdirSync(join(f.deploy, 'fresh'));
+      writeFileSync(join(f.deploy, 'fresh/provision.sh'), '[[ $1 == "$EXPECTED_SHA" ]]\n');
+      const update = join(f.deploy, 'autoupdate.sh');
+      writeFileSync(
+        update,
+        'echo "${VOID_TRACK_TAG:-default} $*" >> "$LOG"\n' + readFileSync(update, 'utf8'),
+      );
+      await run('bash', [script, '--fresh', sha], { env: { ...f.env, EXPECTED_SHA: sha } });
+      const prepare = f
+        .calls()
+        .split('\n')
+        .find((line) => line.startsWith('sha-'));
+      expect(prepare).toBe(
+        'sha-0123456789ab --prepare-bootstrap' + (resume ? ' --reuse-pair' : ''),
+      );
+      expect(f.calls()).toContain('default --bootstrap --reuse-pair');
+      expect(readFileSync(join(f.state, 'server.env'), 'utf8')).not.toContain('VOID_TRACK_TAG');
+    }
+  });
+
   it('refuses a nonroot deployment account before preparing or stopping anything', async () => {
     const f = installer();
     await expect(

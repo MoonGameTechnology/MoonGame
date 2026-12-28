@@ -31,6 +31,7 @@ if [[ -f $work/database ]]; then
 else
   [[ ! -e $STATE_DIR/current && ! -e $STATE_DIR/last-good-release ]] || die EXISTING
   bash "$here/edge.sh" prepare "$domain"
+  release_pair_write "$STATE_DIR/bootstrap-release" "$VOID_IMAGE" "$VOID_CADDY_IMAGE"
   bash "$here/database.sh"
   printf '%s\n' "$id" > "$work/database"
 fi

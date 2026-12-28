@@ -18,7 +18,9 @@ stack() { bash "$RELEASE_DEPLOY/stack.sh" "$@"; }
 for path in "$STATE_DIR"/{current,last-good-image,last-good-release} "$migration"; do
   [[ ! -e "$path" && ! -L "$path" ]] || fail EXISTS
 done
-release_ref_valid "$VOID_IMAGE" && release_ref_valid "$VOID_CADDY_IMAGE" || fail IMAGE
+if ! release_ref_valid "$VOID_IMAGE" || ! release_ref_valid "$VOID_CADDY_IMAGE"; then
+  fail IMAGE
+fi
 [[ "$STATE_DIR" = /* && -f "$env_file" && ! -L "$env_file" &&
    "$(stat -c %u:%a "$env_file")" = "$(id -u):600" ]] || fail ENV
 # Compose gives inherited variables precedence over --env-file. Neither the

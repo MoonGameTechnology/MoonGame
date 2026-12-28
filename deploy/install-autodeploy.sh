@@ -49,9 +49,17 @@ die() {
 
 [ "$(id -u)" = 0 ] || die "запускать от root: sudo bash $0"
 [ "$SERVICE_USER" = root ] || die E_DEPLOY_PRIVILEGED_USER
+bootstrap_env=()
+prepare_args=()
+bootstrap_args=()
 if [[ ${1:-} == --fresh ]]; then
-  [[ $# == 2 && $STATE_DIR == /var/lib/moongame && $INSTALL_DIR == /opt/moongame-ops ]] || die E_FRESH_INSTALL
+  [[ $# == 2 && $2 =~ ^[0-9a-f]{40}$ && $STATE_DIR == /var/lib/moongame && $INSTALL_DIR == /opt/moongame-ops ]] || die E_FRESH_INSTALL
   [[ -f /var/lib/averion-fresh/host && ! -e /var/lib/averion-fresh/complete ]] || die E_FRESH_PHASE
+  # Scope the clone tag to this bootstrap. Do not persist it in server.env
+  # or the timer would never advance beyond the first installed version.
+  bootstrap_env=("VOID_TRACK_TAG=sha-${2:0:12}")
+  bootstrap_args=(--reuse-pair)
+  if [[ -f /var/lib/averion-fresh/database ]]; then prepare_args=(--reuse-pair); fi
 fi
 if [ -e "$STATE_DIR/current" ] && [ "$(stat -c %u "$STATE_DIR")" != 0 ]; then
   die E_DEPLOY_MIGRATION_REQUIRED
@@ -151,7 +159,7 @@ fi
 as_service bash -c '. "$1"; production_preflight "$2"' _ "$HERE/production-preflight.sh" "$STATE_DIR/server.env" \
   || die "production-preflight не пройден; работающий стек не остановлен"
 as_service rm -f "$STATE_DIR/prepared-release" "$STATE_DIR/prepared-image"
-as_service bash "$HERE/autoupdate.sh" --prepare-bootstrap \
+as_service "${bootstrap_env[@]}" bash "$HERE/autoupdate.sh" --prepare-bootstrap "${prepare_args[@]}" \
   || die "подготовка подписанного релиза не прошла; работающий стек не остановлен"
 
 # Empty-host installs must provision roles and the auth database with this
@@ -171,8 +179,8 @@ if [ -f "$SYSTEMD_DIR/$SERVICE_NAME.service" ] && ! grep -q 'stack.sh' "$SYSTEMD
   systemctl stop "$SERVICE_NAME" || true
 fi
 
-say "Первая выкатка подписанного :main (подпись → подъём → проверка здоровья)..."
-if ! as_service bash "$HERE/autoupdate.sh" --bootstrap; then
+say "Запуск подписанной сборки и проверка готовности..."
+if ! as_service bash "$HERE/autoupdate.sh" --bootstrap "${bootstrap_args[@]}"; then
   if [ "$LEGACY_UNIT" = 1 ]; then
     say "Возвращаем прежний юнит, чтобы сервер не остался лежать..."
     systemctl start "$SERVICE_NAME" || true

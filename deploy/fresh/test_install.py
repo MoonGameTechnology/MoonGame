@@ -68,6 +68,8 @@ class Installer(unittest.TestCase):
         self.assertEqual([config[k] for k in ('PROD','DB_AUTO_MIGRATE','DB_REQUIRE_LEAST_PRIVILEGE',
                          'PUBLIC_RELEASE','AUTODEPLOY','FFA_ROTATION')], ['1','0','1','0','0','0'])
         self.assertEqual(config['DB_RUNTIME_USER'], 'vd_app_v1')
+        self.assertEqual(config['MATCHES'], '0')
+        self.assertEqual(config['BOT_FILL_PERCENT'], '0')
         keys = [v for v in config.values() if len(v) == 64]
         self.assertEqual(len(set(keys)), 6)
         install.deploy(self.revision)
@@ -93,6 +95,18 @@ class Installer(unittest.TestCase):
         self.commands.clear()
         install.deploy(self.revision)
         self.assertEqual(self.commands,['verify','moongame','systemctl','open'])
+
+    def test_resume_allows_installed_files_but_keeps_disk_reserve(self):
+        with patch.object(install.shutil, 'disk_usage') as usage:
+            usage.return_value.free = 20 * 1024**3
+            install.require_space(resume=False)
+            usage.return_value.free = 16 * 1024**3
+            with self.assertRaisesRegex(SystemExit, '20 ГиБ'):
+                install.require_space(resume=False)
+            install.require_space(resume=True)
+            usage.return_value.free = 8 * 1024**3 - 1
+            with self.assertRaisesRegex(SystemExit, '8 ГиБ'):
+                install.require_space(resume=True)
 
     def test_existing_game_refused_before_any_host_operation(self):
         install.STATE.mkdir()

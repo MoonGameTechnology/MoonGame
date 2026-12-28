@@ -56,6 +56,8 @@ function scenario() {
         env: { PATH: temp + ':/usr/bin:/bin', REV: rev, LOG: log },
         encoding: 'utf8',
       }),
+    pinned: () => readFileSync(join(state, 'bootstrap-release'), 'utf8'),
+    prepared: () => readFileSync(join(state, 'prepared-release'), 'utf8'),
     events: () => readFileSync(log, 'utf8').trim().split('\n').filter(Boolean),
     work,
   };
@@ -78,6 +80,7 @@ describe('fresh Ubuntu installation', () => {
     const s = scenario();
     expect(s.run().status).toBe(0);
     expect(s.run().status).toBe(0);
+    expect(s.pinned()).toBe(s.prepared());
     expect(s.events()).toEqual([
       'prepare game.example.org',
       'db',

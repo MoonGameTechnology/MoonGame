@@ -339,7 +339,15 @@ if [ "$MODE" = timer ] && ! in_window "$(env_value AUTODEPLOY_WINDOW)" "$(date +
 fi
 
 load_registry_creds
-if [ "$MODE" = bootstrap ] && [ "$TLS" = 1 ] && [ -e "$STATE_DIR/prepared-release" ]; then
+if [[ ( $MODE == prepare || $MODE == bootstrap ) && ${2:-} == --reuse-pair ]]; then
+  # A fresh DB is bound to the exact pair used to provision it. Never fall
+  # back to a tag, even if a scheduled rebuild republished the same commit.
+  if [[ $TLS != 1 ]] || ! release_pair_read "$STATE_DIR/bootstrap-release"; then
+    log E_DEPLOY_BOOTSTRAP_PAIR
+    exit 1
+  fi
+  REF="$RELEASE_SERVER"; CADDY_REF="$RELEASE_CADDY"
+elif [ "$MODE" = bootstrap ] && [ "$TLS" = 1 ] && [ -e "$STATE_DIR/prepared-release" ]; then
   release_pair_read "$STATE_DIR/prepared-release" || { log E_DEPLOY_PREPARED_RELEASE; exit 1; }
   REF="$RELEASE_SERVER"; CADDY_REF="$RELEASE_CADDY"
 elif [ "$MODE" = bootstrap ] && [ "$TLS" = 0 ] && [ -e "$STATE_DIR/prepared-image" ]; then

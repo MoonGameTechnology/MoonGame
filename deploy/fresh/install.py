@@ -113,7 +113,7 @@ def settings():
                   PROD='1', PUBLIC_RELEASE='0', BACKUP_POLICY='deferred-playtest',
                   DB_AUTO_MIGRATE='0', DB_REQUIRE_LEAST_PRIVILEGE='1', DB_RUNTIME_USER='vd_app_v1',
                   GATE='1', SEAT_LOCK='1', SECURITY_AUDIT='1', ACCOUNT_DELETION_ENABLED='0',
-                  PORT='8788', SERVER_BIND='127.0.0.1', TIME_SCALE='1', MATCHES='1',
+                  PORT='8788', SERVER_BIND='127.0.0.1', TIME_SCALE='1', MATCHES='0',
                   FFA_ROTATION='0', BOT_FILL_PERCENT='0', AUTODEPLOY='0', AUTODEPLOY_WINDOW='',
                   **mail)
     for key in ('AUTH_JWT_SECRET', 'POSTGRES_PASSWORD', 'DB_RUNTIME_PASSWORD',
@@ -138,6 +138,14 @@ def fresh():
                     for line in Path('/etc/passwd').read_text().splitlines()), 'Служебное имя уже занято.')
 
 
+def require_space(*, resume):
+    # Packages and images already installed count towards the initial budget.
+    # Preserve the resource guard's 8 GiB warning margin even on retries.
+    reserve = 8 if resume else 20
+    require(shutil.disk_usage('/var/lib').free >= reserve * 1024**3,
+            f'Нужно минимум {reserve} ГиБ свободного места.')
+
+
 def require_host():
     require(os.geteuid() == 0 and sys.stdin.isatty(), 'Запускай из терминала от root.')
     os_info = Path('/etc/os-release').read_text().splitlines()
@@ -145,7 +153,6 @@ def require_host():
             and os.uname().machine == 'x86_64' and Path('/run/systemd/system').is_dir(),
             'Нужна Ubuntu Server 26.04 x86_64 с systemd.')
     require(int(Path('/proc/meminfo').read_text().split()[1]) >= 7_500_000, 'Нужно 8 ГБ памяти.')
-    require(shutil.disk_usage('/var/lib').free >= 20 * 1024**3, 'Нужно минимум 20 ГиБ свободного места.')
     require(REPO.stat().st_uid == 0 and not REPO.stat().st_mode & 0o022,
             'Используй свежий клон, принадлежащий root.')
     require(not output('git', 'status', '--porcelain', '--untracked-files=all', '--', 'deploy', 'data', 'mobile'),
@@ -243,11 +250,13 @@ def main():
                     and not (WORK/'complete').exists() and (WORK/'revision').is_file()
                     and (WORK/'revision').read_text().strip() == revision,
                     'Установка уже завершена или состояние не совпало. Повторная инициализация запрещена.')
+            require_space(resume=True)
             require(input('Продолжить прерванную установку с теми же ключами? [да/Нет] > ') == 'да',
                     'Отменено.')
             retry_access()
         else:
             fresh()
+            require_space(resume=False)
             print(PLAN)
             store_settings(revision)
         deploy(revision)
