@@ -715,6 +715,66 @@ describe('REFM-230 — двери игры', () => {
     ]);
   });
 
+  it('авиаудар по уцелевшей видимой мине попадает в её значок на орбите', async () => {
+    const { feed, env } = await boot();
+    const mine = fleet('mine', 'p2', 'A');
+    mine.units = [{ unit: 'mine', count: 2 }];
+    env.s.fleets.mine = mine;
+    const geometry = await import('./fleetGeometry');
+    const marker = { x: 101, y: 112, ang: 0 };
+    vi.spyOn(geometry, 'fleetAnchor').mockReturnValue(marker);
+    const to = { x: 1, y: 12 };
+    const unworld = vi.spyOn(await import('./mapCamera'), 'unworld').mockReturnValue(to);
+    feed.handleEvents([
+      ev('shuttle.hit', { owner: 'p1', strikeId: 'wing', targetId: 'mine', targetOwner: 'p2', location: 'A' }),
+    ]);
+    expect(unworld).toHaveBeenCalledWith(marker);
+    expect(env.shots).toMatchObject([{ tier: 'strike', to }]);
+    expect(env.mines).toEqual([]);
+  });
+
+  it('добитая на дороге мина получает один обычный удар авиации по последней видимой точке', async () => {
+    const { feed, env } = await boot();
+    const { rememberMineMark } = await import('./mineMarks');
+    const geometry = await import('./fleetGeometry');
+    const from = { x: 27, y: 3 };
+    vi.spyOn(geometry, 'strikeWorldPos').mockReturnValue(from);
+    const point = { x: 33, y: 5 };
+    rememberMineMark('mine', 'p2', 'p1', point);
+    feed.handleEvents([
+      ev('shuttle.hit', { owner: 'p1', strikeId: 'wing', targetId: 'mine', targetOwner: 'p2', location: '' }),
+      ev('fleet.destroyed', { fleetId: 'mine', owner: 'p2', spent: true }),
+      ev('shuttle.mineCleared', { owner: 'p1', playerId: 'p2', mineId: 'mine' }),
+    ]);
+    expect(env.shots).toMatchObject([{ tier: 'strike', from, to: point }]);
+    expect(env.mines).toEqual([]);
+  });
+
+  it('наблюдатель видит удар на месте замеченной мины даже без личного отчёта о разминировании', async () => {
+    const { feed, env } = await boot();
+    const { rememberMineMark } = await import('./mineMarks');
+    const point = { x: 43, y: 7 };
+    rememberMineMark('mine', 'p2', 'p1', point);
+    feed.handleEvents([
+      ev('shuttle.hit', { owner: 'p3', strikeId: 'wing', targetId: 'mine', targetOwner: 'p2', location: 'A' }),
+    ]);
+    expect(env.shots).toMatchObject([{ tier: 'strike', to: point }]);
+    expect(env.mines).toEqual([]);
+  });
+
+  it('разведанная планета не раскрывает чужую мину и её уничтожение', async () => {
+    const { feed, env } = await boot();
+    const mine = fleet('mine', 'p2', 'N');
+    mine.units = [{ unit: 'mine', count: 1 }];
+    env.s.fleets.mine = mine;
+    const hit = ev('shuttle.hit', { owner: 'p1', strikeId: 'wing', targetId: 'mine', targetOwner: 'p2', location: 'N' });
+    feed.handleEvents([hit]);
+    delete env.s.fleets.mine;
+    feed.handleEvents([hit, ev('shuttle.mineCleared', { owner: 'p1', playerId: 'p2', mineId: 'mine' })]);
+    expect(env.shots).toEqual([]);
+    expect(env.mines).toEqual([]);
+  });
+
   it('снятую мину слышат хозяин мины и тот, кто её снял; постороннему — ничего', async () => {
     const { feed, lines } = await boot();
     // Чужие сначала: своя строка того же текста иначе заглушила бы повтор.

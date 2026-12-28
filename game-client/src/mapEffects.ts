@@ -17,6 +17,9 @@ import { toBake } from '../../decisions/mapLayerView';
 import { LANDING_FLASH_MS, landingBurst } from '../../decisions/troopTransferEffects';
 import { AA_SHOTS_MAX, capShots } from './fireEffects';
 import { fleetAnchor } from './fleetGeometry';
+import { lastHull } from './fleetLosses';
+import { MINE_FLASH_MS, paintMineCascade } from './mineCascadeArt';
+import { resetMineMarks } from './mineMarks';
 import { fleetSeen } from './mapFog';
 import type { ArmorHit } from './defenseFireArt';
 import type { DefenseSound } from './sound';
@@ -72,9 +75,8 @@ export const aaShots: FlakShot[] = [];
 // silent capture (previously only a toast) reads on the map at a glance. Fog-gated at
 // push time (a hidden flip never flashes). Keyed by node so a re-capture restarts it.
 export const captureFlashes = new Map<string, { owner: string; at: number }>();
-// SM-3.5: вспышка срабатывания мин — узел → момент (performance.now). Ставится, только
-// если мины задели меня или сработало моё поле.
-export const mineFlashes = new Map<string, { at: number; position?: { x: number; y: number } }>();
+// A pair of fleets can trigger two mines on the same road in one batch.
+export const mineFlashes = new Set<{ at: number; node: string; fleetId?: string; position?: FlakShot['to'] }>();
 
 /** Поставить залп в очередь; старые сверх предела уходят первыми. */
 export function addFlak(shot: FlakShot): void {
@@ -85,6 +87,8 @@ export function addFlak(shot: FlakShot): void {
 /** Очистить залпы: они принадлежат прежней партии. */
 export function clearFlak(): void {
   aaShots.length = 0;
+  mineFlashes.clear();
+  resetMineMarks();
   clearMapOutcomes();
 }
 
@@ -95,8 +99,9 @@ export function flashProvince(node: string, owner: string): void {
 }
 
 /** Вспышка сработавших мин на узле; точка на дороге — своя `position`. */
-export function flashMines(node: string, position: { x: number; y: number } | undefined): void {
-  mineFlashes.set(node, { at: performance.now(), position });
+export function flashMines(node: string, position: FlakShot['to'] | undefined, fleetId?: string): void {
+  mineFlashes.add({ node, fleetId, at: performance.now(), position });
+  if (mineFlashes.size > 16) mineFlashes.delete(mineFlashes.values().next().value!);
 }
 
 // Follow only the visible orbital icon at the event's node. Never drag a shot to
@@ -149,28 +154,32 @@ export function drawFlak(): void {
   }
 }
 
-const MINE_FLASH_MS = 1200;
-/** SM-3.5: кольцо срабатывания мин расходится от узла и гаснет. */
+/** Keep a moving hull's cascade at the contact if the ship has already flown past. */
 export function drawMineFlashes(now: number): void {
   const s = game.world();
   const cx = game.ctx();
-  for (const [node, flash] of mineFlashes) {
-    const { at } = flash;
+  for (const flash of mineFlashes) {
+    const { at, node, fleetId } = flash;
     if (flashDone(now, at, MINE_FLASH_MS)) {
-      mineFlashes.delete(node);
+      mineFlashes.delete(flash);
       continue;
     }
     const position = flash.position ?? s.planets[node]?.position;
     if (!position) continue;
     const c = world(position);
     if (!visible(c, 80)) continue;
-    const k = flashProgress(now, at, MINE_FLASH_MS);
+    const pose = fleetId ? lastHull(fleetId) : undefined;
+    const fleet = fleetId ? s.fleets[fleetId] : undefined;
+    const anchor = pose && world(pose.point);
+    const orbit = fleet && !fleet.movement && !fleet.edge && fleet.location === node;
+    const onHull = anchor && (orbit || Math.hypot(anchor.x - c.x, anchor.y - c.y) < 24);
+    const origin = onHull ? anchor : c;
+    const scale = onHull && pose ? Math.max(0.5, Math.min(1, pose.scale * 0.68)) : 0.65;
     cx.save();
-    cx.strokeStyle = `rgba(255,179,71,${0.9 * fadeOf(k)})`;
-    cx.lineWidth = 3;
-    cx.beginPath();
-    cx.arc(c.x, c.y, waveRadius(k, 60, 1), 0, TAU);
-    cx.stroke();
+    cx.translate(origin.x, origin.y);
+    if (onHull && pose) cx.rotate(pose.angle);
+    cx.scale(scale, scale);
+    paintMineCascade(cx, Math.max(0, now - at), motionOn(), mineFlashes.size <= 5);
     cx.restore();
   }
 }

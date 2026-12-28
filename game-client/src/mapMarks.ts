@@ -40,7 +40,8 @@ import { countdownHMS, displayUnit, fmtEta } from './format';
 import { HOUR, data, type ChainStep } from './game';
 import { fxBlur, glowOn } from './graphicsPrefs';
 import { drawHolographicPing } from './holographicEffects';
-import { cam, visible, world } from './mapCamera';
+import { cam, unworld, visible, world } from './mapCamera';
+import { rememberMineMark, resetMineMarks } from './mineMarks';
 import { fleetSeen, missileEndpointSeen } from './mapFog';
 import { rememberMissileApproach, resetMissileApproaches } from './missileBursts';
 import { flightPointAt } from '../../packages/shared-core/src/state/fleetPosition';
@@ -126,6 +127,7 @@ export function drawMissiles(): void {
 /** Знаки мин (SM-3.6) и своих установок (SM-3.5) на карте; вспышку срабатывания рисует
  *  `mapEffects.ts`. */
 export function drawMinefields(): void {
+  resetMineMarks();
   const s = game.world();
   const cx = game.ctx();
   const ME = game.me();
@@ -147,7 +149,9 @@ export function drawMinefields(): void {
     const c = fleetAnchor(f);
     // Ракетная мина — один заряд, счётчик ей ни к чему (SM-3.7a).
     const label = isRocketMineFleet(f, data) ? '' : `×${mineCard(f, data).charges}`;
-    if (c) marks.push({ c, owner: f.owner, label, installing: false });
+    if (!c) continue;
+    rememberMineMark(f.id, f.owner, ME, unworld(c));
+    marks.push({ c, owner: f.owner, label, installing: false });
   }
   for (const m of marks) {
     if (!visible(m.c, 40)) continue;

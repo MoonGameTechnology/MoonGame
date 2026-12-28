@@ -70,12 +70,12 @@ import { syncCoalitions } from './coalitionWindow';
 import { isMine, seen, seenTail } from './eventVisibility';
 import { receiveMapOutcomes } from './mapOutcomes';
 import { aaImpact } from './fireEffects';
-import { defenseContact } from './aircraftImpacts';
+import { defenseContact, shuttleTarget } from './aircraftImpacts';
 import { lostHullPoint } from './fleetLosses';
 import { fleetBadgeBox } from './fleetBadges';
 import { fleetPools } from './fleetSummary';
 import { flakTier } from './flakTiers';
-import { fleetAnchor, fleetPos, strikeBasePos, strikeWorldPos } from './fleetGeometry';
+import { fleetPos, strikeBasePos, strikeWorldPos } from './fleetGeometry';
 import { destroyHeard, reorgHeard, reorgKey, tradeHeard, tradeSide } from './fleetNews';
 import { costText, countdownHMS, displayUnit, TECH_CUR } from './format';
 import { defectorEvents, type DefectorHost } from './defectorDialog';
@@ -83,7 +83,6 @@ import { matchJournal } from './matchJournal';
 import { captureHeard, gainRepaint, researchHeard } from './gainNews';
 import { data } from './gameData';
 import { heroDiedNews, heroRespawnedNews } from './heroNews';
-import { unworld } from './mapCamera';
 import { addFlak, flashLanding, flashMines, flashProvince, noticeFlash } from './mapEffects';
 import { admits, fleetKnown, fleetNode, known, rememberScan, vision } from './mapFog';
 import { markUnread, pushMsg, pushOffer } from './messageLog';
@@ -389,6 +388,7 @@ export function handleEvents(events: DomainEvent[]) {
   // счёт «сколько их было». Узлы мин: их срабатывание пишет свою строку с числом павших.
   const batchDeaths = new Map<string, Map<string, number>>();
   const mineLocs = new Set<string>();
+  const airCleared = new Set<string>();
   const charged = new Set<string>();
   for (const e of events) {
     const p = e.payload as Record<string, unknown>;
@@ -398,6 +398,7 @@ export function handleEvents(events: DomainEvent[]) {
       per.set(who, (per.get(who) ?? 0) + deathCount(p.count));
       batchDeaths.set(p.battleId, per);
     } else if (e.type === 'mines.triggered' && typeof p.at === 'string') mineLocs.add(p.at);
+    else if (e.type === 'shuttle.mineCleared' && typeof p.mineId === 'string') airCleared.add(p.mineId);
   }
   /** Свои бои, решённые в этом пакете: им строка наград с очками за бой. */
   const rewarded: Array<{ loc: string; veterans: number; medals: { medal: string; unit: string }[] }> = [];
@@ -950,8 +951,7 @@ export function handleEvents(events: DomainEvent[]) {
       // УДАР ШАТТЛОВ ПО ЦЕЛИ (SHU-6.11, `decisions/shuttleHit.ts`) — и налёт по прибытии, и
       // каждый тик патруля. Пятый тир огня (`flakTiers.ts`, правило 7): трасса из видимого
       // источника и вспышка у цели. Концы — СЕЙЧАС, как у зениток (правило 1
-      // `fireEffects.ts`): добитый этим ударом флот из мира уже ушёл, и вспышка встаёт над
-      // узлом, где он стоял. Жертве — строка в журнале, одна на налёт по цели.
+      // `fireEffects.ts`). Снятая мина получает тот же удар по её последней видимой точке.
       case 'shuttle.hit': {
         const hit = {
           strikeId: p.strikeId as string,
@@ -959,25 +959,9 @@ export function handleEvents(events: DomainEvent[]) {
           targetId: p.targetId as string,
           targetOwner: p.targetOwner as string | null | undefined,
         };
-        const planet = s.planets[hit.targetId];
-        const fleet = planet ? undefined : s.fleets[hit.targetId];
-        const node = planet
-          ? hit.targetId
-          : fleet
-            ? fleetNode(fleet)
-            : (p.location as string) || null;
-        const targetKnown = planet ? known(hit.targetId) : fleet ? fleetKnown(fleet) : known(node);
+        const { planet, node, targetKnown, to } = shuttleTarget(s, ME, hit, (p.location as string) || null, airCleared);
         const view = shuttleHitView(hit, ME, targetKnown, announcedHits);
         if (!view.show) break;
-        // Флот — в его значок на орбите, а не в центр мира: удар пришёлся по кораблям.
-        const anchor = fleet ? fleetAnchor(fleet) : null;
-        const to = planet
-          ? planet.position
-          : anchor
-            ? unworld(anchor)
-            : node
-              ? s.planets[node]?.position
-              : null;
         if (to) {
           // Свой вылет — из его точки, чужой — только из патруля, который я вижу (правило 3).
           const from =
@@ -1162,7 +1146,7 @@ export function handleEvents(events: DomainEvent[]) {
         const victim = p.owner === ME;
         if (!victim && !(p.by as string[] | undefined)?.includes(ME)) break;
         note(t(victim ? 'log.mines.hit' : 'log.mines.triggered', { n: Number(p.lost) || 0 }), at);
-        flashMines(at, p.position as { x: number; y: number } | undefined);
+        flashMines(at, p.position as { x: number; y: number } | undefined, p.fleetId as string | undefined);
         break;
       }
       case 'unit.died': {

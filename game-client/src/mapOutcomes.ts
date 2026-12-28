@@ -1,6 +1,7 @@
 import { clearTransits, noteTransit, drawTransits } from './heroRelocation';
 import type { DomainEvent, GameState } from '../../packages/shared-core/src/index';
-import { clearWakes } from './fleetWake';
+import { clearSalvage, drawSalvage, receiveSalvage } from './salvageBeam';
+import { clearWakes, noteRetreat } from './fleetWake';
 import { clearFleetLosses, drawFleetLosses, receiveFleetLosses } from './fleetLosses';
 import { clearAircraftImpacts, drawAircraftImpacts, receiveAircraftImpacts } from './aircraftImpacts';
 import { clearMissileBursts, drawMissileBursts, receiveMissileBursts } from './missileBursts';
@@ -51,6 +52,7 @@ export function clearMapOutcomes(): void {
   clearMissileBursts();
   clearFleetLosses();
   clearWakes();
+  clearSalvage();
 }
 
 /** The fleet card always shows the server total. Its map badge lands with the arriving silhouette. */
@@ -77,9 +79,11 @@ export function receiveMapOutcomes(s: GameState, me: string, events: DomainEvent
   const at = performance.now();
   receiveMissileBursts(events, me, at);
   receiveFleetLosses(s, me, events, at);
+  receiveSalvage(s, me, events, at);
   receiveAircraftImpacts(s, me, events, at);
   const endings = new Map<string, string[]>();
   for (const e of events) {
+    if (e.type === 'fleet.retreated' && motionOn()) noteRetreat(s, me, e, at);
     if (e.type === 'planet.destroyed') noteFracture(s, me, e, events, at, known, motionOn());
     if (e.type === 'hero.path.created' || e.type === 'hero.path.expired') noteCorridor(s, me, e, at, motionOn());
     if (e.type === 'hero.decoyed') noteDecoyCast(s, me, e, at, motionOn());
@@ -173,6 +177,7 @@ export function drawMapOutcomes(s: GameState, ctx: CanvasRenderingContext2D, now
   drawAircraftImpacts(ctx, now);
   drawMissileBursts(ctx, now);
   drawFleetLosses(ctx, now);
+  drawSalvage(s, ctx, now);
   drawTransits(s, ctx, now);
   drawFleetHits(s, ctx, now);
   for (let i = cues.length - 1; i >= 0; i--) {

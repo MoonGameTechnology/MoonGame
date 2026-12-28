@@ -6,7 +6,9 @@ import { viewWidth } from './mapCamera';
 import { reserveFlightBadge } from './flightTag';
 import { impactTravel, paintHit, type HitPose, type Impact } from './fleetHitArt';
 import { lossSlot, paintLossTag, type HitBox } from './fleetHitLabels';
-import type { Pool } from './fleetSummary';
+import { fleetReadout, type Pool } from './fleetSummary';
+import { data } from './gameData';
+import { clearShieldFrames } from './fleetShield';
 
 export interface RoundSide {
   owner: string | null;
@@ -29,6 +31,7 @@ const LIFE = 2000;
 
 export function clearFleetHits(): void {
   hits.clear();
+  clearShieldFrames();
   lastFrame.clear();
   rounds.clear();
   beginHitFrame();
@@ -62,12 +65,18 @@ export function noteFleetRound(
     if (!id || !hit || !(hit.shield || hit.hull || hit.lost > 0)) continue;
     const old = hits.get(id);
     const batch = old && at === old.at ? old : undefined;
+    // The impact bit proves some charge was consumed. Even a fraction remaining
+    // elsewhere (including the hold) keeps this an ordinary shield hit.
+    const fleet = s.fleets[id]!;
+    const depleted = hit.shield && motionOn() && !!fleet.units?.length &&
+      fleetReadout(fleet, data).charge.cur === 0;
     hits.set(id, {
       at,
       before: batch?.before ?? lastFrame.get(id),
       source:
         batch?.source ?? (side.sourceIndex === undefined ? undefined : visible[side.sourceIndex]),
       shield: hit.shield || !!batch?.shield,
+      depleted: depleted || !!batch?.depleted,
       hull: hit.hull || !!batch?.hull,
       lost: Math.max(0, hit.lost) + (batch?.lost ?? 0),
     });

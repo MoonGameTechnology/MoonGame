@@ -5,7 +5,9 @@ import type { HitBox } from './fleetHitLabels';
 import { beginGaugeFrame, gaugeImpact, reserveHitBadges } from './fleetHits';
 import { reserveFlightBadge } from './flightTag';
 import { data } from './gameData';
-import { glowOn } from './graphicsPrefs';
+import { glowOn, motionOn } from './graphicsPrefs';
+import { beginShieldFrame, shieldRecoveryAge } from './fleetShield';
+import { paintShieldRecovery } from './fleetShieldArt';
 import { viewWidth } from './mapCamera';
 import type { AuraEffect } from './heroAura';
 import { ICON_DELAY, paintAuraHull } from './heroAuraArt';
@@ -119,12 +121,19 @@ export function drawFleetBadges(
 ): void {
   boxes.clear();
   beginGaugeFrame();
+  beginShieldFrame();
+  const showRecovery = detailed && motionOn();
   const vw = viewWidth();
   const vh = g.canvas?.clientHeight || Infinity;
   let accents = 0;
   for (const q of requests) {
     const f = q.fleet;
     const base = gaugeReading(s, f, me, data, detailed);
+    if (showRecovery && base.charge && base.charge.max > 0) {
+      const age = shieldRecoveryAge(f, base.charge, s.time, now);
+      if (age !== undefined && accents++ < 12)
+        paintShieldRecovery(g, q.anchor, age, glowOn() && accents <= 6);
+    }
     // Membership can change between snapshots as the fleet crosses a moving radius.
     const model = q.auras ? { ...base, effects: [...q.auras, ...base.effects] } : base;
     if (q.auras) {

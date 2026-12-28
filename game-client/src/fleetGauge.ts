@@ -16,7 +16,7 @@ import type { AuraEffect } from './heroAura';
 import { fleetCargo, type FleetCargo } from './fleetCargo';
 import { hungerShown } from './fleetEffects';
 import { formationSlowsFleet } from './fleetFormationView';
-import { fleetPools } from './fleetSummary';
+import { type fleetPools, fleetReadout, type Pool } from './fleetSummary';
 
 export type GaugeEffect =
   | AuraEffect
@@ -26,6 +26,7 @@ export type GaugeEffect =
   | { kind: 'cloak'; broken: boolean; pct: number };
 
 export interface FleetGauge extends ReturnType<typeof fleetPools> {
+  charge?: Pool;
   effects: GaugeEffect[];
   cargo: FleetCargo | null;
 }
@@ -85,7 +86,7 @@ export function gaugeFor(
   detailed: boolean,
 ): FleetGauge {
   const effects: GaugeEffect[] = [];
-  const pools = fleetPools(f, data);
+  const pools = fleetReadout(f, data);
   if (!detailed) return { ...pools, effects, cargo: null };
   if (f.owner !== me) return { ...pools, effects, cargo: fleetCargo(s, f, data, me) };
   if (s.forcedMarch?.[f.id]) effects.push({ kind: 'march' }, { kind: 'wear' });
