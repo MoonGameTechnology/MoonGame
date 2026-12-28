@@ -1,14 +1,20 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { GameState } from '../../packages/shared-core/src/index';
+import { applyDelta, diffState, visibleState, WORLD_NAME_COUNT, type GameState } from '../../packages/shared-core/src/index';
 import { setLocale, t } from '../../localization/runtime';
 import { mapPreset } from './mapCatalog';
-import { newGame } from './matchSetup';
+import { SoloChart } from './discovery';
+import { data } from './gameData';
+import { networkSeatPlan, newGame } from './matchSetup';
 import { PLANET_NAMES, mapWorldName, planetName, worldName, worldNames } from './planetName';
 
 describe('planetName — детерминированное имя мира из координаты', () => {
   it('один id → одно и то же имя (стабильно между вызовами/клиентами)', () => {
     expect(planetName('C2R1')).toBe(planetName('C2R1'));
     expect(planetName('C8R9')).toBe(planetName('C8R9'));
+  });
+
+  it('номера сервера используют тот же набор названий, что и клиент', () => {
+    expect(PLANET_NAMES.length).toBe(WORLD_NAME_COUNT);
   });
 
   it('формат «{ИМЯ из пула}-{N=1..9}»', () => {
@@ -100,5 +106,35 @@ describe('worldName — одно имя на подписи, журнал и о�
 
   it('узла нет на карте — остаётся его id, а не выдуманное имя', () => {
     expect(worldName(newGame(), 'N7')).toBe('N7');
+  });
+});
+
+describe('имя мира в исследовании', () => {
+  it.each(['ffa-20', 'ffa-50'] as const)('на %s открытие одноимённых миров не меняет подпись', mapId => {
+    const seats = networkSeatPlan('ffa', mapId);
+    const state = newGame({ mapId, seats, layoutSeed: 'review-1', seed: 'sim', darkFog: true });
+    const seat = seats[mapId === 'ffa-20' ? 0 : 2]!;
+    const id = state.planets[seat.start]!.links![0]!;
+    const expected = worldName(state, id);
+    const chart = new SoloChart();
+    const survey = ((state.surveyed ??= {})[seat.id] ??= {});
+    survey[id] = { at: state.time, visited: true };
+    const first = chart.project(state, seat.id, data);
+    // This small chart really has a collision on the full map.
+    expect(worldNames(Object.keys(first.planets)).get(id)).not.toBe(expected);
+    expect(worldName(first, id)).toBe(expected);
+    expect(worldName(visibleState(first, seat.id, data), id)).toBe(expected);
+    const ids = Object.keys(state.planets);
+    for (const n of ids.slice(0, Math.floor(ids.length / 2))) survey[n] = { at: state.time, visited: true };
+    const more = chart.project(state, seat.id, data);
+    expect(Object.keys(more.planets).length).toBeGreaterThan(Object.keys(first.planets).length);
+    const updated = applyDelta(first, JSON.parse(JSON.stringify(diffState(first, more))));
+    expect(worldName(updated, id)).toBe(expected);
+    expect(worldName(chart.project(structuredClone(state), seat.id, data), id)).toBe(expected);
+    expect(state.planets[id]).not.toHaveProperty('chartNumber');
+    state.match.status = 'ended';
+    const end = chart.project(state, seat.id, data);
+    expect(end.planets[id]).not.toHaveProperty('chartNumber');
+    expect(worldName(end, id)).toBe(expected);
   });
 });

@@ -120,9 +120,15 @@ interface RadarMark {
 const radarMemory = new Map<string, RadarMark>();
 /** Память контактов снаружи — только для чтения: сбрасывает её {@link forgetRadarContacts}. */
 export const paintedContacts: ReadonlyMap<string, RadarMark> = radarMemory;
-export function signalPoint(address: RadarAddress) {
-  const pos = address.position ?? game.world().planets[address.location]?.position;
+
+/** У движущейся цели есть собственная засечка, даже если опорный узел ещё за туманом. */
+function contactPoint(node: Planet | undefined, position?: RadarAddress['position']) {
+  const pos = position ?? node?.position;
   return pos ? world(pos) : null;
+}
+
+export function signalPoint(address: RadarAddress) {
+  return contactPoint(game.world().planets[address.location], address.position);
 }
 
 /** Only actionable dots already painted on the map. A stale sweep must not
@@ -265,16 +271,16 @@ export function updateRadarContacts(now: number): void {
     let hit = false; // засекла ли рука хоть кого-то в ЭТОМ кадре
     for (const c of contacts) {
       const node = s.planets[c.node];
-      if (!node) continue;
-      const pos = world(c.position ?? node.position);
+      const pos = contactPoint(node, c.position);
+      if (!pos) continue;
       // painted only by an arm whose radar disc actually covers the blip
       // Красит только рука, чей радарный диск реально накрывает отметку (`alerts.ts`).
       if (paintedThisFrame(sweepArms, pos, sweepPrevAng, sweepAng)) {
         hit = true;
         if (!radarMemory.has(c.key))
           game.note(
-            t(c.air ? 'threat.contact-air' : 'threat.contact', { size: c.size, at: game.placeName(c.node) }),
-            c.node,
+            t(c.air ? 'threat.contact-air' : 'threat.contact', { size: c.size, at: node ? game.placeName(c.node) : '?' }),
+            node?.id,
           );
         radarMemory.set(c.key, {
           node: c.node,
@@ -307,12 +313,11 @@ export function drawRadarContacts(now: number): void {
       radarMemory.delete(id); // a whole turn with no repaint → contact lost
       continue;
     }
-    const node = s.planets[m.node];
-    if (!node) {
+    const pos = contactPoint(s.planets[m.node], m.position);
+    if (!pos) {
       radarMemory.delete(id);
       continue;
     }
-    const pos = world(m.position ?? node.position);
     if (!visible(pos, 120)) continue;
     drawSignatureAt(pos, m.size, contactAlpha(age), now, m.air === true);
   }

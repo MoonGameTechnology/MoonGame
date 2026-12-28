@@ -1,15 +1,15 @@
 /**
  * Авто-имена мирам — как у флотов (fleetName.ts), но для планет: вместо голой
  * сеточной координаты («C2R1») мир получает узнаваемое собственное имя. Имя ВЫВОДИТСЯ
- * из id мира и списка миров его карты: одна карта → одни имена на всех клиентах, без
- * ядра и без `Math.random`. Координату игрок не видит (UIX-5.2): её показывает только
+ * из id мира и списка миров его карты: одна карта → одни имена на всех клиентах.
+ * Координату игрок не видит (UIX-5.2): её показывает только
  * карточка мира в режиме отладки.
  *
  * Формат: `{ИМЯ}-{N}` — латиница (нейтральна к локали, как позывные флотов),
  * мифо-астрономический колорит; номер различает миры с одним именем (`worldNames`).
  */
 
-import { isProvinceSite, isRouteJunction, type GameState } from '../../packages/shared-core/src/index';
+import { isProvinceSite, isRouteJunction, worldNameSeed, worldNumbers, type GameState } from '../../packages/shared-core/src/index';
 import { t } from '../../localization/runtime';
 import { provinceName } from '../../decisions/provinceName';
 
@@ -53,60 +53,20 @@ export const PLANET_NAMES = [
   'LYRA',
 ] as const;
 
-/** Детерминированный 32-битный хэш строки (FNV-1a) — без Math.random. */
-function hashStr(s: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619) >>> 0;
-  }
-  return h >>> 0;
+function numberedName(id: string, suffix?: number): string {
+  const { index, number } = worldNameSeed(id);
+  return `${PLANET_NAMES[index]}-${suffix ?? number}`;
 }
 
-/** Имя мира `{ИМЯ}-{N}` (N = 1..9) из хэша его id — без оглядки на соседей по карте. */
+/** Имя по умолчанию до разрешения совпадений на карте. */
 export function planetName(id: string): string {
-  const h = hashStr(id);
-  const name = PLANET_NAMES[h % PLANET_NAMES.length]!;
-  const num = (Math.floor(h / PLANET_NAMES.length) % 9) + 1;
-  return `${name}-${num}`;
+  return numberedName(id);
 }
 
-/**
- * Имена всех миров карты разом — без повторов (UIX-5.2). Хэш даёт 324 имени (36 × 9), и
- * совпадения на картах не редкость: на «Нексусе» 15 имён стояли на двух-трёх мирах сразу
- * («STYX-3» — и C0R2, и C2R4), на фронтире миров больше, чем имён. Игрок искал мир по имени
- * и находил не тот.
- *
- * Миры обходятся по id (сравнение кодов, без локали), поэтому у одной карты таблица одна
- * на всех клиентах. Имя `planetName` остаётся за первым миром, у кого оно вышло; остальные
- * берут ближайший свободный номер того же имени: до 9 по кругу, затем 10, 11 и дальше.
- * Номера раздаются вторым проходом, поэтому мир без совпадения своё имя не теряет.
- */
+/** Номера при совпадениях распределяются одинаково для предпросмотра, полной карты и разведки. */
 export function worldNames(ids: Iterable<string>): ReadonlyMap<string, string> {
-  const taken = new Set<string>();
   const names = new Map<string, string>();
-  const rest: string[] = [];
-  for (const id of [...ids].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
-    const name = planetName(id);
-    if (taken.has(name)) rest.push(id);
-    else {
-      taken.add(name);
-      names.set(id, name);
-    }
-  }
-  for (const id of rest) {
-    const h = hashStr(id);
-    const base = PLANET_NAMES[h % PLANET_NAMES.length]!;
-    const first = Math.floor(h / PLANET_NAMES.length) % 9;
-    let k = 1;
-    let name = `${base}-${((first + k) % 9) + 1}`;
-    while (taken.has(name)) {
-      k += 1;
-      name = `${base}-${k < 9 ? ((first + k) % 9) + 1 : k + 1}`;
-    }
-    taken.add(name);
-    names.set(id, name);
-  }
+  for (const [id, number] of worldNumbers(ids)) names.set(id, numberedName(id, number));
   return names;
 }
 
@@ -134,7 +94,8 @@ export function worldName(state: Pick<GameState, 'mapId' | 'planets'>, id: strin
   if (host) return t('place.province-fortress', { planet: worldName(state, host) });
   const fork = state.planets[id]?.fork;
   if (fork) return t('place.fork-fortress', { planet: worldName(state, fork.province) });
-  return provinceName(state.mapId, id) ?? namesOf(state.planets).get(id) ?? id;
+  const number = state.planets[id]?.chartNumber;
+  return provinceName(state.mapId, id) ?? (number !== undefined ? numberedName(id, number) : namesOf(state.planets).get(id) ?? id);
 }
 
 const nodeNames = new WeakMap<readonly { id: string }[], ReadonlyMap<string, string>>();

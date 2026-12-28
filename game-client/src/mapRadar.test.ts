@@ -162,6 +162,16 @@ async function boot(w: GameState = base(), opts: { conic?: boolean; net?: boolea
 /** Время развёртки, при котором рука стоит на угле `ang` (`SWEEP_DIV` мс на радиан). */
 const atAngle = (ang: number, div: number): number => ang * div;
 
+/** Луч прошёл восток между двумя кадрами. */
+function sweepEast(radar: typeof import('./mapRadar')): number {
+  const at = atAngle(2 * Math.PI + 0.01, radar.SWEEP_DIV);
+  for (const now of [atAngle(2 * Math.PI - 0.01, radar.SWEEP_DIV), at]) {
+    radar.drawScanSweep(now);
+    radar.updateRadarContacts(now);
+  }
+  return at;
+}
+
 describe('REFM-239 — двери владельца', () => {
   it('сигнатуры снимка кладёт дверь копией, контакты развёртки сбрасывает дверь', async () => {
     const { radar } = await boot();
@@ -316,6 +326,66 @@ describe('REFM-239 — развёртка', () => {
     expect(radar.paintedContacts.size).toBe(0);
   });
 
+  it.each([true, false])('крейсер на линии виден и выбирается по засечке до открытия цели (darkFog=%s)', async (darkFog) => {
+    const source = base(st => {
+      st.match.darkFog = darkFog;
+      st.sight = { world: 0, fleet: 20, radarScale: 2 };
+      st.planets.A!.links = ['B'];
+      st.planets.B = { ...planet('B', 200), links: ['A', 'C'] };
+      st.planets.C = { ...planet('C', 350, 'p2'), links: ['B'] };
+      st.fleets.mine = fleet('mine', 'p1', 'scout_drone');
+      st.fleets.enemy = {
+        ...fleet('enemy', 'p2', 'cruiser'), location: null,
+        movement: { from: 'B', to: 'C', departedAt: 0, arrivesAt: 1000 },
+      };
+      st.time = 600;
+    });
+    const { visibleState, radarSources } = await import('../../packages/shared-core/src/state/visibility');
+    const { data } = await import('./gameData');
+    const view = visibleState(source, 'p1', data);
+    const position = { x: 290, y: 0 };
+    expect(view.signatures).toEqual([{ location: 'C', size: 'M', position }]);
+    expect(!!view.planets.C).toBe(!darkFog);
+    const { radar, camera, env, fog, canvas } = await boot(view, { net: true });
+    camera.frameMap(Object.values(view.planets).map(p => p.position), view.mapId, darkFog);
+    env.sources.worlds = radarSources(source, 'p1', data).map(r => ({ at: { x: r.x, y: r.y }, reach: r.range }));
+    env.contacts = view.signatures;
+    fog.refreshVision();
+    const at = sweepEast(radar);
+    expect(env.pings).toBe(1);
+    expect(env.notes).toEqual([
+      [t('threat.contact', { size: 'M', at: darkFog ? '?' : '«C»' }), darkFog ? undefined : 'C'],
+    ]);
+    env.contacts = [];
+    fog.refreshVision();
+    radar.drawRadarContacts(at + 100);
+    const { x, y } = camera.world(position);
+    expect(canvas.named('translate')).toContainEqual([x, y]);
+    expect(canvas.named('fillText').map(([text]) => text)).toContain('◆M');
+    expect(radar.signalAt(x, y, 5, at + 100)).toEqual({ location: 'C', position });
+    expect(radar.signalAt(x, y, 5, at + 2 * radar.SWEEP_PERIOD)).toBeUndefined();
+    if (darkFog) {
+      expect(view.planets.C).toBeUndefined();
+      expect(view.planets.B!.links ?? []).not.toContain('C');
+    }
+  });
+
+  it('неподвижная засечка без координат требует известного узла', async () => {
+    const { radar, camera, env, fog, canvas } = await boot(base(), { net: true });
+    env.sources.worlds = [{ at: { x: 0, y: 0 }, reach: 1500 }];
+    env.contacts = [{ location: 'B', size: 'S' }, { location: 'missing', size: 'L' }];
+    fog.refreshVision();
+    const at = sweepEast(radar);
+    radar.drawRadarContacts(at);
+    expect(env.notes).toEqual([[t('threat.contact', { size: 'S', at: '«B»' }), 'B']]);
+    expect(canvas.named('fillText').map(([text]) => text)).toEqual(['◆S']);
+    const { x, y } = camera.world(env.world.planets.B!.position);
+    expect(radar.signalAt(x, y, 5, at)).toEqual({ location: 'B' });
+    delete env.world.planets.B;
+    radar.drawRadarContacts(at + 100);
+    expect(radar.paintedContacts.size).toBe(0);
+  });
+
   it('контакт без повторного прохода гаснет через оборот, а пока жив — рисуется', async () => {
     const { radar, env, fog, canvas } = await boot(base(), { net: true });
     env.sources = { worlds: [{ at: { x: 0, y: 0 }, reach: 1500 }], fleets: [] };
@@ -323,12 +393,7 @@ describe('REFM-239 — развёртка', () => {
       { location: 'B', size: 'L', position: { x: 1000, y: 0 } },
     ] as SignatureContact[];
     fog.refreshVision();
-    const div = radar.SWEEP_DIV;
-    for (const ang of [2 * Math.PI - 0.01, 2 * Math.PI + 0.01]) {
-      radar.drawScanSweep(atAngle(ang, div));
-      radar.updateRadarContacts(atAngle(ang, div));
-    }
-    const at = atAngle(2 * Math.PI + 0.01, div);
+    const at = sweepEast(radar);
     radar.drawRadarContacts(at + 100);
     expect(canvas.named('fillText').map(([text]) => text)).toContain('◆L');
     expect(radar.paintedContacts.size).toBe(1);

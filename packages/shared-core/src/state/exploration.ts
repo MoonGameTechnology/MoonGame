@@ -1,4 +1,5 @@
 import type { Fleet, GameState, Planet, PlanetId, ProvinceSurvey } from './gameState';
+import { numberChart } from './worldNumbers';
 import { mosaicCells } from './mosaic';
 import type { SignatureContact } from './radarSignals';
 import type { Coverage } from './sensorView';
@@ -158,6 +159,7 @@ export function projectChart(state: GameState, view: GameState, viewer: string, 
     trimExits(p, target => known.has(target) && (arrived || visited.has(target)), observed.get(id));
     if (p.sealed) p.sealed = arrived ? p.sealed.filter(k => visited.has(k)) : [];
   }
+  numberChart(state, view);
   if (view.mapGeography) {
     view.mapGeography.seed = '';
     view.mapGeography.regions = view.mapGeography.regions.map(r => ({
