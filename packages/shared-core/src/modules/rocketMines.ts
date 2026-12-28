@@ -34,7 +34,7 @@ import { requireOwnedUnengagedFleet } from '../util/fleet';
 import {
   engageMissileTarget,
   guidedAim,
-  missileFlightStep,
+  previousMissileStep,
   missileReportContext,
   reportMissileBurst,
   retargetMissile,
@@ -465,12 +465,12 @@ function intercepted(
   if (hp < full) stack.hp = hp;
   // Planetary point defense guards the terminal approach, as for shuttles.
   if (h.ctx.now < flight.arrivesAt) return false;
-  for (const planet of Object.values(h.state.planets)) {
-    if (
-      !planet.owner ||
-      !inRadius(planet.position, flight.to, PD_RANGE)
-    )
-      continue;
+  // The first lethal shot gets the intercept. Object key order can change on reload.
+  const nearby = Object.values(h.state.planets)
+    .filter(p => inRadius(p.position, flight.to, PD_RANGE))
+    .sort((a, b) => (a.id < b.id ? -1 : 1));
+  for (const planet of nearby) {
+    if (!planet.owner) continue;
     const relation = stanceToRelation(getStance(h.state, m.owner, planet.owner));
     if (relation !== 'hostile' && !(flight.blindLaunch && relation === 'neutral' && targetPlanetId === planet.id)) continue;
     const power = planetPointDefense(planet, h.ctx.data);
@@ -492,18 +492,6 @@ function intercepted(
     }
   }
   return false;
-}
-
-function flightStep(h: HandlerContext): number {
-  return missileFlightStep(h.ctx);
-}
-
-/** Время последнего шага полёта до попадания (или пуск, если шагов не было): шаги идут
- *  через `flightStep` от пуска, пока строго раньше прибытия (см. `scheduleMissileStep`). */
-function lastStepAt(h: HandlerContext, fl: { departedAt: number; arrivesAt: number }): number {
-  const step = flightStep(h);
-  const steps = Math.max(0, Math.ceil((fl.arrivesAt - fl.departedAt) / step) - 1);
-  return fl.departedAt + steps * step;
 }
 
 /** Взрыв: враждебные флоты в радиусе. `mine` в событии — ракета мины или из ангара: у
@@ -594,7 +582,7 @@ export const rocketMinesModule: GameModule = {
   //        отметкой, пока он не дальше радиуса радара мины с запасом от точки пуска, иначе
   //        промах (`missile.missed`). Полёт и попадание общие с ракетой из ангара
   //        (`util/missileFlight.ts`); ракета по миру бьёт и его здания.
-  version: '3.7.2',
+  version: '3.7.3',
   setup(api) {
     api.on('fleet.merged', (event, h) => {
       const { from, into } = event.payload as { from: string; into: string };
@@ -804,7 +792,7 @@ export const rocketMinesModule: GameModule = {
       h.capability<MissileFlew>('missile.flew')?.(
         h,
         missileId,
-        flightPointAt(fl, Math.max(fl.departedAt, h.ctx.now - flightStep(h))),
+        flightPointAt(fl, previousMissileStep(h, missile)),
         flightPointAt(fl, h.ctx.now),
       );
       if (!missileFleet(h, missileId)) return; // сбита на влёте
@@ -817,14 +805,18 @@ export const rocketMinesModule: GameModule = {
       const { missileId } = event.payload as { missileId: string };
       const missile = missileFleet(h, missileId);
       if (!missile || missile.flight!.arrivesAt !== h.ctx.now) return;
-      h = missileReportContext(h, missile);
       // Последний отрезок — от последнего шага до цели: влёт в круг патруля в последнюю минуту
       // (или весь полёт короче минуты) тоже встречает выстрел, и до попадания (Codex на #1644).
       const fl = missile.flight!;
       const aim = guidedAim(h.state, missileId, h.ctx.now);
+      const guidance = h.state.ordnance?.guidance?.[missile.id];
+      // Check before patrols or the blast can remove the missile or the target.
+      const endpointVisible = !guidance?.fleetId ||
+        isVisibleTo(h.state, missile.owner, { fleetId: guidance.fleetId }, h.ctx.data);
+      h = missileReportContext(h, missile, endpointVisible);
       // Патруль, ПРО и взрыв видят одну конечную точку. Начало последнего
       // отрезка берём со старой трассы, пока её ещё не поправило наведение.
-      const from = flightPointAt(fl, lastStepAt(h, fl));
+      const from = flightPointAt(fl, previousMissileStep(h, missile));
       if (aim && aim !== 'lost') fl.to = aim;
       h.capability<MissileFlew>('missile.flew')?.(h, missileId, from, fl.to);
       if (!missileFleet(h, missileId)) return; // сбита на подлёте
@@ -832,7 +824,6 @@ export const rocketMinesModule: GameModule = {
       const to = fl.to;
       const def = missileWarhead(missile, h.ctx.data);
       const warhead = h.state.ordnance?.warheads?.[missile.id];
-      const guidance = h.state.ordnance?.guidance?.[missile.id];
       let planetId = guidance?.planetId;
       if (guidance?.fleetId && !missileModule(missile, h.ctx.data)) {
         // Only a fleet actually stationed at a world can relay the hit to its buildings.
@@ -850,9 +841,7 @@ export const rocketMinesModule: GameModule = {
       // One flash per observer, even if several of their fleets and the planet
       // were hit together. A guided hit must not locate a target lost under fog.
       const witnesses = new Set<string>();
-      if (!guidance?.fleetId || !aim ||
-          isVisibleTo(h.state, missile.owner, { fleetId: guidance.fleetId }, h.ctx.data))
-        witnesses.add(missile.owner);
+      if (endpointVisible) witnesses.add(missile.owner);
       blastFleets(h, missile, to, def.blastRadius, warhead ?? def.damage, witnesses);
       if (planetId !== undefined) {
         const owner = h.state.planets[planetId]?.owner;

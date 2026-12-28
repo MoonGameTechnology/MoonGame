@@ -1,5 +1,6 @@
 /** Челноки: зональное ПВО и перехват. Разрезан из `../shuttle.ts` (SLIM). */
 import { hoursToMs } from '../../action/types';
+import { nextGameMinute } from '../../util/time';
 import { fittedCycleMs } from '../../util/moduleCycles';
 import type { ModuleSetupApi } from '../../kernel/module';
 import {
@@ -27,7 +28,16 @@ import { isMissileFleet } from '../../state/ordnance';
 import { recordValues } from '../../util/records';
 import { strikePosition } from '../../state/strikePosition';
 
-const airScanStep = (h: HandlerContext): number => Math.max(1, Math.ceil(hoursToMs(h.ctx, 1 / 60)));
+function isScan(h: HandlerContext): boolean {
+  const now = h.ctx.now;
+  return Number.isInteger(now) && nextGameMinute(now - 1, hoursToMs(h.ctx, 1)) === now;
+}
+
+// A destroyed wave cannot spend a second fleet's reload. Resolve eligible
+// batteries and bases in the same order even after a JSONB round trip.
+function byId(a: { id: string }, b: { id: string }): number {
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
 
 function inAirRange(
   h: HandlerContext, fleet: Fleet, at: number,
@@ -41,19 +51,64 @@ function inAirRange(
   };
 }
 
+/** The time-stop probe and the actual salvo must see the same targets, even
+ * when a moving scout reveals a mine between two updates of the host. */
+function mineSweep(h: HandlerContext, fleets: Fleet[]) {
+  const { data } = h.ctx;
+  const mines = fleets.filter(f => isMineFleet(f, data));
+  if (!mines.length) return null;
+  const missiles = fleets.filter(f => isMissileFleet(f, data));
+  const lastFlight = missiles.reduce((t, f) => Math.max(t, f.flight?.arrivesAt ?? 0), 0);
+  const moving = new Map<string, number>();
+  for (const f of fleets) {
+    if (f.movement) moving.set(f.owner, Math.max(moving.get(f.owner) ?? 0, f.movement.arrivesAt));
+  }
+  const seen = new Map<string, { at: number; visible: Map<string, boolean> }>();
+  return {
+    lastMotion: (owner: string) => Math.max(lastFlight, moving.get(owner) ?? 0),
+    targets(owner: string, at: number, pos: { x: number; y: number }, range: number) {
+      const enemyInRange = (f: Fleet) => {
+        if (!h.state.fleets[f.id] || !isHostile(h, owner, f.owner)) return false;
+        const p = fleetPositionAt(h.state, f, at);
+        return !!p && distance(pos, p) <= range;
+      };
+      if (missiles.some(enemyInRange)) return [];
+      if (seen.get(owner)?.at !== at) seen.set(owner, { at, visible: new Map() });
+      const { visible } = seen.get(owner)!;
+      return mines.filter(m => {
+        if (!enemyInRange(m)) return false;
+        if (!visible.has(m.id)) visible.set(m.id, mineFleetVisible(h.state, m, owner, data, at));
+        return visible.get(m.id);
+      });
+    },
+  };
+}
+
 function interceptBases(h: HandlerContext, strikes: readonly ShuttleStrike[]) {
   const { data, now } = h.ctx;
+  const fleets = recordValues(h.state.fleets);
   const bases: BaseView[] = [
-    ...recordValues(h.state.planets).filter(withHangar).map(planet => planetBase(planet, data)),
-    ...recordValues(h.state.fleets).filter(f => !f.battleId && withHangar(f))
+    ...recordValues(h.state.planets).filter(withHangar).sort(byId).map(planet => planetBase(planet, data)),
+    ...fleets.filter(f => !f.battleId && withHangar(f)).sort(byId)
       .map(f => fleetBase(f, h.state, data, now)),
   ];
   // Геометрию строим только при контакте и один раз на все базы.
   let sky: ClosedSky | undefined;
   const getSky = () => sky ??= closedSky(h.state, data);
+  // Собираем заявки один раз на обход. Загружаемое звено ещё числится
+  // в ангаре порта, но на перехват взлетит только после погрузки.
+  const boarding = new Map<string, Set<string>>();
+  for (const fleet of fleets) {
+    for (const claim of fleet.aircraftLoading ?? []) {
+      const reserved = boarding.get(claim.from) ?? new Set<string>();
+      reserved.add(claim.squadronId);
+      boarding.set(claim.from, reserved);
+    }
+  }
   return bases.flatMap(base => {
     if (!base.owner || baseBlock(base)) return [];
-    const wings = base.hangar.filter(squad => squad.units.some(st =>
+    const reserved = base.ref.kind === 'planet' ? boarding.get(base.ref.id) : undefined;
+    const wings = base.hangar.filter(squad => !reserved?.has(squad.id) && squad.units.some(st =>
       st.count > 0 && (data.units[st.unit]?.stats.shuttleDamage ?? 0) > 0,
     )).map(squad => ({ squad, reach: squadronReach(squad, data) }));
     if (!wings.length) return [];
@@ -77,13 +132,15 @@ export function registerAirDefense(api: ModuleSetupApi): void {
   // останавливаем только на реальном контакте, не на каждом пустом поиске.
   // Общая перезарядка ПВО/ПРО может закончиться между минутами.
   api.hook<number>('time.stop', (stop, args, h) => {
-    const strikes = h.state.strikes;
-    if (!strikes?.length) return stop;
+    const strikes = h.state.strikes ?? [];
+    const fleets = recordValues(h.state.fleets);
+    const sweep = mineSweep(h, fleets);
+    if (!strikes.length && !sweep) return stop;
     const { from, to } = args as { from: number; to: number };
-    const step = airScanStep(h);
-    const first = (Math.floor(from / step) + 1) * step;
+    const hour = hoursToMs(h.ctx, 1);
+    const first = nextGameMinute(from, hour);
     const lastFlight = strikes.reduce((last, st) => Math.max(last, st.arrivesAt), from);
-    for (const fleet of recordValues(h.state.fleets)) {
+    for (const fleet of fleets) {
       const ready = fleet.pdCooldownUntil ?? 0;
       const limit = Math.min(to, stop);
       if (fleet.battleId || ready >= limit || (first >= limit && ready <= from)) continue;
@@ -91,22 +148,23 @@ export function registerAirDefense(api: ModuleSetupApi): void {
       const range = fleetPDRange(fleet, h.ctx.data);
       let at = ready > from ? ready : first;
       // После конца обоих маршрутов позиции неизменны до следующего события.
-      const lastMove = Math.max(lastFlight, fleet.movement?.arrivesAt ?? 0);
+      const lastMove = Math.max(lastFlight, fleet.movement?.arrivesAt ?? 0, sweep?.lastMotion(fleet.owner) ?? 0);
       while (at < limit) {
         const pos = fleetPositionAt(h.state, fleet, at);
-        if (strikes.some(inAirRange(h, fleet, at, pos, range))) {
+        if (pos && (strikes.some(inAirRange(h, fleet, at, pos, range)) ||
+            sweep?.targets(fleet.owner, at, pos, range).length)) {
           stop = at;
           break;
         }
         if (at >= lastMove) break;
-        at = (Math.floor(at / step) + 1) * step;
+        at = nextGameMinute(at, hour);
       }
     }
     // Дежурное звено должно успеть взлететь даже при одном длинном
     // шаге хоста. Пустая минута не создаёт события для остальных модулей.
-    if (first < Math.min(to, stop)) {
+    if (strikes.length && first < Math.min(to, stop)) {
       const bases = interceptBases(h, strikes);
-      for (let at = first; bases.length && at < Math.min(to, stop) && at <= lastFlight; at += step) {
+      for (let at = first; bases.length && at < Math.min(to, stop) && at <= lastFlight; at = nextGameMinute(at, hour)) {
         if (bases.some(b => b.contact(at))) return at;
       }
     }
@@ -138,22 +196,12 @@ export function registerAirDefense(api: ModuleSetupApi): void {
   api.on('time.advanced', (_event, h: HandlerContext) => {
     const strikes = h.state.strikes ?? [];
     const data = h.ctx.data;
-    const mines = recordValues(h.state.fleets).filter((f) => isMineFleet(f, data));
-    if (strikes.length === 0 && mines.length === 0) return;
-    const missiles =
-      mines.length > 0 ? recordValues(h.state.fleets).filter((f) => isMissileFleet(f, data)) : [];
-    const scan = h.ctx.now % airScanStep(h) === 0;
-    const seenMines = new Map<string, Set<string>>();
-    const minesSeenBy = (owner: string): Set<string> => {
-      let seen = seenMines.get(owner);
-      if (!seen) {
-        seen = new Set(mines.filter((m) => mineFleetVisible(h.state, m, owner, data)).map((m) => m.id));
-        seenMines.set(owner, seen);
-      }
-      return seen;
-    };
+    const fleets = recordValues(h.state.fleets);
+    const sweep = mineSweep(h, fleets);
+    if (!strikes.length && !sweep) return;
+    const scan = isScan(h);
 
-    for (const fleet of recordValues(h.state.fleets)) {
+    for (const fleet of fleets.sort(byId)) {
       const pd = fleetPointDefense(fleet, data);
       if (pd <= 0) continue;
       if (fleet.battleId) continue; // в бою зональное ПВО — часть боя
@@ -163,27 +211,12 @@ export function registerAirDefense(api: ModuleSetupApi): void {
       const range = fleetPDRange(fleet, data);
 
       const targets = strikes.filter(inAirRange(h, fleet, h.ctx.now, myPos, range));
-      const inRange = (f: Fleet): boolean => {
-        const p = fleetPositionAt(h.state, f, h.ctx.now);
-        return !!p && distance(myPos, p) <= range;
-      };
-      const missileNear = missiles.some(
-        (m) => !!h.state.fleets[m.id] && isHostile(h, fleet.owner, m.owner) && inRange(m),
-      );
-      const mineTargets = missileNear
-        ? []
-        : mines.filter(
-            (m) =>
-              !!h.state.fleets[m.id] &&
-              isHostile(h, fleet.owner, m.owner) &&
-              inRange(m) &&
-              minesSeenBy(fleet.owner).has(m.id),
-          );
-      if (targets.length + mineTargets.length === 0) continue;
       // При подлёте короче минуты даём залп в момент удара. Чужой вылет
       // вне радиуса и произвольный шаг сервера не запускают стрельбу.
-      if (!scan && !mineTargets.length && fleet.pdCooldownUntil !== h.ctx.now &&
+      if (!scan && fleet.pdCooldownUntil !== h.ctx.now &&
           !targets.some(st => st.arrivesAt === h.ctx.now)) continue;
+      const mineTargets = sweep?.targets(fleet.owner, h.ctx.now, myPos, range) ?? [];
+      if (targets.length + mineTargets.length === 0) continue;
 
       const perTarget = pd / (targets.length + mineTargets.length);
       const node = fleetNodeAt(h.state, fleet, h.ctx.now) ?? '';
@@ -252,7 +285,7 @@ export function registerAirDefense(api: ModuleSetupApi): void {
     if (strikes.length === 0) return;
     const data = h.ctx.data;
     const now = h.ctx.now;
-    const scan = now % airScanStep(h) === 0;
+    const scan = isScan(h);
     const candidates = scan ? strikes : strikes.filter(st => st.arrivesAt === now);
     if (!candidates.length) return;
     for (const { base, contact } of interceptBases(h, candidates)) {

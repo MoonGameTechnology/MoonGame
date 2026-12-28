@@ -98,7 +98,7 @@ import { troopsPlan } from './interaction';
 import { LIVE_SLOT, liveTimerHtml, liveTipAttrs } from './liveTimers';
 import type { SectorType } from './map';
 import { squadronRelocateSpots } from './mapAim';
-import { fleetKnown, fleetNode } from './mapFog';
+import { fleetKnown, fleetNode, missileEndpointSeen } from './mapFog';
 import { ownerColor, youColor } from './mapPalette';
 import { moduleIcon } from './moduleIcons';
 import { actionButton, cardHeader as kitCardHeader, pcols } from './panelKit';
@@ -234,7 +234,7 @@ function missileCardHtml(f: Fleet): string {
   if (!card) return '';
   const pct = card.hull.max > 0 ? Math.round((100 * card.hull.cur) / card.hull.max) : 0;
   // Срок полёта — живой узел (`liveTimers.ts`): цифры в подписи пересобирали бы лист.
-  const eta = t('missile.card.eta', { in: liveTimerHtml(card.arrivesAt, 'hms') });
+  const eta = missileEndpointSeen(f) ? t('missile.card.eta', { in: liveTimerHtml(card.arrivesAt, 'hms') }) : '';
   let html =
     kitCardHeader(ownerColor(f.owner), f.units[0] ? displayUnit(f.units[0].unit) : t('data.missile'), '', { compact: pcUi(), subLive: eta }) +
     `<div class="row hullrow" data-desc="stat:hull"><span class="hico">♥</span><span class="hbar"><i style="width:${pct}%"></i></span><b>${kfmt(card.hull.cur)}/${kfmt(card.hull.max)}</b></div>` +

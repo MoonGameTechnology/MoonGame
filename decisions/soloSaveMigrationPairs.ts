@@ -748,7 +748,7 @@ export const FIRE_TIMERS_SOLO_MIGRATION = after(FLEET_TRANSFER_SOLO_MIGRATION, {
 export const AIR_COVER_SOLO_MIGRATION = after(FIRE_TIMERS_SOLO_MIGRATION, { toRules: '02e4c532f0be6b' });
 
 // Keep active engagements and personal clocks. A dissolved duel may have left its survivor pinned.
-export const BATTLE_RELEASE_SOLO_MIGRATION = after(AIR_COVER_SOLO_MIGRATION, { toRules: '16d8c50dfe5057' });
+export const BATTLE_RELEASE_SOLO_MIGRATION = after(AIR_COVER_SOLO_MIGRATION, { toRules: '14871bc0d7bb0b' });
 
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */

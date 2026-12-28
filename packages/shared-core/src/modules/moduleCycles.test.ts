@@ -14,6 +14,8 @@ import { minefieldModule } from './minefield';
 import { movementModule } from './movement';
 import { orbitalModule } from './orbital';
 import { shuttleModule } from './shuttle';
+import { missilesModule } from './missiles';
+import { rocketMinesModule } from './rocketMines';
 
 const data = loadGameData(name => JSON.parse(readFileSync(new URL('../../../../data/' + name, import.meta.url), 'utf8')));
 const kernel = createKernel([movementModule, orbitalModule, constructionModule, shuttleModule, minefieldModule, loadoutEffectsModule]);
@@ -53,6 +55,33 @@ function flight(owner: string, x: number): ShuttleStrike {
 }
 
 describe('fitted ship module cycles', () => {
+  it.each([1, 3600])('resolves a 40-minute salvo on the same clock as patrols at ×%i', timeScale => {
+    const sim = createKernel([shuttleModule, rocketMinesModule, missilesModule]);
+    const ctx = { data, config: { timeScale } };
+    for (const withPatrol of [false, true]) {
+      const state = world('point_defense_array', 6);
+      state.fleets.F!.units[0]!.count = 3;
+      state.planets.A!.owner = 'player';
+      state.planets.B!.position.x = 160;
+      state.planets.B!.buildings = [{ type: 'spaceport', level: 1, hp: 30 }];
+      state.planets.B!.hangar = [{ id: 'm', units: [{ unit: 'cruise_missile', count: 3 }] }];
+      state.sight = { world: 300, fleet: 300, radarScale: 1 };
+      const launch = sim.applyAction(state, {
+        id: 'launch', playerId: 'enemy', type: 'missile.launch', issuedAt: 0,
+        payload: { planetId: 'B', squadronId: 'm', count: 3, targetPlanetId: 'A' },
+      }, { ...ctx, now: 0 });
+      if (!launch.ok) throw new Error(launch.code);
+      if (withPatrol) launch.state.strikes = [flight('enemy', 10)];
+      const end = sim.advanceTo(launch.state, { ...ctx, now: 60 * minute / timeScale });
+      if (!end.ok) throw new Error(end.code);
+      // Range entry at 10 min. A fresh battery fires at 10, 25 and impact (40).
+      // A patrol in range spends the same reload, never a second independent one.
+      const shots = end.events.filter(e => e.type === 'missileDefense.fired');
+      expect(shots).toHaveLength(withPatrol ? 0 : 3);
+      expect(end.events.filter(e => e.type === 'rocketMine.detonated')).toHaveLength(withPatrol ? 3 : 0);
+    }
+  });
+
   it('shares one 20-to-15 minute battery clock and ignores allied flights', () => {
     const deadlines = [1200, 1190, 1170, 1140, 1090, 1020, 900];
     for (const [star, seconds] of deadlines.entries()) {

@@ -218,6 +218,48 @@ describe('ROS-2.2 — зональное ПВО: вот за что платят
     expect(later.fleets.E1!.pdCooldownUntil).toBe(exact.fleets.E1!.pdCooldownUntil);
   });
 
+  it('uses the same battery order after the fleet record is reloaded in a different order', () => {
+    const k = createKernel([shuttleModule]);
+    const s = world({ defenders: [['escort', 1]] });
+    s.fleets.E2 = fleet('E2', 'p2', 'B', [['escort', 2]]);
+    const started = k.applyAction(s, strike({ targetPlanetId: 'B' }), at(s));
+    if (!started.ok) throw Error(started.code);
+    const salvo = (state: GameState) => {
+      const r = k.advanceTo(state, { now: HOUR / 60, data });
+      if (!r.ok) throw Error(r.code);
+      return {
+        shots: r.events.filter(e => e.type === 'pd.fired').map(e => e.payload),
+        clocks: ['E1', 'E2'].map(id => r.state.fleets[id]?.pdCooldownUntil),
+        strikes: r.state.strikes,
+      };
+    };
+    const saved: GameState = JSON.parse(JSON.stringify(started.state));
+    saved.fleets = { E2: saved.fleets.E2!, E1: saved.fleets.E1! };
+    const first = salvo(started.state);
+    expect(first.shots).toMatchObject([{ fleetId: 'E1', downed: 4 }, { fleetId: 'E2', downed: 4 }]);
+    expect(salvo(saved)).toEqual(first);
+  });
+
+  it('at ×3600 the third minute starts at 50 ms even after an intermediate step', () => {
+    const s = world({ defenders: [['escort', 1]] });
+    const k = createKernel([shuttleModule]);
+    const config = { timeScale: 3600 };
+    // The wave reaches the 120-unit perimeter between the second and third scans.
+    s.strikes = [{ id: 'flyby', owner: 'p1', squadronId: 'sq:strike',
+      base: { kind: 'planet', id: 'A' }, target: { kind: 'point' }, leg: 'out',
+      units: [{ unit: 'interceptor', count: 8 }], at: { x: -24, y: 0 }, to: { x: 76, y: 0 },
+      departedAt: 0, arrivesAt: 1000 }];
+    const before = k.advanceTo(s, { now: 49, data, config });
+    if (!before.ok) throw Error(before.code);
+    expect(before.state.fleets.E1!.pdCooldownUntil).toBeUndefined();
+    for (const start of [s, before.state]) {
+      const r = k.advanceTo(start, { now: 50, data, config });
+      if (!r.ok) throw Error(r.code);
+      expect(r.events.filter(e => e.type === 'pd.fired')).toHaveLength(1);
+      expect(r.state.strikes?.[0]?.units[0]?.count).toBe(4);
+    }
+  });
+
   it('hits a crossing wave even when both ends of the step are out of range', () => {
     const s = world({ defenders: [['escort', 1]] });
     s.strikes = [{ id: 'flyby', owner: 'p1', squadronId: 'sq:strike',

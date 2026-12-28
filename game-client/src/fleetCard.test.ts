@@ -129,6 +129,7 @@ async function boot(over: Record<string, unknown> = {}) {
   vi.doMock('./mapAim', () => ({ squadronRelocateSpots: () => (env.relocate ? [{}] : []) }));
   vi.doMock('./mapFog', () => ({
     fleetKnown: (f: Fleet) => !env.unknown.includes(f.id),
+    missileEndpointSeen: (f: Fleet) => !f.flight?.endpointHidden,
     fleetNode: (f: Fleet) => f.location,
     memory: { get: () => undefined },
     myIntel: () => [],
@@ -296,6 +297,10 @@ describe('какую карточку получает флот', () => {
     env.s.time = now + 0.5 * HOUR;
     expect(card('X1')).toBe(html);
     expect(seen(html, env.s.time)).toContain('0:30:00');
+    env.s.fleets.X1!.flight!.endpointHidden = true;
+    const hidden = card('X1');
+    expect(hidden).toContain(t('missile.card.rule'));
+    expect(seen(hidden, env.s.time)).not.toContain('0:30:00');
   });
 });
 

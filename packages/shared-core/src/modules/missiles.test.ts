@@ -178,6 +178,21 @@ describe('missile launch', () => {
     });
   });
 
+  it('shares each defensive volley across a simultaneous salvo even after a reload', () => {
+    const start = world();
+    start.fleets.guard = { ...start.fleets.target!, id: 'guard', units: [{ unit: 'defense', count: 1 }] };
+    const flight = ok(start, 'missile.launch', launch({ count: 3 }));
+    // The missiles enter range at 20 minutes, the guard reloads at 40, impact at 50.
+    const midway = advance(flight, HOUR / 2);
+    expect(missiles(midway.state)).toHaveLength(2);
+    const result = advance(JSON.parse(JSON.stringify(midway.state)), HOUR);
+    const events = [...midway.events, ...result.events];
+    expect(events.filter(e => e.type === 'rocketMine.intercepted')).toHaveLength(2);
+    expect(events.filter(e => e.type === 'rocketMine.detonated')).toHaveLength(1);
+    expect(result.state.fleets.target!.units[0]!.hp).toBe(300);
+    expect(missiles(result.state)).toHaveLength(0);
+  });
+
   it('releases hold space on launch, allowing a course and another shot before impact', () => {
     const start = world();
     start.fleets.carrier = {
@@ -377,6 +392,61 @@ describe('missile launch', () => {
       expect(hit.state.fleets.target!.units[0]!.hp ?? 400).toBe(intercepted ? 400 : 300);
     },
   );
+
+  it('does not pinpoint a target that left sight through a terminal interception', () => {
+    const s = world();
+    s.sight = { world: 200, fleet: 0, radarScale: 1 };
+    s.fleets.guard = {
+      ...s.fleets.target!, id: 'guard', units: [{ unit: 'defense', count: 1 }],
+      pdCooldownUntil: 50 * HOUR / 60,
+    };
+    const flight = ok(s, 'missile.launch', launch());
+    const eta = missiles(flight)[0]!.flight!.arrivesAt;
+    const last = advance(flight, eta - HOUR / 60).state;
+    // The target moves beyond sight. The defending ship at B is still visible.
+    const moving = ok(last, 'fleet.move', { fleetId: 'target', to: 'C' }, 'q');
+    const result = advance(moving, eta);
+    const view = visibleState(result.state, 'p', data);
+    expect(view.fleets.guard).toBeDefined();
+    expect(view.fleets.target).toBeUndefined();
+    expect(result.events.filter(e => e.type === 'missile.burst')).toMatchObject([
+      { payload: { owner: 'q', outcome: 'intercept', point: { x: expect.closeTo(201, 4), y: 0 } } },
+    ]);
+    expect(result.events.find(e => e.type === 'missileDefense.fired')?.payload)
+      .toMatchObject({ owner: 'q', playerId: 'q' });
+  });
+
+  it('keeps the missile on the map without the hidden target’s position or ETA', () => {
+    const s = world();
+    s.sight = { world: 200, fleet: 0, radarScale: 1 };
+    const launched = ok(s, 'missile.launch', launch());
+    const id = missiles(launched)[0]!.id;
+    expect(visibleState(launched, 'p', data).fleets[id]?.flight).toEqual(launched.fleets[id]!.flight);
+    const moving = ok(launched, 'fleet.move', { fleetId: 'target', to: 'C' }, 'q');
+    const hidden = advance(moving, HOUR / 60).state;
+    const actual = hidden.fleets[id]!.flight!;
+    expect(actual.to.x).toBeCloseTo(201);
+    const view = visibleState(hidden, 'p', data);
+    expect(view.fleets.target).toBeUndefined();
+    expect(view.fleets[id]?.flight).toMatchObject({ to: { x: 4, y: 0 }, arrivesAt: hidden.time, endpointHidden: true });
+    expect(visibleState(hidden, 'q', data).fleets[id]?.flight).toEqual(actual);
+    expect(actual.to.x).toBeCloseTo(201);
+  });
+
+  it('does not pinpoint a hidden target destroyed by the first missile in the salvo', () => {
+    const s = world();
+    s.sight = { world: 200, fleet: 0, radarScale: 1 };
+    s.fleets.target!.units[0]!.hp = 100;
+    const launched = ok(s, 'missile.launch', launch({ count: 2 }));
+    launched.fleets.target!.location = null;
+    launched.fleets.target!.edge = { from: 'B', to: 'C', t: 0.075 };
+    const result = advance(launched, HOUR);
+    expect(result.state.fleets.target).toBeUndefined();
+    expect(result.events.filter(e => e.type === 'rocketMine.detonated')).toHaveLength(2);
+    expect(result.events.filter(e => e.type === 'missile.burst')).toMatchObject([
+      { payload: { owner: 'q', outcome: 'impact', point: { x: 230, y: 0 } } },
+    ]);
+  });
 
   it('hits the fleet that stands still', () => {
     const s = ok(world(), 'missile.launch', launch());

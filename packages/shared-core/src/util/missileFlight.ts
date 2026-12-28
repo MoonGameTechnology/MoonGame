@@ -19,6 +19,7 @@ import { emptyOrdnance } from '../state/ordnance';
 import { fleetPositionAt, flightPointAt } from '../state/fleetPosition';
 import { distance } from '../state/route';
 import { nextFleetSeq } from './fleet';
+import { nextGameMinute } from './time';
 
 export const MISSILE_FLIGHT_EVENT = 'rocketMine.flight';
 export const MISSILE_IMPACT_EVENT = 'rocketMine.impact';
@@ -43,9 +44,13 @@ export function reportMissileBurst(
   }
 }
 
-/** Шаг полёта ракеты — игровая минута. */
-export function missileFlightStep(ctx: Context): number {
-  return Math.max(1, Math.ceil(hoursToMs(ctx, 1 / 60)));
+/** Start of the segment that patrols inspect, including the final partial minute. */
+export function previousMissileStep(h: HandlerContext, missile: Fleet): number {
+  const { departedAt } = missile.flight!;
+  const start = h.state.ordnance?.guidance?.[missile.id]?.launchedAt ?? departedAt;
+  const hour = hoursToMs(h.ctx, 1);
+  const minute = Math.floor((Math.ceil(h.ctx.now - start) - 1) * 60 / hour);
+  return Math.max(departedAt, start + Math.ceil(minute * hour / 60));
 }
 
 /** Время полёта от `from` до `to`: не короче `minHours` и не короче одного мига. */
@@ -73,25 +78,34 @@ export function engageMissileTarget(
   return h.capability<DiplomacyCapability>('diplomacy')?.declareWar?.(h, shooter, owner, cause) ?? false;
 }
 
-/** Keep the simulation and the defender's reports intact. The firing player cannot
- * distinguish a hit, an interception or an empty destination in an unobserved strike. */
-export function missileReportContext(h: HandlerContext, missile: Fleet): HandlerContext {
-  if (!missile.flight?.blindLaunch) return h;
+/** Keep blind strikes unobserved and hide guided endpoints lost behind fog.
+ * The simulation and the defender's reports are unchanged. */
+export function missileReportContext(h: HandlerContext, missile: Fleet, endpointVisible = true): HandlerContext {
+  const blind = missile.flight?.blindLaunch;
+  if (!blind && endpointVisible) return h;
   return {
     ...h,
     emit(type, payload) {
+      const report = payload as Record<string, unknown>;
+      // A guided missile may still reach a fleet that left sight. Neither a
+      // patrol's flash nor a visible gun's trace may locate that fleet.
+      if (!endpointVisible && type === 'missile.burst' && report.owner === missile.owner) return;
+      if (!endpointVisible && type === 'missileDefense.fired')
+        return h.emit(type, { ...report, playerId: report.owner });
       // Both parties receive the diplomatic consequence of an actual hit.
-      if (type === 'diplomacy.changed') h.emit(type, payload);
-      else h.emit(type, { ...(payload as Record<string, unknown>), unobservedBy: missile.owner });
+      if (!blind || type === 'diplomacy.changed') h.emit(type, payload);
+      else h.emit(type, { ...report, unobservedBy: missile.owner });
     },
   };
 }
 
 /** Следующий шаг полёта, если до попадания он ещё успевает. */
 export function scheduleMissileStep(h: HandlerContext, missile: Fleet): void {
-  const step = missileFlightStep(h.ctx);
-  if (missile.flight && h.ctx.now + step < missile.flight.arrivesAt) {
-    h.schedule(h.ctx.now + step, MISSILE_FLIGHT_EVENT, { missileId: missile.id });
+  if (!missile.flight) return;
+  const start = h.state.ordnance?.guidance?.[missile.id]?.launchedAt ?? missile.flight.departedAt;
+  const at = start + nextGameMinute(h.ctx.now - start, hoursToMs(h.ctx, 1));
+  if (at < missile.flight.arrivesAt) {
+    h.schedule(at, MISSILE_FLIGHT_EVENT, { missileId: missile.id });
   }
 }
 
@@ -108,7 +122,7 @@ export function spawnMissile(
     minFlightHours: number;
     blindLaunch?: boolean;
     warhead: number;
-    guidance?: Omit<MissileGuidance, 'origin' | 'speed'>;
+    guidance?: Omit<MissileGuidance, 'origin' | 'speed' | 'launchedAt'>;
   },
 ): Fleet {
   const arrivesAt =
@@ -165,6 +179,7 @@ export function retargetMissile(h: HandlerContext, missile: Fleet, aim: RoadPoin
   const g = h.state.ordnance?.guidance?.[missile.id];
   if (!fl || !g || (fl.to.x === aim.x && fl.to.y === aim.y)) return;
   const from = flightPointAt(fl, h.ctx.now);
+  g.launchedAt ??= fl.departedAt;
   const arrivesAt = h.ctx.now + flightMs(h.ctx, from, aim, g.speed, 0);
   missile.flight = { ...fl, from: { ...from }, to: { ...aim }, departedAt: h.ctx.now, arrivesAt };
   h.schedule(arrivesAt, MISSILE_IMPACT_EVENT, { missileId: missile.id });

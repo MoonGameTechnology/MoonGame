@@ -309,6 +309,16 @@ function fleetSeenHere(f: Fleet): boolean {
   return atNode || !!vision?.engaged.fleets.has(f.id) || !!vision?.seenAt.has(f.id);
 }
 
+/** In solo the host keeps the full guidance, online the projection masks it. */
+export function missileEndpointSeen(missile: Fleet): boolean {
+  if (missile.flight?.endpointHidden) return false;
+  const state = game.world();
+  const targetId = state.ordnance?.guidance?.[missile.id]?.fleetId;
+  if (!targetId) return true;
+  const target = state.fleets[targetId];
+  return !!target && fleetSeen(target);
+}
+
 /** Виден ли бой: его узел опознан ИЛИ в нём дерусь я (или мой блок зрения). */
 export function battleKnown(b: Battle): boolean {
   return known(b.location) || !!vision?.engaged.battles.has(b.id);

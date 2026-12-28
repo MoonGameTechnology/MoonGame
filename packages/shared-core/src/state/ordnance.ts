@@ -1,6 +1,7 @@
 import type { GameData, RocketMineDef } from '../data/schemas';
 import type { Fleet, FleetEdge, GameState, PlayerId, RoadPoint } from './gameState';
 import { defHasTrait } from '../data/traits';
+import { flightPointAt } from './fleetPosition';
 import { isMineFleet, isMissileFleet, MINE_TRAIT } from './minefields';
 import { moduleStarMultiplier } from '../util/loadout';
 
@@ -12,6 +13,8 @@ import { deepClone } from '../util/clone';
 export interface FleetFlight {
   /** Fired at an unidentified planet. Its owner receives no remote combat telemetry. */
   blindLaunch?: true;
+  /** Projection only. The flight ends at the observed position, not at the target. */
+  endpointHidden?: true;
   from: RoadPoint;
   to: RoadPoint;
   departedAt: number;
@@ -81,6 +84,8 @@ export const MISSILE_SALVO = 12;
 export interface MissileGuidance {
   fleetId?: string;
   planetId?: string;
+  /** The minute grid stays anchored to launch even when the target changes course. */
+  launchedAt?: number;
   origin: RoadPoint;
   range: number;
   /** Скорость ракеты в единицах карты за час, без темпа перемещения матча. */
@@ -204,5 +209,15 @@ export function projectOrdnance(view: GameState, state: GameState, viewerId: Pla
     if (!missile?.flight?.blindLaunch) continue;
     if (missile.owner === viewerId) delete view.fleets[id];
     else delete missile.flight.blindLaunch;
+  }
+  // Guidance follows a live fleet even through fog. Once fleet visibility has
+  // been resolved, show the travelled path but no hidden endpoint or ETA.
+  for (const [id, guidance] of Object.entries(state.ordnance?.guidance ?? {})) {
+    if (!guidance.fleetId || view.fleets[guidance.fleetId]) continue;
+    const flight = view.fleets[id]?.flight;
+    if (!flight) continue;
+    flight.to = flightPointAt(flight, state.time);
+    flight.arrivesAt = state.time;
+    flight.endpointHidden = true;
   }
 }

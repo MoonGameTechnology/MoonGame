@@ -1029,7 +1029,6 @@ function project(
   const identify = spied.size ? new Set([...coverage.identify, ...spied]) : coverage.identify;
   const depth = intelDepth(state, viewerId);
   const view = withProjectedSensors(state, viewerId, data) as VisibleState;
-  projectOrdnance(view, state, viewerId);
   // EVT-2 bookkeeping is SERVER-SIDE ONLY. It is keyed by node and priced from what
   // died there, so shipping it would report a battle's toll on worlds the viewer
   // cannot see — including ones they have never scouted. The player learns what they
@@ -1269,6 +1268,7 @@ function project(
     if (seenAtNode(state, viewerId, state.fleets[id]!, identify, data)) continue; // stationed at an identified world
     delete view.fleets[id];
   }
+  projectOrdnance(view, state, viewerId);
   // SHU-6.6: удержание патруля у чужого корабля — намерение, как и у мира выше. Режется у
   // всех оставшихся чужих флотов разом: опознанный, вскрытый шпионом и стоящий в моём бою
   // показывают ангар, но не планы.

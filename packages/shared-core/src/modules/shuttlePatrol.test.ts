@@ -5,7 +5,7 @@
  * Nations): эскадра летит к точке как на удар и висит над ней `patrolHours`, раз в 15
  * минут осматривая круг `patrolRadius`. С SHU-6.18 (резолюция владельца 2026-11-17):
  * нашлась враждебная цель — флот, стоящий или идущий мимо, или чужой вылет, — эскадра
- * бросается на ближайшую полным ударом, как удар приказом, и летит домой на заправку.
+ * бьёт ближайшую полным залпом и продолжает дежурство с учётом перезарядки.
  * Время вышло — домой; `shuttle.recall` возвращает раньше.
  *
  * База — обе её формы (уточнение владельца: «учти наши базы, в виде трюмов»): мир с портом
@@ -212,8 +212,8 @@ function code(s: GameState, a: Action): string | null {
   return r.ok ? null : r.code;
 }
 /** Довести мир до `hours` часов от начала партии — вместе с событиями этого отрезка. */
-function run(s: GameState, hours: number): { state: GameState; events: DomainEvent[] } {
-  const r = kernel.advanceTo(s, { now: hours * H, data });
+function run(s: GameState, hours: number, rules = data): { state: GameState; events: DomainEvent[] } {
+  const r = kernel.advanceTo(s, { now: hours * H, data: rules });
   if (!r.ok) throw new Error('advance failed');
   return { state: r.state, events: r.events };
 }
@@ -294,10 +294,27 @@ describe('SHU-6.2 — приказ патруля', () => {
 });
 
 describe('SHU-6.2 — приёмка кирпича', () => {
+  it.each([false, true])('во время погрузки перехват возможен только свободным звеном (есть второе звено: %s)', spare => {
+    const hangar = [sq('sq:i', 'interceptor', 2)];
+    if (spare) hangar.push(sq('sq:spare', 'interceptor', 2));
+    const s = withRaid(world(hangar));
+    s.planets.Z!.position.y = 50;
+    s.fleets.CV = {
+      id: 'CV', owner: 'p1', location: 'A', movement: null, traits: [],
+      units: [{ unit: 'carrier', count: 1 }],
+    };
+    const loading = apply(s, act('shuttle.load', { fleetId: 'CV', squadronId: 'sq:i' }));
+    const { state, events } = run(apply(loading, raid()), 0.6);
+    expect(payloads(events, 'shuttle.intercepted')).toMatchObject([
+      { baseId: spare ? 'A' : 'CV', baseKind: spare ? 'planet' : 'fleet', downed: 2, damage: 44 },
+    ]);
+    expect(machines(state.fleets.CV?.hangar?.[0]?.units)).toBe(2);
+  });
+
   it('ПЕРЕХВАТЧИК В ПАТРУЛЕ БЬЁТ ЧУЖОЙ УДАР, ПРОХОДЯЩИЙ ЧЕРЕЗ КРУГ', () => {
     // Патруль в точке с 1,5 ч. Налёт уходит в 0,9 ч и дошёл бы до B в 2,7 ч; в круге он с
     // 2 ч, и тик 2,0 бьёт его полным залпом 44 (2 × 22): оба корпуса по 16 сбиты раньше цели,
-    // а патруль летит домой (SHU-6.18).
+    // а патруль остаётся на посту.
     let s = apply(withRaid(world([sq('sq:i', 'interceptor', 2)])), patrol('sq:i'));
     const patrolId = patrolOf(s)!.id;
     s = apply(until(s, 0.9), raid());
@@ -315,6 +332,31 @@ describe('SHU-6.2 — приёмка кирпича', () => {
     expect(patrolOf(state)?.leg).toBe('patrol');
     expect(machines(patrolOf(state)?.units)).toBe(2);
     expect(payloads(events, 'shuttle.repelled')).toHaveLength(0); // уничтоженное звено уже не отвечает
+  });
+
+  it('два встречных налёта делят одну перезарядку патруля даже после загрузки партии', () => {
+    const interceptor = data.units.interceptor!;
+    const rules = { ...data, units: { ...data.units, interceptor: {
+      ...interceptor, stats: { ...interceptor.stats, refuelMinutes: 30 },
+    } } };
+    const s = withRaid(world([sq('sq:i', 'interceptor', 2)]));
+    const port = planet('Z2', 'p2', 150, -160, true);
+    port.hangar = [sq('sq:z2', 'bomber', 2)];
+    s.planets.Z2 = port;
+    s.planets.B2 = planet('B2', 'p1', 150, 20);
+    const first = apply(until(apply(s, patrol('sq:i')), 0.9), raid());
+    const both = apply(first, act('shuttle.strike', {
+      planetId: 'Z2', squadronId: 'sq:z2', targetPlanetId: 'B2',
+    }, 'p2'));
+
+    // В 2:00 оба звена вошли в круг, в 2:15 стрелять по второму ещё рано.
+    const shot = run(both, 2, rules);
+    expect(payloads(shot.events, 'shuttle.intercepted')).toHaveLength(1);
+    const reloading = run(JSON.parse(JSON.stringify(shot.state)), 2.25, rules);
+    expect(payloads(reloading.events, 'shuttle.intercepted')).toHaveLength(0);
+    const ready = run(reloading.state, 2.5, rules);
+    expect(payloads(ready.events, 'shuttle.intercepted')).toHaveLength(1);
+    expect(ready.state.strikes?.map(st => st.id)).toEqual([patrolOf(both)!.id]);
   });
 
   it.each([false, true])('уцелевшее вооружённое звено отвечает патрулю один раз (подбитый патруль: %s)', (wounded) => {
