@@ -30,7 +30,7 @@ import { lossAtPlanet } from './fleetLosses';
 import { clearWorldLabels, drawWorldLabel, haloText } from './mapWorldLabels';
 import { nodeView } from './fogView';
 import { data, hpOfLevel, SECTOR_TYPES, type MapNode } from './game';
-import { paintDeadWorld } from './deadWorldArt';
+import { hasDeadWorldCrystals, paintDeadWorld } from './deadWorldArt';
 import { drawPlanetSurface, surfaceFor, preparePlanetSurfaces } from './planetSurface';
 import { drawInfection } from './infectedSkin';
 import { paintConvergence } from './heroBeam';
@@ -316,6 +316,17 @@ function drawCelestial(
   return true;
 }
 
+function drawPlanetTicks(cx: CanvasRenderingContext2D, c: { x: number; y: number }, radius: number, col: string) {
+  cx.strokeStyle = rgba(col, 0.45);
+  cx.lineWidth = 0.75;
+  cx.beginPath();
+  for (const [dx, dy] of CARDINAL) {
+    cx.moveTo(c.x + dx * (radius - 3), c.y + dy * (radius - 3));
+    cx.lineTo(c.x + dx * (radius + 5), c.y + dy * (radius + 5));
+  }
+  cx.stroke();
+}
+
 function setLabelStyle(cx: CanvasRenderingContext2D, isWorld: boolean, owned: boolean, col: string): void {
   cx.shadowColor = 'rgba(0,0,0,0.85)';
   cx.shadowBlur = fxBlur(3);
@@ -437,7 +448,8 @@ export function drawWorlds(now: number, lod: MapLod): void {
     const mem = memory.get(n.id);
     const view = nodeView({ sector: n.sector, identified: kn, remembered: !!mem });
     const pending = kn && selPlanet !== n.id && (scanAge('worlds', n.id, now) ?? 0) < 0;
-    const chartOnly = s.match.darkFog && view === 'unexplored' && !!surveyed(n.id)?.kind;
+    const survey = s.match.darkFog && view === 'unexplored' ? surveyed(n.id) : undefined;
+    const chartOnly = !!survey?.kind;
     if ((view === 'unexplored' && !chartOnly) || (pending && n.sector !== 'empty')) {
       drawFogMarker(n.id, c, lod);
       continue;
@@ -446,6 +458,7 @@ export function drawWorlds(now: number, lod: MapLod): void {
     // the scan memory, dimmed and still (`decisions/worldLook.ts`, owner 2026-10-23).
     const look = worldLook(p, n.sector, view === 'remembered' ? mem : undefined);
     const { stale, sector } = look;
+    const type = stale ? mem?.environment?.planetType : chartOnly ? survey.planetType : p.planetType;
     const fracture = !stale && sector === 'dead_world' ? fractureAt(n.id, now) : undefined;
     const dim = stale || chartOnly ? STALE_ALPHA : 1;
     cx.globalAlpha = lit * dim;
@@ -648,7 +661,6 @@ export function drawWorlds(now: number, lod: MapLod): void {
     } else if (sector === 'planet') {
       // The visual clock is independent of game speed and freezes on pause/reduced motion.
       const spin = detail > 0 && !stale ? hologramTime + phaseAt(n.x, n.y) * 400 : 0;
-      const type = stale ? mem?.environment?.planetType : chartOnly ? surveyed(n.id)?.planetType : p.planetType;
       const opacity = Math.max(0.65, sphereBloom(lod.scale));
       const surface = surfaceFor(type, s.mapId, n);
       if (!surface || !drawPlanetSurface(cx, col, c.x, c.y, R, spin, opacity, surface))
@@ -656,15 +668,7 @@ export function drawWorlds(now: number, lod: MapLod): void {
       if (type === 'infected_system') drawInfection(cx, c, R, spin, stale ? 0 : hologramTime);
       blitGlow(col, c.x, c.y, R + 7, showOwner ? 0.08 : 0.035);
 
-      // N/E/S/W crosshair ticks
-      cx.strokeStyle = rgba(col, 0.45);
-      cx.lineWidth = 0.75;
-      cx.beginPath();
-      for (const [dx, dy] of CARDINAL) {
-        cx.moveTo(c.x + dx * (R - 3), c.y + dy * (R - 3));
-        cx.lineTo(c.x + dx * (R + 5), c.y + dy * (R + 5));
-      }
-      cx.stroke();
+      drawPlanetTicks(cx, c, R, col);
     } else if (sector === 'rift') {
       // Classic mode retains a compact split-seam marker for the new obstacle.
       cx.save();
@@ -780,9 +784,10 @@ export function drawWorlds(now: number, lod: MapLod): void {
       cx.stroke();
       cx.restore();
     } else if (sector === 'dead_world') {
-      const destroyed = stale ? mem?.environment?.annihilated : p.annihilated;
+      const destroyed = stale ? mem?.environment?.annihilated : !chartOnly && p.annihilated;
       paintDeadWorld(cx, c, deadScale, !!destroyed || !!fracture, fracture?.age,
-        stale || !motionOn() ? 0 : hologramTime / 1000, provincePolygon(n.id), mapView, phaseAt(n.x, n.y));
+        stale || !motionOn() ? 0 : hologramTime / 1000, provincePolygon(n.id), mapView,
+        phaseAt(n.x, n.y), hasDeadWorldCrystals(type, s.mapId, n));
       if (fracture) paintFracture(cx, c, R, fracture.age);
     } else if (['void_station', 'pirate_base', 'neutral_base'].includes(sector)) {
       drawStationArt(c, col, look.buildings, R, stale ? 1 : fortressReadiness(s, fortressFleetId(p.id)));

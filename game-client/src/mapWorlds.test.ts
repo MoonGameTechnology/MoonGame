@@ -936,6 +936,65 @@ describe('REFM-235 — засветка развёртки', () => {
 });
 
 describe('Мёртвый мир — пояс обломков', () => {
+  it('сохраняет рисунок без заданной породы при смене порядка отрисовки и уважает явный тип', async () => {
+    const { hasDeadWorldCrystals } = await import('./deadWorldArt');
+    const sites = Array.from({ length: 100 }, (_, i) => ({ id: 'field_' + i, x: i * 10, y: 20 }));
+    const look = (node: (typeof sites)[number]) =>
+      hasDeadWorldCrystals(undefined, 'ffa-20', node);
+    const crystals = sites.filter(look);
+    expect(crystals.length).toBeGreaterThan(10);
+    expect(crystals.length).toBeLessThan(30);
+    expect([...sites].reverse().filter(look).reverse()).toEqual(crystals);
+    expect(hasDeadWorldCrystals('dead_world', 'ffa-20', crystals[0]!)).toBe(false);
+    expect(hasDeadWorldCrystals('crystalline', 'ffa-20', sites.find(n => !look(n))!)).toBe(true);
+  });
+
+  it('кэширует обычные и кристаллические плиты отдельно для обоих режимов пояса, а после Аннигиляции оставляет красные', async () => {
+    await boot();
+    const { paintDeadWorld } = await import('./deadWorldArt');
+    const sprite = (time: number, crystalline: boolean, red = false) => {
+      const frame = fakeCanvas();
+      paintDeadWorld(frame.ctx, { x: 0, y: 0 }, 1, red, undefined, time, undefined, { k: 1, tx: 0, ty: 0 }, 0, crystalline);
+      return frame.named('drawImage').find(k => k.args[1] === -54)!.args[0];
+    };
+    const frozen = sprite(0, true), moving = sprite(1, true), red = sprite(1, false, true);
+    expect(new Set([sprite(0, false), sprite(1, false), frozen, moving, red]).size).toBe(5);
+    expect(sprite(0, true)).toBe(frozen);
+    expect(sprite(6, true)).toBe(moving);
+    expect(sprite(6, true, true)).toBe(red);
+  });
+
+  it('показывает кристаллы по данным обзора, карты или памяти, без утечки из тумана и без подмены ионной бури', async () => {
+    const { env, worlds, frame, next, fog, node, patchPlanet } = await boot();
+    const dark = env.nodes.find(n => n.sector === 'planet' && !fog.known(n.id) && !fog.memory.has(n.id))!;
+    const visible = node(next.id);
+    env.clock = 0;
+    const draw = (target: MapNode, sector = 'dead_world') => {
+      env.nodes = [{ ...target, sector }];
+      frame.calls.length = 0;
+      worlds.drawWorlds(0, LOD());
+      return frame.named('drawImage').find(k => k.args[1] === -54)?.args[0];
+    };
+    patchPlanet(visible.id, { kind: 'dead_world', planetType: 'crystalline' });
+    const crystal = draw(visible);
+    expect(crystal).toBeDefined();
+    patchPlanet(visible.id, { kind: 'ion_storm' });
+    expect(draw(visible, 'ion_storm')).toBeUndefined();
+    patchPlanet(dark.id, { kind: 'dead_world', planetType: 'crystalline' });
+    expect(draw(dark)).toBeUndefined();
+    env.world = { ...env.world, match: { ...env.world.match, darkFog: true },
+      surveyed: { p1: { [dark.id]: { kind: 'dead_world', at: 0, planetType: 'dead_world' } } } };
+    const plain = draw(dark);
+    expect(plain).toBeDefined();
+    expect(plain).not.toBe(crystal);
+    env.world.surveyed!.p1![dark.id] = { kind: 'dead_world', at: 0, planetType: 'crystalline' };
+    expect(draw(dark)).toBe(crystal);
+    fog.rememberScan([dark.id]);
+    env.world.surveyed = {};
+    patchPlanet(dark.id, { planetType: 'dead_world', annihilated: true });
+    expect(draw(dark)).toBe(crystal);
+  });
+
   it('двигает весь пояс перед плитами и за ними и оставляет разлёт без кольца', async () => {
     await boot();
     const { paintDeadWorld } = await import('./deadWorldArt');

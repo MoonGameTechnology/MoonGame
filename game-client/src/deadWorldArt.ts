@@ -1,9 +1,22 @@
 import { glowOn } from './graphicsPrefs';
+import { worldArtSeed } from './regionalBrush';
 import { smooth } from './roadClash';
 
 type Pair = [number, number];
 type Point = { x: number; y: number };
 type Context = CanvasRenderingContext2D;
+type Material = 'stone' | 'crystal' | 'ember';
+
+// Generated dead worlds often have no surface type. Give about one in five a
+// mineral seam, stable for every viewer and independent of the simulation RNG.
+export function hasDeadWorldCrystals(
+  type: string | undefined,
+  mapId: string | undefined,
+  node: Point & { id: string },
+): boolean {
+  return type === undefined ? worldArtSeed(mapId, node) % 5 === 0 : type === 'crystalline';
+}
+
 const { sin, cos, PI: pi } = Math,
   tau = pi * 2;
 const step = (a: number, b: number, x: number) => smooth((x - a) / (b - a));
@@ -37,9 +50,86 @@ function trace(g: Context, pts: Pair[], end = false) {
   if (end) g.closePath();
 }
 
+// Roots follow either a vertex of the broken edge or an angle on the outer rim.
+// The plates have already moved apart, so the gap and the belt remain independent.
+const degree = pi / 180;
+const violet = ['#342d69', '#5e55b3', '#9e93fa', '#e5deff', '#bec9ff', '#a2a3ff'] as const;
+const blue = ['#213775', '#4c6cc5', '#81bfff', '#e1faff', '#b5e9ff', '#6baaff'] as const;
+type CrystalTone = typeof violet | typeof blue;
+type Cluster = [root: number | Pair, angle: number, height: number, tone: CrystalTone, wide?: boolean];
+const rim = (angle: number) => xy(angle * degree, 19.5);
+const clusters: Cluster[][] = [
+  [
+    [2, 204, 5.8, blue, true], [5, 193, 2.4, violet], [11, 122, 4.7, violet, true],
+    [13, 112, 1.9, blue], [rim(-38), -44, 3.8, violet, true],
+  ],
+  [
+    [2, -61, 2.9, violet], [6, -85, 4.2, blue, true], [10, -104, 2.6, violet],
+    [13, -127, 4.7, violet, true], [rim(119), 118, 2.4, blue],
+  ],
+  [
+    [1, 62, 2.5, violet], [3, 69, 4.2, blue, true], [7, 36, 3.2, violet],
+    [11, -17, 5.1, violet, true], [rim(-119), -117, 2.9, blue], [rim(-170), -156, 3.6, blue, true],
+  ],
+];
+
+function prism(g: Context, x: number, y: number, tilt: number, size: number, aspect: number, tone: CrystalTone) {
+  const [base, side, light, cap, rimLight, glint] = tone;
+  const top: Pair = [0.1, -1], left: Pair = [-1, -0.71], right: Pair = [1, -0.79];
+  const ridge: Pair = [0.06, -0.57], foot: Pair = [-0.84, 0.13];
+  const facet = (color: string, ...points: Pair[]) => {
+    trace(g, points, true);
+    g.fillStyle = color;
+    g.fill();
+  };
+  g.save();
+  g.translate(x, y);
+  g.rotate(tilt * degree);
+  g.scale(size * aspect, size);
+  facet(base, left, top, right, [0.73, 0.14], foot);
+  g.strokeStyle = '#17243d';
+  g.lineWidth = 0.115;
+  g.stroke();
+  facet(side, left, ridge, [0.13, 0.09], foot);
+  facet(light, left, ridge, [-0.14, -0.27], [-0.87, -0.08]);
+  facet(cap, left, top, ridge);
+  facet(light, right, ridge, top);
+  facet(side, right, ridge, [0.1, -0.34]);
+  facet(rimLight, top, [0.72, -0.74], [0.29, -0.83]);
+  facet(rimLight, left, [-0.86, -0.68], [-0.85, 0.06]);
+  facet(glint, ridge, [0.17, -0.55], [0.13, 0.09]);
+  facet(rimLight, left, ridge, [0.06, -0.63]);
+  g.restore();
+}
+
+function drawCrystals(g: Context, plate: number, edge: Pair[], rich: boolean) {
+  for (const [root, angle, height, tone, wide] of clusters[plate]!) {
+    const accent = tone === blue ? violet : blue;
+    g.save();
+    g.translate(...(typeof root === 'number' ? edge[root]! : root));
+    g.scale(height, height);
+    if (rich) {
+      const glow = g.createRadialGradient(0, 0, 0, 0, 0, 1.6);
+      glow.addColorStop(0, tone[5] + 'bb');
+      glow.addColorStop(0.42, tone[1] + '74');
+      glow.addColorStop(1, tone[1] + '00');
+      g.fillStyle = glow;
+      g.fillRect(-2, -2, 4, 4);
+    }
+    g.rotate(angle * degree + pi / 2);
+    if (wide) prism(g, 0.28, 0, 37, 0.62, 0.27, accent);
+    prism(g, -0.23, -0.04, -33, 0.51, 0.29, tone);
+    prism(g, 0, 0, -6, 1, 0.203, tone);
+    if (wide) prism(g, 0.16, 0.05, 12, 0.54, 0.27, accent);
+    prism(g, -0.07, 0.04, -51, 0.32, 0.3, accent);
+    g.restore();
+  }
+}
+
 /** The three plates use the same cuts in reverse order on adjoining faces.
  *  Only an active fracture redraws the plates. Orbiting rocks pass behind and in front. */
-function drawPlates(g: Context, red: boolean, p: number, rich: boolean) {
+function drawPlates(g: Context, material: Material, p: number, rich: boolean) {
+  const red = material === 'ember';
   const [ink, hot, glow, seam, lite, dark, wire] = red ? ember : stone;
   const cuts = red ? [-0.94, 1.5, 2.86] : [-1.42, 0.51, 2.77];
   const ball = red ? 16 : 15;
@@ -194,6 +284,7 @@ function drawPlates(g: Context, red: boolean, p: number, rich: boolean) {
     trace(g, edge);
     stroke(glow, 0.24, 2.55);
     stroke(hot, 0.87, 0.94);
+    if (material === 'crystal') drawCrystals(g, i, edge, rich);
     g.restore();
   }
 
@@ -330,9 +421,9 @@ function belt(g: Context, front: boolean, time: number) {
   g.restore();
 }
 
-const sprites = new Map<number, HTMLCanvasElement>();
-function sprite(red: boolean, rich: boolean, frozenBelt: boolean) {
-  const key = red ? (rich ? 2 : 1) : frozenBelt ? 3 : 0;
+const sprites = new Map<string, HTMLCanvasElement>();
+function sprite(material: Material, rich: boolean, frozenBelt: boolean) {
+  const key = material + (frozenBelt ? '-still' : '') + (rich && material !== 'stone' ? '-glow' : '');
   let image = sprites.get(key);
   if (!image) {
     image = document.createElement('canvas');
@@ -340,7 +431,7 @@ function sprite(red: boolean, rich: boolean, frozenBelt: boolean) {
     const g = image.getContext('2d')!;
     g.setTransform(3, 0, 0, 3, 162, 162);
     if (frozenBelt) belt(g, false, 0);
-    drawPlates(g, red, 2, rich);
+    drawPlates(g, material, 2, rich);
     if (frozenBelt) belt(g, true, 0);
     sprites.set(key, image);
   }
@@ -412,6 +503,7 @@ export function paintDeadWorld(
   poly: Province | undefined,
   view: View,
   seed: number,
+  crystalline = false,
 ): void {
   const p = age === undefined ? 2 : age - 0.84;
   if (p < 0) return;
@@ -420,11 +512,12 @@ export function paintDeadWorld(
   g.translate(c.x, c.y);
   if (poly && poly.length > 2 && scale > 0.55) scatter(g, c, poly, view, scale, red, p, time, seed);
   g.scale(scale, scale);
-  if (red && p < 1.07) drawPlates(g, true, p, rich);
+  if (red && p < 1.07) drawPlates(g, 'ember', p, rich);
   else {
+    const material = red ? 'ember' : crystalline ? 'crystal' : 'stone';
     const moving = !red && time > 0 && scale > 0.55;
     if (moving) belt(g, false, time);
-    g.drawImage(sprite(red, rich, !red && !moving), -54, -54, 108, 108);
+    g.drawImage(sprite(material, rich, !red && !moving), -54, -54, 108, 108);
     if (moving) belt(g, true, time);
   }
   g.restore();
