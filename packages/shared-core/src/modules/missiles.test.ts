@@ -529,6 +529,37 @@ describe('missile launch', () => {
     expect(hit.planets.B!.buildings[0]!.hp).toBe(500);
   });
 
+  it.each([1, 2])('accounts for aircraft on the destroyed hull at impact (%i carriers)', count => {
+    const s = world();
+    const target = s.fleets.target!;
+    target.units = [{ unit: 'carrier', count, hp: (count - 1) * 400 + 50 }];
+    target.hangar = [{
+      id: 'refuelling', units: [{ unit: 'interceptor', count: 3 * count }], readyAt: HOUR,
+    }];
+    const departing = ok(s, 'missile.launch', launch());
+    const hit = advance(departing, missiles(departing)[0]!.flight!.arrivesAt);
+    if (count === 1) expect(hit.state.fleets.target).toBeUndefined();
+    else expect(hit.state.fleets.target!.hangar).toEqual([{
+      id: 'refuelling', units: [{ unit: 'interceptor', count: 3 }], readyAt: HOUR,
+    }]);
+    expect(hit.events.filter(e => e.type === 'shuttle.lost').map(e => e.payload))
+      .toEqual([{ baseKind: 'fleet', baseId: 'target', owner: 'q', count: 3 }]);
+    const later = advance(JSON.parse(JSON.stringify(hit.state)), HOUR);
+    expect(later.events.some(e => e.type === 'shuttle.lost')).toBe(false);
+  });
+
+  it('clears the hangar on the very hit that destroys the last spaceport', () => {
+    const s = world();
+    s.planets.B!.buildings = [{ type: 'spaceport', level: 1, hp: 30 }];
+    s.planets.B!.hangar = [{ id: 'grounded', units: [{ unit: 'interceptor', count: 5 }] }];
+    const start = ok(s, 'missile.launch', { planetId: 'A', squadronId: 'sq:p:1', targetPlanetId: 'B' });
+    const hit = advance(start, missiles(start)[0]!.flight!.arrivesAt);
+    expect(hit.state.planets.B!.buildings).toEqual([]);
+    expect(hit.state.planets.B!.hangar).toEqual([]);
+    expect(hit.events.filter(e => e.type === 'shuttle.lost').map(e => e.payload))
+      .toEqual([{ baseKind: 'planet', baseId: 'B', owner: 'q', count: 5 }]);
+  });
+
   it('launches from a carrier hold as well', () => {
     const s = world();
     s.fleets.carrier = {

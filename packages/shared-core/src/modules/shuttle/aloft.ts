@@ -121,10 +121,13 @@ export function resumeHold(h: HandlerContext, owner: string, squadronId: string)
     delete squad.hold;
     h.emit('shuttle.hold.ended', { owner, baseId: ref.id, baseKind: ref.kind, squadronId, code: why });
   };
-  // Корабль в бою не выпускает — то же правило, что у приказа (`baseFromPayload`).
-  const busy = ref.kind === 'fleet' && h.state.fleets[ref.id]?.battleId ? 'E_FLEET_BUSY' : null;
-  const ready = busy ?? baseBlock(base) ?? squadronReady(h, base, squad);
+  // The carrier's battle or port repairs may end during refuelling. Recheck
+  // them at the known fuel deadline before falling back to hourly retries.
+  const ready = squadronReady(h, base, squad);
   if (typeof ready === 'string') return notNow(ready);
+  if (ref.kind === 'fleet' && h.state.fleets[ref.id]?.battleId) return notNow('E_FLEET_BUSY');
+  const blocked = baseBlock(base);
+  if (blocked) return notNow(blocked);
   const route = patrolCheck(h, base.position, squad, ref.kind === 'planet' ? (hold.at ?? null) : base.position);
   if (typeof route === 'string') return notNow(route);
   // Удержание и правило целей уходят с эскадрой на вылет.
@@ -759,7 +762,7 @@ export function relocateAloft(h: HandlerContext, playerId: string, p: Record<str
   if (strike.leg === 'back' && dest.kind === strike.base.kind && dest.id === strike.base.id) {
     return h.reject('E_BAD_PAYLOAD');
   }
-  const spot = landingSpot(h, playerId, dest, strike.id);
+  const spot = landingSpot(h, playerId, dest, strike);
   if (!spot || spot.room < stacksSize(strike.units, h.ctx.data)) return h.reject('E_NO_CAPACITY');
   const here = strikePosition(strike, h.state, h.ctx.now);
   const to = basePosition(dest, h.state, h.ctx.now);

@@ -69,11 +69,17 @@ export function beachheadOf(
   return state.planets[planetId]?.beachheads?.find((b) => b.owner === owner);
 }
 
-export function setSideUnits(state: GameState, ref: CombatantRef, units: UnitStack[]): void {
+/** Resolve the carried aircraft before a wiped fleet disappears from the world. */
+export type ReconcileFleetHangar = (h: HandlerContext, fleet: Fleet) => void;
+
+function setSideUnits(h: HandlerContext, ref: CombatantRef, units: UnitStack[]): void {
+  const { state } = h;
   switch (ref.kind) {
     case 'fleet': {
       const f = state.fleets[ref.fleetId];
-      if (f) f.units = units;
+      if (!f) return;
+      f.units = units;
+      if (f.hangar?.length) h.capability<ReconcileFleetHangar>('shuttle.resizeHangar')?.(h, f);
       return;
     }
     case 'landing': {
@@ -652,7 +658,7 @@ export function applyDamageToSide(
       : null;
   if (!laid) {
     const { survivors, unspent } = applyDamageCounted(h, units, dmg, data, source);
-    setSideUnits(h.state, ref, survivors);
+    setSideUnits(h, ref, survivors);
     if (site) for (const body of survivors) refreshFortressBody(site, body, data);
     return unspent;
   }
@@ -665,7 +671,7 @@ export function applyDamageToSide(
       ...(!unitHasTrait(data, d.unit, MISSILE_TRAIT) ? { lossCost: costs[index] ?? {} } : {}),
     });
   }
-  setSideUnits(h.state, ref, laid.survivors);
+  setSideUnits(h, ref, laid.survivors);
   return laid.unspent;
 }
 

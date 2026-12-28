@@ -317,6 +317,23 @@ describe('SHU-5.1 — общий трюм', () => {
     expect(fleetHoldFree(done, done.fleets.CR!, data)).toBe(0);
   });
 
+  it.each(['troops', 'aircraft'])('при потере трюма сохраняет место вылета до окончания погрузки %s', kind => {
+    const s = world();
+    s.planets.FOE!.position.x = 10;
+    s.fleets.CR!.units[0]!.count = 2;
+    s.planets.HOME!.hangar![0]!.units[0]!.count = 5;
+    const flying = apply(s, strike('sq:1'));
+    const loading = structuredClone(apply(flying, kind === 'troops' ? loadTroops(5) : loadSquad('sq:9')));
+    // Потерян второй крейсер. Звено сядет через 12 минут, раньше обеих погрузок.
+    loading.fleets.CR!.units[0]!.count = 1;
+    const landed = advance(loading, 0.25);
+    expect(aboard(landed)).toEqual(['sq:1', 'sq:2']);
+    const done = advance(landed, 0.75);
+    expect(done.planets.HOME!.hangar!.map(sq => sq.id)).toEqual(['sq:9']);
+    expect(done.planets.HOME!.garrison[0]?.count).toBe(kind === 'troops' ? 3 : 5);
+    expect(fleetHoldFree(done, done.fleets.CR!, data)).toBe(kind === 'troops' ? 0 : 2);
+  });
+
   it('после потери транспорта погрузка ограничена фактической вместимостью', () => {
     const s = world();
     s.fleets.CR!.units[0]!.count = 2;
