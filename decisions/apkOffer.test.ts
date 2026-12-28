@@ -14,10 +14,17 @@ const UA = {
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36',
 };
 
-const shown = (userAgent: string, maxTouchPoints = 0, insideApk = false) =>
-  apkOfferShown({ insideApk, userAgent, maxTouchPoints });
+const downloadOrigin = 'https://playaverion.com';
+const shown = (userAgent: string, maxTouchPoints = 0, insideApk = false, pageOrigin = downloadOrigin) =>
+  apkOfferShown({ insideApk, userAgent, maxTouchPoints, pageOrigin, downloadOrigin });
 
 describe('кому предлагать «Скачать APK»', () => {
+  it.each(['https://test.playaverion.com', 'https://game.example.org', 'http://playaverion.com',
+    'https://playaverion.com:8443', 'null'])('скрывает APK при загрузке с %s', (origin) => {
+    expect(shown(UA.android, 5, false, origin)).toBe(false);
+    expect(shown(UA.windows, 0, false, origin)).toBe(false);
+  });
+
   it('мобильный браузер Android — да: с телефона APK и качают', () => {
     expect(shown(UA.android, 5)).toBe(true);
   });

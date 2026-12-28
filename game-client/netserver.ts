@@ -499,6 +499,7 @@ const authCfg = configFromEnv(process.env);
 const securityAudit = securityAuditFromEnv(process.env);
 const AUTH = authCfg.auth !== undefined;
 const rewardDelivery = createMetaRewardDelivery({
+  progression: { commanderStore, profileStore },
   career: (snapshot) => profileStore.creditCareer?.(snapshot) ?? Promise.resolve(),
   store: metaEconomyStore, matches: matchStore,
   rewardCorpAt: matchTreasury({ corpStore, userStore }),

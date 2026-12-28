@@ -137,6 +137,27 @@ describe('autoMerge — долетевший флот вливается в св
     );
   });
 
+  it.each(['M', 'R', 'both'])('keeps a compatible retreat order from %s', (side) => {
+    const s = world([fleet('R', 'p1', 'A', [['cruiser', 1]])]);
+    const order = { at: 0.3, to: 'B' };
+    s.autoRetreat = side === 'both' ? { M: order, R: { ...order } } : { [side]: order };
+    const merged = arrive(s).state;
+    expect(merged.fleets.M).toBeUndefined();
+    expect(merged.autoRetreat).toEqual({ R: order });
+  });
+
+  it.each([{ at: 0.4, to: 'B' }, { at: 0.3, to: 'A' }])(
+    'keeps incompatible retreat orders separate until manual merge ($at, $to)', (target) => {
+      const s = world([fleet('R', 'p1', 'A', [['cruiser', 1]])]);
+      s.autoRetreat = { M: { at: 0.3, to: 'B' }, R: target };
+      const arrived = arrive(s).state;
+      expect(arrived.fleets.M?.location).toBe('A');
+      expect(arrived.autoRetreat).toEqual(s.autoRetreat);
+      const merged = ok(kernel.applyAction(arrived, merge('M', 'R'), { ...ctx, now: arrived.time }));
+      expect(merged.state.autoRetreat).toEqual({ R: target });
+    },
+  );
+
   it('recombines proportional hull pools when the second half arrives automatically', () => {
     const s = world([fleet('R', 'p1', 'A', [['cruiser', 1]])]);
     s.fleets.R!.units[0]!.hp = 35;

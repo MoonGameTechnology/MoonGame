@@ -146,6 +146,21 @@ describe('committed match reward evidence', () => {
     }
   });
 
+  it('counts only casualties during war, even if a blind hit starts war and peace follows in the same step', () => {
+    const state = world();
+    state.diplomacy = { 'p1|p2': 'peace' };
+    const death = (count: number) => event('unit.died', {
+      owner: 'p2', unit: 'cruiser', count, killedBy: 'p1', lossCost: { metal: count },
+    });
+    const war = event('diplomacy.changed', { a: 'p2', b: 'p1', stance: 'war', cause: 'missile.impact' });
+    const peace = event('diplomacy.changed', { a: 'p1', b: 'p2', stance: 'peace' });
+    const first = foldMatchRewardProgress(fresh(), state, state, [death(2), war, death(4), peace, death(3)], owners, data)!;
+    expect(first.players[key]!.kills).toBe(4);
+    const next = foldMatchRewardProgress(first, state, world(), [war, death(1)], owners, data)!;
+    expect(next.players[key]!.kills).toBe(5);
+    expect(state.diplomacy).toEqual({ 'p1|p2': 'peace' });
+  });
+
   it('counts enemy bodies once across shared damage, not stacks or one full kill per ally', () => {
     const state = world();
     const next = foldMatchRewardProgress(

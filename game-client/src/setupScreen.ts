@@ -364,6 +364,12 @@ function renderSetupSlots(): void {
   }
   f2 += `</div>`;
   setupFactionsEl.innerHTML = f2;
+  // The host owns network seats. Even hidden solo rows would ask for the map
+  // geometry, which random-spawn matches deliberately do not supply.
+  if (netSetup) {
+    setupSlotsEl.innerHTML = '';
+    return;
+  }
   // Над местами — сколько соперников и одна строка правила; подробности — под «?»
   // (UIX-8.2: инструкция в восемь строк стояла над картой и дублировала подсказки).
   // Team-battle toggle: sides fight as allies. Only meaningful with ≥2 rivals (a 2v2
@@ -523,23 +529,26 @@ function renderSetupCouncil(): void {
 let sciPick: ReturnType<typeof initSciPick>;
 const openSciPick = (): void => sciPick.open();
 
-export function openSetup(from: 'welcome' | 'hub' = 'welcome'): void {
+function prepareSetup(from: 'welcome' | 'hub'): void {
   detach('match creation access', refreshMatchCreation());
   saveSolo();
   if (!game.net()) game.halt();
   setupReturn = from;
-  // Каждый заход начинается ОДИНОЧНЫМ: сетевой режим ставит `openSeatPicker`
-  // сразу после этого вызова. Иначе брошенный сетевой заход утёк бы в следующую
-  // одиночную схватку — тот же довод, что у чистого выбора в `seatJoin.ts`.
+  // Shared reset must not generate a solo map. It would evict the network
+  // preview before the seat picker renders it.
   councilStock.forget();
   netSetup = null;
   stock = 1;
   explore = false;
   botRole = 'ai';
-  layoutSeed = Array.from(crypto.getRandomValues(new Uint32Array(2))).join('-');
   // A cleared network choice must not seed a solo player without a house.
   if (!PLAYABLE_FACTIONS.includes(setupFaction)) setupFaction = 'azure';
   game.stopNetPoll();
+}
+
+export function openSetup(from: 'welcome' | 'hub' = 'welcome'): void {
+  prepareSetup(from);
+  layoutSeed = Array.from(crypto.getRandomValues(new Uint32Array(2))).join('-');
   if (!isCurrentMap(setupMapId)) setupMapId = DEFAULT_MAP_ID;
   setupSlots = freshSetupSlots();
   setupTeams = false; // a fresh setup opens on the classic free-for-all
@@ -556,6 +565,10 @@ export function openSetup(from: 'welcome' | 'hub' = 'welcome'): void {
   // stays one tap away — the ×1 chip.
   const savedSpeed = Number(readLocal('void.setupSpeed'));
   setupSpeed = SETUP_SPEEDS.includes(savedSpeed) ? savedSpeed : 10;
+  showSetup();
+}
+
+function showSetup(): void {
   game.showConnect(false);
   setupEl.style.display = 'flex';
   $('setup-start').style.display = '';
@@ -626,22 +639,21 @@ export function prepareGuidedSetup(): void {
   setupTeams = false;
 }
 
-/** Сетевой вход (ENTRY-2): экран уже открыт `openSetup('hub')`, карта и места пришли от
- *  сервера. Опрос мест заводит вызывающий. */
+/** Сетевой вход (ENTRY-2). Сразу открываем экран с картой и местами сервера. */
 export function enterNetSetup(matchId: string, mapId: MapId | undefined, offer: EntryOffer, seed?: string, randomSpawn = false,
   terms?: import('../../packages/protocol/src/index').MatchSummary['entryTerms']): void {
+  prepareSetup('hub');
   $('setup-terms').textContent = terms ? `×${terms.speed} · ${matchTerms(terms)}` : '';
   layoutSeed = seed;
-  setupMapId = mapPreset(mapId).id;
+  setupMapId = mapId && isCurrentMap(mapId) ? mapId : mapPreset(mapId).id;
   netSetup = { matchId, offer, randomSpawn };
   setupScientists = ['overseer'];
-  councilStock.forget();
   refreshCouncil();
   if (!setupHouseIds().includes(setupFaction)) setupFaction = '';
   // Стартовый мир не подставляем: правило 4 `entrySetup.ts` — кнопка заперта, пока
   // игрок сам не ткнул в свободный мир. Иначе выбор превратился бы в пожелание.
   setupStart = '';
-  renderSetup();
+  showSetup();
 }
 
 export function closeSetup(): void {

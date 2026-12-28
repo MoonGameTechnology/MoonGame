@@ -12,6 +12,7 @@
  * - бой, высадка штурмом, не прибыл в узел (курс, стоянка на дороге/развилке);
  * - орудия крепости (`immobile`, FORT-5.4) и мины — это не флоты игрока;
  * - два героя в одном флоте («один герой на флот»);
+ * - разные пороги или точки автоматического отступления у двух флотов;
  * - цепочка приказов (`state.orders`) у любой стороны — её ведёт драйвер по id флота;
  * - намерение `mergeInto`, которое ещё не созрело (бой/высадка приостановили его);
  * - флоты NPC-мест (жители, пираты, место Роя в PvE): сценарий узнаёт их по id
@@ -45,7 +46,7 @@ export const autoMergeModule: GameModule = {
   id: 'auto-merge',
   // 1.0.1: merged fleets retain bombardment and auto-assault orders.
   // 1.0.2: слияние сохраняет часы кораблей и поздний срок залпа (`inheritFleetClocks`).
-  version: '1.0.6',
+  version: '1.0.7',
   setup(api) {
     api.on('fleet.arrived', (event, h) => {
       const p = event.payload as { fleetId?: unknown; at?: unknown };
@@ -55,11 +56,14 @@ export const autoMergeModule: GameModule = {
       const owner = arrived.owner;
       if (h.state.players[owner]?.npc || owner === h.state.pve?.npcPlayerId) return;
       const hero = !!heroByFleet(h.state, arrived.id);
+      const retreat = h.state.autoRetreat?.[arrived.id];
       for (const id of Object.keys(h.state.fleets).sort()) {
         const into = h.state.fleets[id];
         if (!into || id === arrived.id || into.owner !== arrived.owner) continue;
         if (!idleAt(h, into, p.at)) continue;
         if (hero && heroByFleet(h.state, id)) continue;
+        const other = h.state.autoRetreat?.[id];
+        if (retreat && other && (retreat.at !== other.at || retreat.to !== other.to)) continue;
         fuseFleets(h, arrived.id, id, arrived.owner);
         return;
       }

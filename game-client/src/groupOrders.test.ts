@@ -212,6 +212,38 @@ describe('REFM-228 — курс группой', () => {
 });
 
 describe('REFM-228 — штурм группой', () => {
+  it.each(['lost', 'transferred'])('cancels war when the last fleet is %s', async (outcome) => {
+    const { go, env, fleet, foe } = await boot();
+    const prompt = fakePrompt();
+    go.tryAssaultGroup([fleet.id], foe.id);
+    expect(go.warPrompt?.blockers).toEqual(['p2']);
+    const fleets = { ...env.world.fleets };
+    if (outcome === 'lost') delete fleets[fleet.id];
+    else fleets[fleet.id] = { ...fleet, owner: 'p2' };
+    env.world = { ...env.world, fleets };
+    const before = env.world;
+    go.confirmWarPrompt();
+    expect(env.world).toBe(before);
+    expect(getStance(env.world, 'p1', 'p2')).toBe('peace');
+    expect(prompt.shown()).toBe(false);
+    expect(go.warPrompt).toBeNull();
+    expect(env.notes).toEqual([['✖ ' + t('err.no-fleet'), foe.id]]);
+  });
+
+  it('only surviving fleets receive the confirmed assault', async () => {
+    const { go, env, fleet, foe } = await boot();
+    fakePrompt();
+    addFleet(env, fleet, 'extra');
+    go.tryAssaultGroup(['extra', fleet.id], foe.id);
+    expect(go.warPrompt?.fleetIds).toEqual(['extra', fleet.id]);
+    env.world.fleets.extra!.owner = 'p2';
+    go.confirmWarPrompt();
+    expect(getStance(env.world, 'p1', 'p2')).toBe('war');
+    expect(env.world.orders?.[fleet.id]?.steps.at(-1)?.kind).toBe('assault');
+    expect(env.world.orders?.extra).toBeUndefined();
+    expect(env.notes.filter(([text]) => text.startsWith('✖'))).toEqual([]);
+  });
+
   it('мир мирного игрока: окно войны о штурме, владелец цели среди виновников', async () => {
     const { go, env, foe, fleet } = await boot();
     const prompt = fakePrompt();

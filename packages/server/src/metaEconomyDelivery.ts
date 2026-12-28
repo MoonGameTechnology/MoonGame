@@ -9,9 +9,11 @@ import {
 } from './metaEconomyObservation';
 import type { MatchRewardFacts } from './metaEconomy';
 import type { MetaEconomyStore } from './metaEconomyStore';
-import type { MatchSnapshot, MatchStore } from './store';
+import type { CommanderStore, MatchSnapshot, MatchStore } from './store';
 import { commitMatch } from './matchCommit';
-import type { SeatAccounts } from './commanderCredit';
+import { creditCommanderXp, type SeatAccounts } from './commanderCredit';
+import { creditProfileMatch } from './profileCredit';
+import type { ProfileStore } from './profileStore';
 import type { MetaEconomyCatalog } from './metaEconomyCatalog';
 import { finalRewardFacts, finalRewardReason } from './matchRewardFacts';
 import { currentSeatAccount } from './playerCareer';
@@ -100,6 +102,8 @@ export interface MetaRewardDeliveryDeps {
   stageCount: number;
   /** Independent idempotent career projection, retried by the same bounded sweep. */
   career?(snapshot: MatchSnapshot): Promise<void>;
+  /** Retry independent durable credits after a crash between save and settlement. */
+  progression?: { commanderStore: Pick<CommanderStore, 'creditMatch'>; profileStore: ProfileStore };
   participation?: Participation;
   /** Season XP for one UTC day of the account's own orders (idempotent per account+day). */
   activeDay?(accountId: string, day: number, matchId: string): Promise<{ ok: boolean; code?: string }>;
@@ -140,6 +144,31 @@ async function canRewardLike(
   return reason === 'active' || reason === 'eliminated';
 }
 
+// Live hosts already credit on completion. On restart only the bounded sweep
+// sees ended rooms. Both credits have independent, transactional receipts.
+async function recoverProgression(
+  snapshot: MatchSnapshot,
+  seats: Record<string, string>,
+  stores: NonNullable<MetaRewardDeliveryDeps['progression']>,
+  onError: MetaRewardDeliveryDeps['onError'],
+): Promise<void> {
+  const { matchId, state } = snapshot;
+  const owners = snapshot.career?.owners;
+  // A reused login must not inherit another pilot's recorded tenure. Older
+  // snapshots without career tracking still use the host's durable seat resolver.
+  const verified = Object.fromEntries(Object.entries(seats).filter(([id, account]) => {
+    const seat = state.players[id];
+    return seat?.seated && !seat.npc &&
+      (!owners?.[id] || currentSeatAccount(state, owners, id) === account);
+  }));
+  const resolve = async () => verified;
+  const results = await Promise.allSettled([
+    creditCommanderXp(stores.commanderStore, resolve, matchId, state.match.rewards),
+    creditProfileMatch(stores.profileStore, resolve, matchId, state),
+  ]);
+  for (const result of results) if (result.status === 'rejected') onError(result.reason);
+}
+
 /** Saved snapshots are the durable delivery source. Baselines and issued fact
  *  envelopes are persisted before settlement: a crash in between leaves retryable
  *  facts, never an already-consumed reward claim. Nothing is sent by the client. */
@@ -159,7 +188,7 @@ export function createMetaRewardDelivery(deps: MetaRewardDeliveryDeps): {
   let timer: ReturnType<typeof setInterval> | undefined;
   let scanning: Promise<void> | undefined;
   const inflight = new Map<string, Promise<void>>();
-  const deliver = async (snapshot: MatchSnapshot): Promise<void> => {
+  const deliver = async (snapshot: MatchSnapshot, recovering = false): Promise<void> => {
     const { state, matchId } = snapshot;
     if (isPrivateMatch(matchId)) return;
     // Sector Zero runs are client-local and never delivered by either host.
@@ -169,6 +198,9 @@ export function createMetaRewardDelivery(deps: MetaRewardDeliveryDeps): {
       try { await deps.career(snapshot); } catch (error) { deps.onError(error); }
     }
     const seats = await deps.seats(matchId)();
+    if (recovering && deps.progression && snapshot.status === 'ended' &&
+        state.match.status === 'ended' && state.match.rewards)
+      await recoverProgression(snapshot, seats, deps.progression, deps.onError);
     const metrics = (player: string, baseline?: EconomyObservation) =>
       seatMetrics(snapshot, player, baseline ?? observation(state, player), thresholds);
     const ledger = snapshot.matchRewardProgress;
@@ -362,7 +394,7 @@ export function createMetaRewardDelivery(deps: MetaRewardDeliveryDeps): {
       for (const matchId of ids) {
         try {
           const snapshot = await deps.matches.load(matchId);
-          if (snapshot) await deliver(snapshot);
+          if (snapshot) await deliver(snapshot, true);
         } catch (error) {
           deps.onError(error);
         }

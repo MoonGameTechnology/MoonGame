@@ -1,6 +1,7 @@
 import {
   getStance,
   medalsOf,
+  pairKey,
   type DomainEvent,
   type GameData,
   type GameState,
@@ -117,10 +118,20 @@ export function foldMatchRewardProgress(
       count(after.match.scores[player]?.total),
     );
   }
+  // A blind impact can declare war immediately before damage, and a later
+  // event in this very batch may end it. Neither endpoint describes every loss.
+  const hostility = new Map<string, boolean>();
   for (const event of events) {
     if (!event.payload || typeof event.payload !== 'object' || Array.isArray(event.payload))
       continue;
     const p = event.payload as Record<string, unknown>;
+    if (event.type === 'diplomacy.changed') {
+      const { a, b, stance } = p;
+      if (typeof a === 'string' && typeof b === 'string' && a !== b &&
+          (stance === 'war' || stance === 'peace' || stance === 'pact' || stance === 'alliance'))
+        hostility.set(pairKey(a, b), stance === 'war');
+      continue;
+    }
     if (
       event.type === 'combat.round' &&
       typeof p.battleId === 'string' &&
@@ -167,8 +178,9 @@ export function foldMatchRewardProgress(
     const counts = allocate(count(p.count), shares);
     shares.forEach(([player], i) => {
       const row = rows.get(player);
-      if (row && getStance(before, player, victim.id) === 'war')
-        row.kills = add(row.kills, counts[i]!);
+      if (!row) return;
+      const atWar = hostility.get(pairKey(player, victim.id)) ?? (getStance(before, player, victim.id) === 'war');
+      if (atWar) row.kills = add(row.kills, counts[i]!);
     });
   }
   for (const [player, row] of rows) {

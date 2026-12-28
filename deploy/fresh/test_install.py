@@ -35,8 +35,77 @@ class Installer(unittest.TestCase):
         stack.enter_context(patch.object(install, 'call', side_effect=run))
         self.revision = 'a' * 40
 
-    def setup_answers(self, registry='', apk='', confirm='game.example.com'):
-        self.inp.side_effect = ['game.example.com', '', '', 'post@example.com', '', registry, apk, confirm]
+    def setup_answers(self, registry='', apk='', confirm=None):
+        host = 'playaverion.com' if apk else 'game.example.com'
+        self.inp.side_effect = [host, '', '', 'post@example.com', '', registry,
+                                *([apk] if apk else []), confirm or host]
+
+    def test_independent_site_skips_release_token_and_warns(self):
+        self.setup_answers()
+        install.store_settings(self.revision)
+        self.assertIn('playaverion.com', self.stdout.getvalue())
+        self.assertIn('QR', self.stdout.getvalue())
+        self.assertFalse(install.APK.parent.exists())
+        self.key.assert_called_once()
+
+    def test_draft_failure_never_publishes_an_incomplete_job(self):
+        write = install.private_write
+        for fail in ['revision', 'server.env', 'registry.env', 'apk-token']:
+            def interrupted(path, data):
+                if path.name == fail:
+                    raise OSError('fixture')
+                write(path, data)
+            self.setup_answers('reader', 'да')
+            with patch.object(install, 'private_write', side_effect=interrupted), self.assertRaises(OSError):
+                install.store_settings(self.revision)
+            self.assertEqual(list(self.tmp.iterdir()), [])
+        self.setup_answers('reader', 'да')
+        install.store_settings(self.revision)
+        self.assertTrue((install.STATE/'server.env').is_file())
+
+    def stage_interrupted_job(self):
+        self.setup_answers('reader', 'да')
+        with patch.object(install, 'finish_settings', side_effect=OSError), self.assertRaises(OSError):
+            install.store_settings(self.revision)
+        return (install.WORK/'settings'/'server.env').read_bytes()
+
+    def test_resume_before_and_after_token_publication_preserves_keys(self):
+        original = self.stage_interrupted_job()
+        with patch.object(install, 'require_space'), patch.object(install, 'retry_access'):
+            with self.assertRaises(SystemExit):
+                install.resume_settings('b' * 40)
+            self.inp.side_effect = ['да', 'да']
+            with patch.object(install, 'private_write', side_effect=OSError), self.assertRaises(OSError):
+                install.resume_settings(self.revision)
+            self.assertFalse(install.APK.parent.exists())
+            install.publish_apk_token(install.WORK/'apk-token')
+            token_inode = install.APK.stat().st_ino
+            install.resume_settings(self.revision)
+            self.assertEqual(token_inode, install.APK.stat().st_ino)
+            self.assertEqual(original, (install.STATE/'server.env').read_bytes())
+            self.assertTrue((install.STATE/'registry.env').is_file())
+            self.assertFalse((install.WORK/'apk-token').exists())
+            self.assertFalse((install.WORK/'settings').exists())
+            self.assertEqual(self.commands, [])
+            (install.WORK/'complete').touch()
+            with self.assertRaises(SystemExit):
+                install.resume_settings(self.revision)
+
+    def test_no_adoption_of_foreign_state_or_mismatched_token(self):
+        self.stage_interrupted_job()
+        install.APK.parent.mkdir(mode=0o700)
+        install.APK.write_text('other')
+        install.APK.chmod(0o600)
+        with self.assertRaises(SystemExit):
+            install.finish_settings()
+        self.assertEqual(install.APK.read_text(), 'other')
+        self.assertFalse(install.STATE.exists())
+        install.STATE.mkdir()
+        (install.STATE/'server.env').write_text('existing')
+        with self.assertRaises(SystemExit):
+            install.finish_settings()
+        self.assertEqual((install.STATE/'server.env').read_text(), 'existing')
+        self.assertEqual(self.commands, [])
 
     def test_domain_and_input(self):
         self.assertEqual(install.domain('GAME.EXAMPLE.org'), 'game.example.org')

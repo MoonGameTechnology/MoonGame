@@ -7,10 +7,8 @@
  * пришли диалог «Заменить сохранённую партию?» и честное ожидание старта, копии тихо
  * разошлись с игрой. Здесь этот путь описан один раз — и знает оба факта:
  *
- *  1. **Игра готова не тогда, когда видна разметка.** Карточка входа статична и видна
- *     сразу, а обработчики появляются, только когда `bootstrap.ts` снимет
- *     `body.app-starting`. Тап раньше — тап в пустоту. {@link waitForApp} ждёт именно
- *     этот сигнал, а при сбое запуска падает сразу с кодом экрана ошибки, не таймаутом.
+ *  1. Карточка входа появляется до загрузки обработчиков. {@link waitForApp}
+ *     ждёт явного сигнала `body.app-ready` и сообщает код при сбое запуска.
  *  2. **Второй запуск соло спрашивает про сохранение.** {@link enterSkirmish}
  *     подтверждает диалог, если он пришёл, и не ждёт его, если его нет.
  *
@@ -79,7 +77,8 @@ export async function instrumentedGame(hooks, { page = 'void-dominion.html', sim
   const bundle = await build({
     plugins: [fogBridge],
     stdin: {
-      contents: LIFT_BOOT_VEIL + platform + readFileSync('game-client/src/main.ts', 'utf8') + hooks,
+      contents: LIFT_BOOT_VEIL + platform + readFileSync('game-client/src/main.ts', 'utf8') + hooks +
+        "\n;document.body.classList.add('app-ready');",
       resolveDir: process.cwd() + '/game-client/src',
       loader: 'ts',
     },
@@ -128,8 +127,8 @@ export async function serve(routes, { fallback } = {}) {
 }
 
 /**
- * Дождаться, пока игра РЕАЛЬНО готова отвечать на нажатия: `bootstrap.ts` снимает
- * `app-starting` после импорта игры. Сбой запуска — сразу ошибка с кодом экрана.
+ * До импорта bootstrap класс `app-starting` тоже отсутствует. Ждём окончания
+ * запуска игры или кода ошибки на экране.
  */
 export async function waitForApp(page, { timeout = 15000 } = {}) {
   const state = await page.waitForFunction(
@@ -138,7 +137,7 @@ export async function waitForApp(page, { timeout = 15000 } = {}) {
       if (!body) return false;
       if (body.classList.contains('app-startup-failed'))
         return { failed: document.getElementById('startup-code')?.textContent ?? '?' };
-      return body.classList.contains('app-starting') ? false : { failed: null };
+      return body.classList.contains('app-ready') ? { failed: null } : false;
     },
     undefined,
     { timeout },

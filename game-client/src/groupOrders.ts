@@ -492,19 +492,25 @@ export function confirmWarPrompt(): void {
     playerOrder(wp.shuttle.action);
     return;
   }
-  if (wp.assault && game.world().planets[wp.destId]?.owner === ME) return;
+  // За время диалога флот мог погибнуть, объединиться или сменить владельца.
+  // До первого объявления войны заново собираем состав и путь только для оставшихся.
+  const s = game.world();
+  if (wp.assault && s.planets[wp.destId]?.owner === ME) return;
+  const own = livingFleets(wp.fleetIds).filter(f => f.owner === ME);
+  if (!own.length) return game.note('✖ ' + errText('E_NO_FLEET'), wp.destId);
+  const fleetIds = wp.assault || wp.edge ? own.map(f => f.id) : moveMovers(own, wp.destId);
+  if (!fleetIds.length) return;
   const target = wp.edge ? { toEdge: wp.edge } : { to: wp.destId };
-  const blockers = collectBlockers(wp.fleetIds, id => courseBlockers(game.world(), id, target, ctx(game.world().time).config, scoutPassageEnabled() ? data : undefined));
-  const owner = knownOwner(game.world(), ME, wp.destId);
-  if (wp.assault && owner && owner !== ME && getStance(game.world(), ME, owner) !== 'war' && !blockers.includes(owner)) blockers.push(owner);
+  const blockers = collectBlockers(fleetIds, id => courseBlockers(s, id, target, ctx(s.time).config, scoutPassageEnabled() ? data : undefined));
+  const owner = knownOwner(s, ME, wp.destId);
+  if (wp.assault && owner && owner !== ME && getStance(s, ME, owner) !== 'war' && !blockers.includes(owner)) blockers.push(owner);
   if (blockers.some(id => !wp.blockers.includes(id))) {
-    warPrompt = { ...wp, blockers };
+    warPrompt = { ...wp, fleetIds, blockers };
     return renderWarPrompt();
   }
-  wp.blockers = blockers;
   // Порядок шагов держит `warOrders.ts` (REFM-59): все объявления войны идут ПЕРВЫМИ,
   // иначе приказ упрётся в те же запертые лейны и будет отвергнут ядром.
-  for (const step of warConfirmPlan(wp)) {
+  for (const step of warConfirmPlan({ ...wp, fleetIds, blockers })) {
     if (step.kind === 'declare-war') { if (!playerOrder(declareWar(ME, step.on))) return; }
     else if (step.kind === 'assault') dispatchAssault([...step.fleetIds], step.destId, wp.assaultDeparture);
     else if (step.kind === 'move-edge')

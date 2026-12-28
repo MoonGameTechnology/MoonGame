@@ -338,7 +338,6 @@ describe('REFM-212 — что уезжает в матч', () => {
 
   it('«Назад» с сетевого экрана гасит опрос мест', async () => {
     const { screen, env } = await boot();
-    screen.openSetup('hub');
     screen.enterNetSetup('m1', 'nexus', entryOffer([]));
     const before = env.polls;
     el('setupcancel').click();
@@ -366,9 +365,35 @@ describe('REFM-212 — двери гида и сети', () => {
     expect(setup.scientists).toEqual(['overseer', 'polymath']);
   });
 
+  it('opens the supplied map directly and keeps it through seat polls', async () => {
+    const { screen, env } = await boot();
+    const catalog = await import('./mapCatalog');
+    const galaxy = await import('./galaxyGenerator');
+    const seed = 'test-ffa';
+    const map = galaxy.generateGalaxy('ffa-20', seed);
+    const supplied = catalog.primeLayout('ffa-20', seed, map);
+    const generate = vi.spyOn(galaxy, 'generateGalaxy');
+    try {
+      const offer = entryOffer([seat('p1', supplied.starts[0]!, false)]);
+      screen.enterNetSetup('m1', 'ffa-20', offer, seed);
+      expect([env.halts, env.polls, env.connect]).toEqual([1, 1, [false]]);
+      expect(screen.setupEl.style.display).toBe('flex');
+      screen.updateNetOffer('m1', offer);
+      expect(catalog.mapPreset('ffa-20', seed)).toBe(supplied);
+      expect(generate).not.toHaveBeenCalled();
+
+      // A hidden map needs no fallback. A visible map with another seed does.
+      screen.enterNetSetup('m2', 'ffa-20', offer, 'hidden', true);
+      expect(generate).not.toHaveBeenCalled();
+      screen.enterNetSetup('m3', 'ffa-20', offer, 'other');
+      expect(generate).toHaveBeenCalledExactlyOnceWith('ffa-20', 'other');
+    } finally {
+      generate.mockRestore();
+    }
+  }, 60_000);
+
   it('сетевой вход: карта и места от сервера, вход заперт до свободного мира', async () => {
     const { screen, env } = await boot();
-    screen.openSetup('hub');
     // Мир, который одиночный заход выбрал сам (`NEXUS[0]`), свободен — но выбора за игрока
     // сетевой вход не делает: кнопка заперта, пока он не ткнёт в мир сам.
     screen.enterNetSetup(
@@ -406,7 +431,6 @@ describe('REFM-212 — двери гида и сети', () => {
 
   it('повтор после отказа сохраняет выбранную планету и не отправляет два входа сразу', async () => {
     const { screen, env } = await boot();
-    screen.openSetup('hub');
     const offer = entryOffer([seat('p1', NEXUS[0]!, false)]);
     screen.enterNetSetup('m1', 'nexus', offer);
     tap('setupmap', { 'data-cand': NEXUS[0]! });
@@ -425,7 +449,6 @@ describe('REFM-212 — двери гида и сети', () => {
 
   it('случайный старт сохраняет выбор фракции и учёного и не требует выбора мира', async () => {
     const { screen, env } = await boot();
-    screen.openSetup('hub');
     const offer = entryOffer([seat('p1', NEXUS[0]!, false)]);
     screen.enterNetSetup('m1', 'nexus', offer, undefined, true);
     screen.updateNetOffer('m1', entryOffer([seat('p1', NEXUS[0]!, true)]));
@@ -465,7 +488,6 @@ describe('REFM-212 — двери гида и сети', () => {
 
   it('исчезнувший дом очищается при опросе, а свободный выбранный мир сохраняется', async () => {
     const { screen, env } = await boot();
-    screen.openSetup('hub');
     screen.enterNetSetup('m1', 'nexus', entryOffer([
       seat('p1', NEXUS[0]!, false),
       { ...seat('p2', NEXUS[1]!, false), faction: 'crimson' },
@@ -484,7 +506,6 @@ describe('REFM-212 — двери гида и сети', () => {
 
   it('ответ опроса другой сессии не заменяет текущий выбор', async () => {
     const { screen, env } = await boot();
-    screen.openSetup('hub');
     screen.enterNetSetup('m2', 'nexus', entryOffer([seat('p1', NEXUS[0]!, false)]));
     tap('setupmap', { 'data-cand': NEXUS[0]! });
     screen.updateNetOffer('m1', entryOffer([seat('p2', NEXUS[1]!, true)]));
@@ -495,7 +516,6 @@ describe('REFM-212 — двери гида и сети', () => {
 
   it('опрос: занятый выбранный мир сбрасывает выбор; опоздавший ответ отбрасывается', async () => {
     const { screen } = await boot();
-    screen.openSetup('hub');
     screen.enterNetSetup('m1', 'nexus', entryOffer([seat('p2', NEXUS[1]!, false)]));
     tap('setupmap', { 'data-cand': NEXUS[1]! });
     screen.updateNetOffer(
@@ -547,7 +567,6 @@ describe('UIX-16.1 — карта стартов', () => {
 
   it('сетевая партия: занятый мир — цветом соперника и с пометкой, в легенде «Занято»', async () => {
     const { screen } = await boot();
-    screen.openSetup('hub');
     screen.enterNetSetup(
       'm1',
       'duel-1',
@@ -620,9 +639,11 @@ describe('REFM-212 — стык с main.ts: двери вместо присво
     ).toBeGreaterThan(door);
   });
 
-  it('сетевой вход открывает экран, затем ставит сетевой режим; опрос отдаёт места владельцу', () => {
-    expect(body('openSeatPicker', JOIN)).toMatch(
-      /openSetup\('hub'\);[^\n]*\n\s+enterNetSetup\(matchId, body\.mapId, offer, body\.layoutSeed, body\.randomSpawn, body\.entryTerms\);/,
+  it('сетевой вход открывает экран без одиночной карты, опрос обновляет места', () => {
+    const picker = body('openSeatPicker', JOIN);
+    expect(picker).not.toContain('openSetup(');
+    expect(picker).toContain(
+      'enterNetSetup(matchId, body.mapId, offer, body.layoutSeed, body.randomSpawn, body.entryTerms);',
     );
     expect(body('startNetSetupPoll', JOIN)).toContain(
       'updateNetOffer(matchId, entryOffer(body.seats ?? [], body.houses));',
