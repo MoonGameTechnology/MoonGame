@@ -49,6 +49,10 @@ die() {
 
 [ "$(id -u)" = 0 ] || die "запускать от root: sudo bash $0"
 [ "$SERVICE_USER" = root ] || die E_DEPLOY_PRIVILEGED_USER
+if [[ ${1:-} == --fresh ]]; then
+  [[ $# == 2 && $STATE_DIR == /var/lib/moongame && $INSTALL_DIR == /opt/moongame-ops ]] || die E_FRESH_INSTALL
+  [[ -f /var/lib/averion-fresh/host && ! -e /var/lib/averion-fresh/complete ]] || die E_FRESH_PHASE
+fi
 if [ -e "$STATE_DIR/current" ] && [ "$(stat -c %u "$STATE_DIR")" != 0 ]; then
   die E_DEPLOY_MIGRATION_REQUIRED
 fi
@@ -149,6 +153,12 @@ as_service bash -c '. "$1"; production_preflight "$2"' _ "$HERE/production-prefl
 as_service rm -f "$STATE_DIR/prepared-release" "$STATE_DIR/prepared-image"
 as_service bash "$HERE/autoupdate.sh" --prepare-bootstrap \
   || die "подготовка подписанного релиза не прошла; работающий стек не остановлен"
+
+# Empty-host installs must provision roles and the auth database with this
+# exact verified pair, before the normal update path attempts its first migration.
+if [[ ${1:-} == --fresh ]]; then
+  bash "$HERE/fresh/provision.sh" "$2"
+fi
 
 # ---- 3. первая выкатка ----
 # Прежний юнит держит `docker compose up` на ЛОКАЛЬНОЙ сборке и с Restart=always: оставь
