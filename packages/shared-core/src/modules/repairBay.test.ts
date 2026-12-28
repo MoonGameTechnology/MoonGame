@@ -149,6 +149,27 @@ describe('SHU-5.4 — ремонтный ангар', () => {
     expect(advance(world(hurt(false)), 4).fleets.CR?.hangar?.[0]?.damage).toBe(5);
   });
 
+  it.each([1, 3600])('repairs carried aircraft after the bay delay, independently of dock maintenance at ×%i', timeScale => {
+    const tick = (state: GameState, minutes: number) => {
+      const r = kernel.advanceTo(state, { now: minutes * HOUR / 60 / timeScale, data, config: { timeScale } });
+      if (!r.ok) throw new Error(r.code);
+      return r.state;
+    };
+    const damage = (s: GameState) => s.fleets.CR!.hangar![0]!.damage;
+    const s = world(cruiser('A', true, {
+      lastDamagedAt: 0, lastCombatExitAt: 10 * HOUR / 60 / timeScale,
+      hangar: [{ id: 'sq:1', units: [{ unit: 'striker', count: 1 }], damage: 5 }],
+    }));
+    s.time = s.fleets.CR!.lastCombatExitAt!;
+    const ready = tick(s, 30);
+    expect(damage(ready)).toBeCloseTo(5 - 1 / 3, 9);
+    for (const start of [s, ready]) {
+      const after = tick(start, 70);
+      expect(damage(after)).toBeCloseTo(5 - 1 - 0.5 * 2 / 3, 9);
+      expect(hull(after)).toBeCloseTo(50 + 10 + 5 * 2 / 3, 9);
+    }
+  });
+
   it('в данных игры модуль стоит во вспомогательном слоте и чинит 2,5%/ч', () => {
     const shipped = JSON.parse(
       readFileSync(new URL('../../../../data/modules.json', import.meta.url), 'utf8'),

@@ -34,7 +34,8 @@ import {
   strikeSpeed,
   turnHome,
 } from './flight';
-import { dockHullRate, fleetHangarRepairRate } from '../../util/repair';
+import { dockHullRate, fleetHangarRepairRate, poolRestored } from '../../util/repair';
+import { recoveryHours } from '../../util/moduleCycles';
 import { fleetPositionAt } from '../../state/fleetPosition';
 import { forkSiteInBattle } from '../../state/forkSite';
 import { fleetHangarCapacity, hangarSize, hangarUsed, shuttleBayAt, squadronDurability, squadronReach, squadronSize, trimHangar } from '../../state/shuttle';
@@ -331,13 +332,13 @@ export function registerBaseUpkeep(api: ModuleSetupApi): void {
     const hours = ((to - from) / MS_PER_HOUR) * timeScaleOf(h.ctx);
     const data = h.ctx.data;
     const fighting = battleLocations(h.state);
-    const mend = (hangar: readonly Squadron[], rate: number): void => {
-      if (rate <= 0) return;
+    const mend = (hangar: readonly Squadron[], share: number): void => {
+      if (share <= 0) return;
       for (const sq of hangar) {
         if (!sq.damage) continue;
-        const left = sq.damage - rate * hours * squadronDurability(sq.units, data);
-        if (left > 0) sq.damage = left;
-        else delete sq.damage;
+        const restored = share * squadronDurability(sq.units, data);
+        if (poolRestored(restored, sq.damage)) delete sq.damage;
+        else sq.damage -= restored;
       }
     };
     const blockedPorts = new Set<string>();
@@ -345,7 +346,7 @@ export function registerBaseUpkeep(api: ModuleSetupApi): void {
       if (planet.owner === null) continue;
       if (fighting.has(planet.id) || forkSiteInBattle(h.state, planet)) { blockedPorts.add(planet.id); continue; }
       if (!planet.hangar?.length) continue;
-      mend(planet.hangar, dockHullRate(planet, data));
+      mend(planet.hangar, dockHullRate(planet, data) * hours);
     }
     // Флот чинит свой ангар ремонтным модулем ВЕЗДЕ вне боя (SHU-5.4), у дока — сверх
     // темпа дока.
@@ -356,7 +357,9 @@ export function registerBaseUpkeep(api: ModuleSetupApi): void {
       const ports = serviceSitesForFleet(h.state, fleet, (a, b) => isAllied(h, a, b), serviceIndex);
       if (ports.some((port) => blockedPorts.has(port.id))) continue;
       const dock = ports.reduce((rate, port) => rate + dockHullRate(port, data), 0);
-      mend(fleet.hangar, dock + fleetHangarRepairRate(fleet, data));
+      const bay = fleetHangarRepairRate(fleet, data);
+      const active = bay ? recoveryHours(from, to, fleet, fleet.units, 'hullRepair', h.ctx) : 0;
+      mend(fleet.hangar, dock * hours + bay * active);
     }
   });
 

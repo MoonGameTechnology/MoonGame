@@ -186,7 +186,10 @@ const arrive = (fleetId: string, playerId = 'p1'): Action => ({
 
 /** Вылет эскадрильи С НОСИТЕЛЯ настоящим приказом (`shuttle.strike`): руками
  *  положенный в состояние вылет не резолвится — прилёт назначает сам приказ. */
-function carrierStrike(hero?: Hero): { hit: number; repelled: number } {
+function carrierStrike(
+  hero?: Hero,
+  target?: Pick<Fleet, 'location' | 'movement' | 'edge'>,
+): { hit: number; repelled: number } {
   const kernel = createKernel([shuttleModule, ...HERO_MODULES]);
   const base = stateWith(
     [planet('A', 'p1', { at: { x: 0, y: 0 } }), planet('B', 'p2', { at: { x: 60, y: 0 } })],
@@ -197,6 +200,7 @@ function carrierStrike(hero?: Hero): { hit: number; repelled: number } {
     ...base,
     fleets: {
       ...base.fleets,
+      T: { ...base.fleets.T!, ...target },
       C: {
         ...base.fleets.C!,
         hangar: [{ id: 'sq:t', units: [{ unit: 'wing', count: 2 }] }],
@@ -221,6 +225,26 @@ function carrierStrike(hero?: Hero): { hit: number; repelled: number } {
 }
 
 describe('CORE-DMG-3 — бонус героя доходит до НЕБЛИЖНИХ каналов', () => {
+  it('«Сбор» проверяет радиус у носителя, даже когда челноки летят за пределы ауры', () => {
+    const plain = carrierStrike();
+    const hero = auraHero('p1', 'A');
+    hero.activeAuras![0]!.radius = 42;
+    expect(carrierStrike(hero).hit).toBeCloseTo(plain.hit * (1 + AURA));
+    hero.location = 'B';
+    expect(carrierStrike(hero).hit).toBe(plain.hit);
+  });
+
+  it('«Бастион» защищает движущийся флот в радиусе героя от удара челноков', () => {
+    const target = { location: null, movement: { from: 'B', to: 'A', departedAt: 0, arrivesAt: 10 * HOUR } };
+    const plain = carrierStrike(undefined, target);
+    expect(plain.hit).toBeGreaterThan(0);
+    const hero = auraHero('p2', 'B');
+    hero.activeAuras = [{ defensive: true, radius: 42, bonus: 0.15, until: 2 * HOUR }];
+    expect(carrierStrike(hero, target).hit).toBeCloseTo(plain.hit / 1.15);
+    hero.location = 'A';
+    expect(carrierStrike(hero, target).hit).toBe(plain.hit);
+  });
+
   it('ближний бой — как было (проверка, что расширение ничего не сломало)', () => {
     const melee = (hero?: Hero): number => {
       const kernel = createKernel([orbitalModule, combatModule, arrivalModule, ...HERO_MODULES]);
@@ -380,6 +404,17 @@ function scanHero(
  *  · зона молчит там, где бьют не флот — мир под обстрелом, вылет челноков под ответкой.
  */
 describe('CORE-DMG-4 — пси-зона героя доходит до каждого удара по флоту', () => {
+  it('разведка защищает флот, остановленный на дороге внутри зоны', () => {
+    const target = { location: null, movement: null, edge: { from: 'A', to: 'B', t: 0.75 } };
+    const plain = carrierStrike(undefined, target);
+    expect(plain.hit).toBeGreaterThan(0);
+    const scan = scanHero('p2', 'B', { evasion: E });
+    scan.activeReveals![0]!.radius = 15;
+    expect(carrierStrike(scan, target).hit).toBeCloseTo(plain.hit / (1 + E));
+    scan.activeReveals![0]!.radius = 14;
+    expect(carrierStrike(scan, target).hit).toBe(plain.hit);
+  });
+
   const melee = (hero?: Hero): number => {
     const kernel = createKernel([orbitalModule, combatModule, arrivalModule, ...HERO_MODULES]);
     const st = stateWith(

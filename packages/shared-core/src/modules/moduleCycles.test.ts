@@ -166,6 +166,46 @@ describe('fitted ship module cycles', () => {
     expect(enemy?.radarPulseReadyAt).toBeUndefined();
   });
 
+  it.each([1, 3600])('uses the shield granted by upgraded plating for its cooldown at ×%i', timeScale => {
+    const s = world('ablative_plating', 5);
+    const fleet = s.fleets.F!;
+    fleet.lastDamagedAt = 0;
+    const stack = fleet.units[0]!;
+    stack.shieldHp = 0;
+    stack.moduleRarity = { ablative_plating: 'mythic' };
+    const full = effectiveStats(data.units[stack.unit]!, stack, data).shield!;
+    const tick = (state: GameState, minutes: number) => {
+      const r = kernel.advanceTo(state, { now: minutes * minute / timeScale, data, config: { timeScale } });
+      if (!r.ok) throw new Error(r.code);
+      return r.state;
+    };
+    const ready = tick(s, 51);
+    expect(ready.fleets.F!.units[0]!.shieldHp).toBe(0);
+    for (const start of [s, ready]) {
+      expect(tick(start, 56).fleets.F!.units[0]!.shieldHp).toBeCloseTo(full * 0.06 * 5 / 60, 9);
+    }
+    stack.moduleRarity = { ablative_plating: 'unique' };
+    expect(fittedCycleSeconds([stack], 'shield', data)).toBe(3600);
+  });
+
+  it('resumes a starred bay after the latest hit and clears the last fraction of aircraft damage', () => {
+    const s = world('repair_bay', 3);
+    const fleet = s.fleets.F!;
+    fleet.units[0]!.unit = 'cruiser';
+    fleet.lastCombatExitAt = 0;
+    fleet.lastDamagedAt = s.time = minute;
+    fleet.hangar = [{ id: 'wing', units: [{ unit: 'interceptor', count: 1 }], damage: 0.265 }];
+    const damage = (state: GameState) => state.fleets.F!.hangar![0]!.damage;
+    // ★3 waits 19 minutes and repairs 2.65% of the wing's 10 HP per hour.
+    const ready = advance(s, 20).state;
+    expect(damage(ready)).toBeCloseTo(0.265, 9);
+    expect(damage(advance(s, 50).state)).toBeCloseTo(0.1325, 9);
+    let sliced = ready;
+    for (let t = 25; t <= 80; t += 5) sliced = advance(sliced, t).state;
+    expect(damage(sliced)).toBeUndefined();
+    expect(damage(advance(s, 80).state)).toBeUndefined();
+  });
+
   it('starts repair and shield recovery after their own delays, including a jump across the deadline', () => {
     const s = world('repair_bay', 6);
     const f = s.fleets.F!;

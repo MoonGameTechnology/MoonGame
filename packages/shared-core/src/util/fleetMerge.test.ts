@@ -12,6 +12,7 @@ import {
   type Fleet,
   type GameState,
 } from '../index';
+import { damageUnits } from './combat';
 
 // Часы флота принадлежат его кораблям: раскол и слияние не должны их сбрасывать
 // (ponytail-аудит 2026-11-08). Иначе одно нажатие обходило задержку щитов после
@@ -92,6 +93,35 @@ function advance(state: GameState, now: number): GameState {
   return r.state;
 }
 const shields = (f: Fleet | undefined) => (f?.units ?? []).map((s) => s.shieldHp);
+
+describe('ship pools after fleet maneuvers', () => {
+  it.each([
+    { count: 2, hp: undefined, shieldHp: 200, take: 1, hit: 1200 },
+    { count: 2, hp: 1800, shieldHp: 0, take: 1, hit: 800 },
+    { count: 7, hp: 6670, shieldHp: 200, take: 2, hit: 870 },
+  ])('split and rejoin cannot save a ship from a $hit-point volley', ({ count, hp, shieldHp, take, hit }) => {
+    const s = world('p1');
+    s.fleets.A!.units = [{ unit: 'ship', count, hp, shieldHp }];
+    const parts = act(s, 'fleet.split', { fleetId: 'A', take: [{ unit: 'ship', count: take }] });
+    const from = Object.keys(parts.fleets).find(id => !s.fleets[id])!;
+    const joined = act(parts, 'fleet.merge', { from, into: 'A' });
+    const direct = damageUnits(structuredClone(s.fleets.A!.units), hit, data);
+    expect(direct.deaths).toEqual([{ unit: 'ship', count: 1 }]);
+    expect(damageUnits(joined.fleets.A!.units, hit, data)).toEqual(direct);
+  });
+
+  it.each([
+    { hp: 400, otherHp: 400, shield: 0, otherShield: 0 }, // two live ships would no longer fit one hull pool
+    { hp: 800, otherHp: 900, shield: 0, otherShield: 0 },
+    { hp: 800, otherHp: 800, shield: 0, otherShield: 100 },
+  ])('keeps distinct damage states and surviving ships intact', ({ hp, otherHp, shield, otherShield }) => {
+    const s = world('p1');
+    s.fleets.A!.units = [{ unit: 'ship', count: 1, hp, shieldHp: shield }];
+    s.fleets.S!.units = [{ unit: 'ship', count: 1, hp: otherHp, shieldHp: otherShield }];
+    const joined = act(s, 'fleet.merge', { from: 'S', into: 'A' });
+    expect(joined.fleets.A!.units).toEqual([...s.fleets.A!.units, ...s.fleets.S!.units]);
+  });
+});
 
 describe('fleet clocks survive split and merge', () => {
   it('a split-off part of a just-hit fleet waits out the shield delay too', () => {

@@ -753,6 +753,9 @@ export const BATTLE_RELEASE_SOLO_MIGRATION = after(AIR_COVER_SOLO_MIGRATION, { t
 // Active mines, scheduled scans and existing fleet deadlines keep their save format.
 export const MINE_DETECTION_SOLO_MIGRATION = after(BATTLE_RELEASE_SOLO_MIGRATION, { toRules: '1292a8298aa0b8' });
 
+// Keep current hull, shield and damage timestamps. Recovery uses the fitted modules on the next step.
+export const SHIELD_RECOVERY_SOLO_MIGRATION = after(MINE_DETECTION_SOLO_MIGRATION, { toRules: '1c73588d74aab9' });
+
 /** The audited pairs, oldest first; each starts where the one before it ends, so a save
  *  of any listed release reaches a later one pair by pair. Nothing else is migrated. */
 export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
@@ -861,4 +864,5 @@ export const SOLO_MIGRATIONS: readonly SoloMigration[] = [
   AIR_COVER_SOLO_MIGRATION,
   BATTLE_RELEASE_SOLO_MIGRATION,
   MINE_DETECTION_SOLO_MIGRATION,
+  SHIELD_RECOVERY_SOLO_MIGRATION,
 ];

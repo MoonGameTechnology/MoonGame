@@ -364,9 +364,9 @@ describe('legendary rocket mine', () => {
     expect(miss.state.fleets.target!.units[0]!.hp).toBeUndefined();
   });
   it('CORE-DMG-4: a hero psi zone over the blast point weighs on the hit fleet', () => {
-    // Цель стоит на дороге A→B у B: `fleetNodeAt` относит её к провинции B, туда и светим.
+    // The target is in B's province, 120 units from its centre on the A → B road.
     const withHeroes = createKernel([movementModule, rocketMinesModule, heroEffectsModule]);
-    const hpAfter = (owner: string, step: { weakPoints?: number; evasion?: number }) => {
+    const hpAfter = (owner: string, step: { weakPoints?: number; evasion?: number }, radius = 120) => {
       const launch = armed();
       launch.heroes = {
         h: {
@@ -375,7 +375,7 @@ describe('legendary rocket mine', () => {
           location: 'B',
           cooldowns: {},
           alive: true,
-          activeReveals: [{ center: 'B', radius: 50, until: 10 * HOUR, ...step }],
+          activeReveals: [{ center: 'B', radius, until: 10 * HOUR, ...step }],
         },
       };
       const at = missiles(launch)[0]!.flight!.arrivesAt;
@@ -385,6 +385,8 @@ describe('legendary rocket mine', () => {
     };
     expect(hpAfter('p', { weakPoints: 0.1 })).toBeCloseTo(100 - 80 * 1.1, 9);
     expect(hpAfter('q', { evasion: 0.25 })).toBeCloseTo(100 - 80 / 1.25, 9);
+    expect(hpAfter('p', { weakPoints: 0.1 }, 119)).toBeCloseTo(100 - 80, 9);
+    expect(hpAfter('q', { evasion: 0.25 }, 119)).toBeCloseTo(100 - 80, 9);
   });
   it('the blast spares mines in its radius: shuttles remove mines, not missiles (Codex, #1499)', () => {
     const s = world();

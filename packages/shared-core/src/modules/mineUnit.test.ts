@@ -186,22 +186,35 @@ describe('мина захвату не мешает', () => {
 describe('потеря носителей вне боевого залпа', () => {
   const k = createKernel([movementModule, interceptModule, combatModule, minefieldModule, fleetOpsModule, shuttleModule]);
 
-  it.each(['mine', 'retreat'] as const)('сразу списывает только машины без места в ангаре (%s)', kind => {
+  it.each([
+    ['mine', 10, 10, 8],
+    ['retreat', 10, 10, 6],
+    // Fractional hull from upgraded armour must not leave a phantom carrier and bay.
+    ['mine', 5, 150.2, 4],
+    ['retreat', 25, 148.16, 15],
+  ] as const)('потери носителей и ангара при %s, %i × %f HP', (kind, count, hp, survivors) => {
+    const config = structuredClone(data);
+    config.units.carrier!.stats.hp = hp;
+    config.units.carrier!.stats.shield = 10;
+    const context = { now: 0, data: config };
     const fleet = ships('E', 'p2', 'M');
-    fleet.units = [{ unit: 'carrier', count: 10 }];
-    fleet.hangar = [{ id: 'bombers', units: [{ unit: 'bomber', count: 10 }], readyAt: HOUR }];
+    fleet.units = [{ unit: 'carrier', count, shieldHp: count * 5 }];
+    fleet.hangar = [{ id: 'bombers', units: [{ unit: 'bomber', count }], readyAt: HOUR }];
     const target = kind === 'mine' ? mine({ location: 'M' }) : ships('F', 'p1', 'M');
-    const fight = k.applyAction(world([fleet, target]), act('fleet.engage', 'p2', { fleetId: 'E', targetId: target.id }), ctx(0));
+    const fight = k.applyAction(world([fleet, target]), act('fleet.engage', 'p2', { fleetId: 'E', targetId: target.id }), context);
     if (!fight.ok) throw new Error(fight.code);
-    const result = kind === 'mine' ? fight : k.applyAction(fight.state, act('fleet.retreat', 'p2', { fleetId: 'E', to: 'N' }), ctx(0));
+    const result = kind === 'mine' ? fight : k.applyAction(fight.state, act('fleet.retreat', 'p2', { fleetId: 'E', to: 'N' }), context);
     if (!result.ok) throw new Error(result.code);
-    const survivors = kind === 'mine' ? 8 : 6;
-    expect(result.state.fleets.E!.units[0]!.count).toBe(survivors);
+    const stack = result.state.fleets.E!.units[0]!;
+    expect(stack.count).toBe(survivors);
+    expect(stack.hp).toBeCloseTo(survivors * hp, 10);
+    expect(stack.hp).toBeLessThanOrEqual(survivors * hp);
+    expect(stack.shieldHp).toBe(kind === 'mine' ? count * 5 : count * 3);
     expect(result.state.fleets.E!.hangar).toEqual([{ id: 'bombers', units: [{ unit: 'bomber', count: survivors }], readyAt: HOUR }]);
     expect(result.events.filter(e => e.type === 'shuttle.lost')).toMatchObject([
-      { payload: { baseId: 'E', owner: 'p2', count: 10 - survivors } },
+      { payload: { baseId: 'E', owner: 'p2', count: count - survivors } },
     ]);
-    const next = k.advanceTo(result.state, ctx(1));
+    const next = k.advanceTo(result.state, { ...context, now: 1 });
     if (!next.ok) throw new Error(next.code);
     expect(next.events.some(e => e.type === 'shuttle.lost')).toBe(false);
   });

@@ -131,7 +131,7 @@ export const fleetOpsModule: GameModule = {
   // 1.15.1: раскол и слияние сохраняют часы кораблей (задержку щитов, перезарядку ПРО,
   //         срыв поля); из двух сроков залпа обстрела остаётся поздний.
   // 1.16.4: fleet.launch preserves troop pools, fittings, service and pending loads.
-  version: '1.16.4',
+  version: '1.16.5',
   setup(api) {
     api.onAction('fleet.launch', launchFleet);
 

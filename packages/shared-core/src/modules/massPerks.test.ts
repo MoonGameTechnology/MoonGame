@@ -85,6 +85,7 @@ function fire(faction: string, techs: string[], aura = false): number {
     garrison: [],
     traits: [],
   };
+  state.fleets.f1 = { id: 'f1', owner: 'p1', location: 'A', movement: null, units: [], traits: [] };
   if (aura) {
     state.heroes = {
       h1: {

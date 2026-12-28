@@ -57,10 +57,9 @@ export function heroCapital(state: GameState, hero: Hero) {
   return at && state.planets[at]?.owner === hero.owner ? at : undefined;
 }
 
-/** Road battles use a province node for their label, but the fleet is on the road. */
-export function auraRecipientPosition(state: GameState, at: PlanetId, now: number, fleetId?: string) {
-  const fleet = fleetId ? state.fleets[fleetId] : undefined;
-  return fleet && (fleet.edge || fleet.movement)
-    ? fleetPositionAt(state, fleet, now)
-    : state.planets[at]?.position;
+/** A damage event can name a whole province or a distant sortie target.
+ *  Check range at the recipient ship, even when it is on a road. */
+export function auraRecipientPosition(state: GameState, fleetId: string, now: number) {
+  const fleet = state.fleets[fleetId];
+  return fleet ? fleetPositionAt(state, fleet, now) : null;
 }

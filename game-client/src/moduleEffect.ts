@@ -4,7 +4,7 @@
  * верфи под той же подписью.
  */
 import { MODULE_CYCLE_MINUTES, moduleCycleSeconds } from '../../packages/shared-core/src/util/moduleCycles';
-import type { GameData, ModuleDef } from '../../packages/shared-core/src/data/schemas';
+import type { GameData } from '../../packages/shared-core/src/data/schemas';
 import { t } from '../../localization/runtime';
 import { isPercentStat, isPerHourShare, perHourPercent, roundedModuleStat } from '../../decisions/perHourShare';
 
@@ -65,10 +65,10 @@ export function formatCycleSeconds(seconds: number): string {
   return remainder ? t('module-cycle.min-sec', { m: minutes, s: remainder }) : t('module-cycle.minutes', { n: minutes });
 }
 
-export function moduleCycleChips(def: ModuleDef, data: GameData, stars: number, next?: number): string[] {
+export function moduleCycleChips(stats: Record<string, number>, data: GameData, stars: number, next?: number): string[] {
   const lines: string[] = [];
   for (const stat of Object.keys(CYCLE_LABEL) as (keyof typeof CYCLE_LABEL)[]) {
-    if ((def.effects.stats[stat] ?? 0) <= 0) continue;
+    if ((stats[stat] ?? 0) <= 0) continue;
     const duration = (level: number) => formatCycleSeconds(moduleCycleSeconds(MODULE_CYCLE_MINUTES[stat], level, data));
     const value = next === undefined ? duration(stars) : `${duration(stars)} → ${duration(next)}`;
     lines.push(`${t(CYCLE_LABEL[stat])} · ${value}`);

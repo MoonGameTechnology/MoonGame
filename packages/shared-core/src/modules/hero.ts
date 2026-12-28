@@ -221,7 +221,9 @@ function passiveApplies(
   if (args.node === undefined) return false;
   if (passive.hook === 'salvage' && hero.fleetId && state.fleets[hero.fleetId]?.location !== args.node) return false;
   const centre = heroPosition(state, hero, now);
-  const recipient = auraRecipientPosition(state, args.node, now, args.fleetId);
+  const recipient = args.fleetId
+    ? auraRecipientPosition(state, args.fleetId, now)
+    : state.planets[args.node]?.position;
   if (!centre || !recipient) return false;
   return distance(centre, recipient) <= passive.params.radius;
 }
@@ -535,7 +537,7 @@ export const heroModule: GameModule = {
   // 4.10.0 combines remembered loadouts with aura removal before the reply volley.
   // 4.11.0: a closing corridor hands the edge it added to a corridor still on it (BAL-19).
   // 4.12.2: «Аннигиляция» не трогает мир игрока, с которым нет войны.
-  version: '5.5.2', // Refit respects the new flagship's shield capacity.
+  version: '5.5.3', // A carrier's passive follows the ship when its sortie hits elsewhere.
   setup(api) {
     api.on('fleet.arrived', (event, h) => {
       const p = event.payload as { fleetId?: unknown; at?: unknown };
