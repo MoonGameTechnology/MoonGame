@@ -2,19 +2,20 @@ import { outsideControlFor } from './protoKernel';
 import { cardsAvailable } from './speedupClient';
 import { holoIcon } from './holographicIcons';
 import { shortageOffers } from './matchResourceCards';
-import { buildingLevel, matchCost, orderLane, type GameState } from '../../packages/shared-core/src/index';
+import { constructionProgress, orderSpec, orderLane, type GameState } from '../../packages/shared-core/src/index';
 import { canAfford } from '../../packages/shared-core/src/util/treasury';
 import { t } from '../../localization/runtime';
 import { data } from './gameData';
 import { displayUnit, buildingName, esc } from './format';
 import { liveTimerHtml } from './liveTimers';
-import { buildDurationHours, constructionPayload, barPct, queuedOrderHours } from './buildProgress';
+import { buildDurationHours, constructionPayload, queuedOrderHours } from './buildProgress';
+import { resumeIssue } from './worldQueries';
 import { HOUR } from './time';
 import { catalogPortraitHtml } from './shipArt';
 import { BUILD_ICON } from './icons';
 import { YARD_GROUND_HULLS, YARD_HULLS, YARD_SQUAD_HULLS } from './productionRoster';
 import { PRODUCTION_LANES, type ProductionLane } from '../../decisions/productionSections';
-import { laneCanResume, laneReadyTimes, laneVisibleRows } from '../../decisions/laneQueue';
+import { laneReadyTimes, laneVisibleRows } from '../../decisions/laneQueue';
 
 /** Имя линии в списке и в шапке каталога. */
 export const LANE_NAME: Record<ProductionLane, string> = {
@@ -38,12 +39,13 @@ interface LaneJob {
   label: string;
   unit?: string;
   building?: string;
-  /** Идёт: когда закончится. Идёт и ждёт: сколько длится (полоса и срок ждущего). */
+  /** Идёт: когда закончится и процент готовности. Ждёт: сколько длится. */
   at?: number;
+  progress?: number;
   duration?: number;
   /** Атрибут кнопки отмены; пусто — отменить нельзя. */
   cancel: string;
-  /** Подпись отмены: идущий встаёт на паузу с возвратом, ждущий просто убирается. */
+  /** Подпись отмены: идущий требует подтверждения, ждущий просто убирается. */
   cancelTitle?: string;
   activeSeq?: number;
 }
@@ -68,7 +70,8 @@ function laneJobs(state: GameState, world: string, lane: ProductionLane) {
     if (!p || p.planetId !== world || orderLane(data, p) !== lane) continue;
     jobs.push({
       seq: -1, label: orderLabel(p), unit: p.unit, building: p.building, at: e.at,
-      duration: buildDurationHours(p, data, state) * HOUR, cancel: `data-pw-cancel="${esc(String(e.seq))}"`,
+      progress: 100 * constructionProgress(planet, p, state.time, e.at, buildDurationHours(p, data, state) * HOUR),
+      cancel: `data-pw-cancel="${esc(String(e.seq))}"`,
       cancelTitle: 'side.conveyor.cancel.title',
       activeSeq: e.seq,
     });
@@ -91,10 +94,9 @@ function jobArt(job: Pick<LaneJob, 'unit' | 'building'>): string {
 }
 
 function waitingBill(state: GameState, world: string, lane: ProductionLane) {
-  const head = lane === 'buildings' && state.planets[world]?.buildQueue?.find(q => q.kind !== 'unit');
-  const def = head && head.building && data.buildings[head.building];
-  if (!head || !def) return;
-  const price = matchCost(state, buildingLevel(def, head.level ?? 1).cost, 'building');
+  const head = state.planets[world]?.buildQueue?.find(q => orderLane(data, q) === lane);
+  const price = head && orderSpec(state, data, head)?.cost;
+  if (!head || !price) return;
   return canAfford(state.players[head.playerId]?.resources ?? {}, price) ? undefined : { me: head.playerId, price };
 }
 
@@ -119,8 +121,8 @@ function laneCard(state: GameState, world: string, lane: ProductionLane, active:
   const more = jobs.length - 1 + paused.length;
   const idleArt = LANE_ART[lane] ? catalogPortraitHtml('u', LANE_ART[lane]!, data, 'thumb') : holoIcon('hammer');
   const bar =
-    run?.at !== undefined && run.duration
-      ? `<progress max="100" value="${barPct(run.at, run.duration, state.time)}"></progress>`
+    run?.progress !== undefined
+      ? `<progress max="100" value="${run.progress}"></progress>`
       : '';
   const status = run
     ? `<b>${esc(run.label)}</b>${bar}`
@@ -161,28 +163,27 @@ export function laneStripHtml(state: GameState, world: string, lane: ProductionL
   }
   const { jobs, paused } = laneJobs(state, world, lane);
   if (!jobs.length && !paused.length) return `<p class="pw-strip-idle">${t('production.lane.idle')}</p>`;
-  // A waiting building at the head has no scheduled start. Its followers have no ETA either.
-  const pendingStart = lane === 'buildings' && jobs.length > 0 && jobs[0]!.at === undefined;
+  // An unpaid head has no scheduled start. Its followers have no ETA either.
+  const pendingStart = jobs.length > 0 && jobs[0]!.at === undefined;
   const bill = pendingStart && waitingBill(state, world, lane);
   const offers = bill ? shortageOffers(state, bill.me, bill.price) : '';
-  const ready = pendingStart ? [] : laneReadyTimes(state.time, jobs);
+  const ready = laneReadyTimes(state.time, jobs);
   const timer = (at: number | undefined): string => (at === undefined ? '<span></span>' : liveTimerHtml(at, 'hms'));
   const rows = jobs.map(
     (j, i) =>
-      `<div class="pw-job${j.at === undefined ? ' waiting' : j.duration ? ' run' : ''}"><span class="pw-job-art">${jobArt(j)}</span><b>${(!cardsAvailable() || state.match.goldActions === false) || j.activeSeq === undefined ? esc(j.label) : `<button type="button" class="pw-open-speed" data-pw-open-speed="${esc(String(j.activeSeq))}" aria-haspopup="dialog" aria-label="${esc(t('production.accelerate'))}: ${esc(j.label)}">${esc(j.label)}</button>`}</b>` +
+      `<div class="pw-job${j.at === undefined ? ' waiting' : ' run'}"><span class="pw-job-art">${jobArt(j)}</span><b>${(!cardsAvailable() || state.match.goldActions === false) || j.activeSeq === undefined ? esc(j.label) : `<button type="button" class="pw-open-speed" data-pw-open-speed="${esc(String(j.activeSeq))}" aria-haspopup="dialog" aria-label="${esc(t('production.accelerate'))}: ${esc(j.label)}">${esc(j.label)}</button>`}</b>` +
       (pendingStart && i === 0 ? `<span>${waitingLabel(state, world, lane)}</span>` : timer(ready[i])) +
       (j.cancel ? `<button class="btn-x" ${j.cancel} aria-label="${t(j.cancelTitle ?? 'side.conveyor.cancel.title')}" title="${t(j.cancelTitle ?? 'side.conveyor.cancel.title')}">×</button>` : '<span></span>') +
-      `${j.at !== undefined && j.duration ? `<progress max="100" value="${barPct(j.at, j.duration, state.time)}"></progress>` : ''}` +
+      `${j.progress !== undefined ? `<progress max="100" value="${j.progress}"></progress>` : ''}` +
       `</div>`,
   );
-  const canResume = laneCanResume(jobs);
-  const resumeTitle = t(canResume ? 'side.conveyor.resume.title' : 'err.lane-busy');
-  const resume = paused.map(
-    (p) =>
-      `<div class="pw-job paused"><span class="pw-job-art">${jobArt(p)}</span><b>${esc(orderLabel(p))}</b>` +
+  const resume = paused.map((p) => {
+    const why = resumeIssue(state, world, p, jobs.length > 0);
+    const resumeTitle = esc(why ?? t('side.conveyor.resume.title'));
+    return `<div class="pw-job paused"><span class="pw-job-art">${jobArt(p)}</span><b>${esc(orderLabel(p))}</b>` +
       `<span class="pw-job-pct">${t('side.conveyor.paused', { n: Math.round(p.progress * 100) })}</span>` +
-      `<button class="pw-paused" data-pw-resume="${esc(String(p.id))}"${canResume ? '' : ' disabled'} aria-label="${resumeTitle}" title="${resumeTitle}">▶</button></div>`,
-  );
+      `<button class="pw-paused" data-pw-resume="${esc(String(p.id))}"${why ? ' disabled' : ''} aria-label="${resumeTitle}" title="${resumeTitle}">▶</button></div>`;
+  });
   const all = [...rows, ...resume];
   const shown = laneVisibleRows(all.length, stripOpen);
   if (shown === all.length && all.length <= 2) return all.join('') + offers;

@@ -29,6 +29,17 @@ import { hoursToMs } from '../../action/types';
 import { isBuildLane, orderLane } from '../../state/buildLane';
 import { registerControlRecheck } from './controlRecheck';
 
+/** A new owner or rebuilt station must not inherit retries or completion timers. */
+function clearSiteOrders(h: HandlerContext, planet: Planet): void {
+  delete planet.pausedConstruction;
+  delete planet.buildQueue;
+  h.state.scheduled = h.state.scheduled.filter(e => {
+    if (e.type !== 'construction.complete' && e.type !== 'construction.queue.pump' &&
+        e.type !== 'building.repair.complete') return true;
+    return (e.payload as CompletePayload | undefined)?.planetId !== planet.id;
+  });
+}
+
 /** Завершение стройки, подкачка очереди, гибель станции, захват мира. */
 export function registerCompletion(api: ModuleSetupApi): void {
   // BLD-1. Освободить полосу и пустить в неё следующего обязан КАЖДЫЙ путь, который
@@ -48,7 +59,8 @@ export function registerCompletion(api: ModuleSetupApi): void {
     if (suppressed(h, planet.id)) {
       // узел не работает (обстрел или бой) → отложить до лучших времён (scale the
       // retry by timeScale like every other duration, so a fast match isn't stuck)
-      h.schedule(h.ctx.now + hoursToMs(h.ctx, 1), 'construction.complete', p);
+      // Only delivery is waiting. The retry interval is never refundable work.
+      h.schedule(h.ctx.now + hoursToMs(h.ctx, 1), 'construction.complete', { ...p, durationHours: 0 });
       return;
     }
     if (p.building === FORTRESS_CORE && planet.fortress?.assembly &&
@@ -106,13 +118,7 @@ export function registerCompletion(api: ModuleSetupApi): void {
     }
     planet.buildings = [];
     syncIssuedGarrison(h, planet);
-    delete planet.buildQueue;
-    delete planet.pausedConstruction;
-    h.state.scheduled = h.state.scheduled.filter(
-      (e) =>
-        e.type !== 'construction.complete' ||
-        (e.payload as CompletePayload | undefined)?.planetId !== planet.id,
-    );
+    clearSiteOrders(h, planet);
   });
 
   registerControlRecheck(api, parkActive);
@@ -127,14 +133,7 @@ export function registerCompletion(api: ModuleSetupApi): void {
     const isCapitol = (type: string | undefined) => !!type && h.ctx.data.buildings[type]?.traits.includes(CAPITAL_SEAT);
     planet.buildings = planet.buildings.filter(b => !isCapitol(b.type));
     for (const building of planet.buildings) delete building.repair;
-    delete planet.pausedConstruction;
-    h.state.scheduled = h.state.scheduled.filter(e => {
-      if (e.type !== 'construction.complete' && e.type !== 'construction.queue.pump' &&
-          e.type !== 'building.repair.complete') return true;
-      const order = e.payload as CompletePayload;
-      return order.planetId !== planet.id;
-    });
-    if (planet.buildQueue) delete planet.buildQueue;
+    clearSiteOrders(h, planet);
   };
   api.on('planet.captured', loseSite);
   api.on('planet.destroyed', loseSite);
@@ -258,7 +257,7 @@ export function registerWarDamage(api: ModuleSetupApi): void {
     if (!planet || !building) return;
     // Урон внутри корпуса крепости проходит мимо обычного урона по планете.
     if (planet.fortress) syncIssuedGarrison(h, planet);
-    // Проверяем конкретную цель. У второго здания того же типа может идти своё улучшение.
+    // Проверяем конкретную цель. У второго здания того же типа может идти свой ремонт или улучшение.
     const lost = (p: Pick<CompletePayload, 'kind' | 'building' | 'uid'>) =>
       p.kind === 'upgrade' && p.building === building &&
       !planet.buildings.some(b => b.type === building && (!p.uid || b.uid === p.uid));
@@ -275,9 +274,12 @@ export function registerWarDamage(api: ModuleSetupApi): void {
       if (!planet.buildQueue.length) delete planet.buildQueue;
     }
     const active = h.state.scheduled.filter(e => {
-      if (e.type !== 'construction.complete') return false;
+      if (e.type !== 'construction.complete' && e.type !== 'building.repair.complete') return false;
       const p = e.payload as CompletePayload;
-      return p?.planetId === planet.id && p.playerId === planet.owner &&
+      if (p?.planetId !== planet.id) return false;
+      if (e.type === 'building.repair.complete')
+        return p.building === building && !planet.buildings.some(b => b.type === building && b.uid === p.uid && b.repair);
+      return p.playerId === planet.owner &&
         (lost(p) || (p.kind === 'unit' && productionBlocker(planet, h.ctx.data, p)));
     });
     let freed = false;
@@ -287,7 +289,7 @@ export function registerWarDamage(api: ModuleSetupApi): void {
         parkActive(h, planet, e);
       } else {
         h.state.scheduled = h.state.scheduled.filter(other => other.seq !== e.seq);
-        freed = true;
+        if (e.type === 'construction.complete') freed = true;
       }
     }
     if (freed || waiting.length) startNextQueued(h, planet, 'buildings');

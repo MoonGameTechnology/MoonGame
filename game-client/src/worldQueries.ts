@@ -14,13 +14,18 @@
  */
 import {
   orderLane,
+  orderSpec,
   type Action,
   type GameState,
+  type PausedConstructionSite,
   type Planet,
   type QueuedConstruction,
 } from '../../packages/shared-core/src/index';
 import { t, tData } from '../../localization/runtime';
 import { refusalText as errText } from '../../decisions/refusalText';
+import { resumeConstruction } from '../../decisions/actions';
+import { laneResumeBlocker } from '../../decisions/laneQueue';
+import { canOrder } from './protoKernel';
 import {
   afford as coreAfford,
   queuedAction as coreQueuedAction,
@@ -76,20 +81,21 @@ export function afford(bag: Record<string, number> | undefined): boolean {
 export function coreQueue(planetId: string, lane: BuildLane): QueuedConstruction[] {
   return (game.world().planets[planetId]?.buildQueue ?? []).filter((q) => orderLane(data, q) === lane);
 }
-/** Цена ждущего заказа — ДЛЯ ПОКАЗА (строка «⏳ ждём: …»); правила масштаба и смещения
- *  уровней живут в `buildOrders.ts` (REFM-32). */
+/** Цена из того же заказа, который оплатит ядро, включая модули и десант. */
 export function buildCost(
   planetId: string,
   q: QueuedConstruction,
 ): Record<string, number> | undefined {
-  const id = q.building ?? q.unit;
-  if (id === undefined) return undefined;
-  return queuedCost(game.world(), data, planetId, {
-    kind: q.kind,
-    id,
-    count: q.count ?? 1,
-    ...(q.troop !== undefined ? { troop: q.troop } : {}),
-  });
+  return orderSpec(game.world(), data, { ...q, planetId })?.cost;
+}
+
+/** Оба входа в конвейер объясняют одинаковый отказ, в том числе в сетевой партии. */
+export function resumeIssue(
+  state: GameState, planetId: string, site: PausedConstructionSite, busy: boolean,
+): string | undefined {
+  const reason = laneResumeBlocker(state, data, planetId, site, busy) ??
+    canOrder(state, resumeConstruction(site.playerId, planetId, site.id));
+  return reason ? errText(reason) : undefined;
 }
 /** Приказ, которым голова очереди уедет в ядро. */
 export function queuedAction(planetId: string, q: QueuedBuild): Action {

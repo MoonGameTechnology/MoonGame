@@ -87,11 +87,13 @@ import {
 import { HOUR } from './time';
 import {
   activeConstruction,
+  afford,
   buildCost,
   buildDurationHours,
   constructionLabel,
   coreQueue,
   myRes,
+  resumeIssue,
 } from './worldQueries';
 import { worldFactHtml } from './worldFactView';
 import { foldHtml } from './dossierFolds';
@@ -301,6 +303,7 @@ function conveyorHtml(planetId: string, lane: BuildLane): string {
   const active = activeConstruction(planetId, lane);
   const queued = coreQueue(planetId, lane);
   const head = queued[0];
+  const bill = !active && head ? buildCost(planetId, head) : undefined;
   return kitConveyorHtml(
     planetId,
     lane,
@@ -317,18 +320,16 @@ function conveyorHtml(planetId: string, lane: BuildLane): string {
       queued: queued.map((q) => ({ label: esc(constructionLabel(q)), id: q.id })),
       paused: (s.planets[planetId]?.pausedConstruction ?? [])
         .filter((p) => orderLane(data, p) === lane)
-        .map((p) => ({ id: p.id, label: esc(pausedLabel(p)), progress: p.progress })),
-      // Строка «ждём цену» встаёт вместо строки простоя, поэтому стоит и на телефоне: без
-      // неё ждущий заказ стоял бы под «Ожидание заказов» (UIX-10.6). Условие простое именно
-      // потому, что решает ЯДРО: полоса свободна, а голова всё ещё ждёт — значит она уперлась
-      // ровно в деньги (BLD-1, правило 4); своего прайс-листа для этого вывода клиенту не нужно.
-      waitingCost: !active && head ? cost(buildCost(planetId, head), myRes()) : null,
+        .map((p) => ({ id: p.id, label: esc(pausedLabel(p)), progress: p.progress,
+          blocked: resumeIssue(s, planetId, p, !!active || !!head) })),
+      // Начало может задерживаться из-за боя или ожидания оплаты.
+      waitingCost: bill && !afford(bill) ? cost(bill, myRes()) : null,
     },
     {
       now: t('side.conveyor.now'),
       cancel: t('side.conveyor.cancel.title'),
       waiting: (c) => t('side.conveyor.waiting', { c }),
-      idle: t('side.conveyor.idle'),
+      idle: t(head ? 'build.state.waiting' : 'side.conveyor.idle'),
       dequeue: t('side.conveyor.dequeue.title'),
       paused: (n) => t('side.conveyor.paused', { n }),
       resume: t('side.conveyor.resume.title'),

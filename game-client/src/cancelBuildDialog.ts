@@ -8,7 +8,7 @@
  */
 import {
   FORTRESS_CORE,
-  buildProgress,
+  constructionProgress,
   orderSpec,
   type Action,
   type GameState,
@@ -35,7 +35,7 @@ export function activeCancelQuote(s: GameState, planetId: string, seq: number): 
   if (!event || !p || p.planetId !== planetId) return null;
   const spec = orderSpec(s, data, p);
   if (!spec) return null;
-  const progress = buildProgress(s.time, event.at, buildDurationHours(p, data, s) * HOUR);
+  const progress = constructionProgress(s.planets[planetId], p, s.time, event.at, buildDurationHours(p, data, s) * HOUR);
   const fortress = p.kind === 'upgrade' && p.building === FORTRESS_CORE && !!s.planets[planetId]?.fortress?.assembly;
   return cancelQuote(spec.cost, progress, fortress);
 }

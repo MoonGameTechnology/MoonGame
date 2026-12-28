@@ -33,7 +33,7 @@ export interface ConveyorView {
    *  идущего, — позиция в списке личностью заказа больше не является. */
   queued: Array<{ label: string; id: number }>;
   /** Приостановленные стройки: доля готовности 0..1. `id` — номер площадки в ядре. */
-  paused: Array<{ id: string | number; label: string; progress: number }>;
+  paused: Array<{ id: string | number; label: string; progress: number; blocked?: string }>;
   /** Голова очереди ждёт денег — тогда это её цена (уже размеченная строка). */
   waitingCost: string | null;
 }
@@ -109,7 +109,7 @@ export function conveyorHtml(
           (p) =>
             `<span data-desc="${key}:paused:${esc(String(p.id))}">` +
             `<em>${labels.paused(Math.round(p.progress * 100))}</em>${p.label}` +
-            `<button class="p-go" data-act="resumebuild" data-arg="${esc(String(p.id))}" title="${esc(labels.resume)}">▶</button></span>`,
+            `<button class="p-go" data-act="resumebuild" data-arg="${esc(String(p.id))}"${p.blocked ? ' disabled' : ''} title="${esc(p.blocked ?? labels.resume)}">▶</button></span>`,
         )
         .join('') +
       `</div>`;

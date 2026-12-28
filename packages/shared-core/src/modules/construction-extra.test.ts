@@ -213,6 +213,73 @@ describe('construction module — deferred completion under bombardment', () => 
   });
 });
 
+describe('construction module — losing a work site', () => {
+  const kernel = createKernel([constructionModule]);
+  function repairFort(state: GameState, uid: string) {
+    return okApply(kernel.applyAction(state, {
+      id: 'repair:' + uid, type: 'building.repair', playerId: 'p1', issuedAt: 0,
+      payload: { planetId: 'A', building: 'fort', uid },
+    }, ctx(0))).state;
+  }
+
+  function damage(state: GameState, type: 'planet.bombarded' | 'station.destroyed', at: number) {
+    const payload = type === 'planet.bombarded' ? { planetId: 'A', power: 2 } : { planetId: 'A', owner: 'p1' };
+    const hit = { id: 'hit', type, seq: state.scheduleSeq, at, payload };
+    return okAdvance(kernel.advanceTo({
+      ...state, scheduled: [hit, ...state.scheduled], scheduleSeq: state.scheduleSeq + 1,
+    }, ctx(at))).state;
+  }
+
+  it('removes only the lost repair without waking an unrelated building order', () => {
+    const st = stateWith({
+      players: [player('p1', { metal: 40, credits: 50 })],
+      planets: [planet('A', 'p1', [
+        { uid: 'lost', type: 'fort', level: 1, hp: 1 },
+        { uid: 'kept', type: 'fort', level: 1, hp: 10 },
+      ])],
+    });
+    const started = repairFort(repairFort(st, 'lost'), 'kept');
+    const queued = okApply(kernel.applyAction(started, construct('mine'), ctx(0))).state;
+    queued.players.p1!.resources.metal = 50;
+    const state = damage(queued, 'planet.bombarded', 1);
+    expect(state.players.p1!.resources.metal).toBe(50);
+    expect(state.planets.A!.buildQueue).toMatchObject([{ building: 'mine' }]);
+    expect(state.scheduled.filter(e => e.type === 'building.repair.complete'))
+      .toMatchObject([{ payload: { uid: 'kept' } }]);
+    const result = okAdvance(kernel.advanceTo(state, ctx(HOUR)));
+    expect(result.state.players.p1!.resources.metal).toBe(0);
+    expect(result.events.filter(e => e.type === 'building.repaired')).toMatchObject([{ payload: { uid: 'kept' } }]);
+  });
+
+  it('does not wake a new order on the retry timer of a demolished upgrade', () => {
+    const st = stateWith({
+      players: [player('p1', { metal: 0 })],
+      planets: [planet('A', 'p1', [{ uid: 'old', type: 'fort', level: 1, hp: 1 }])],
+    });
+    const waiting = okApply(kernel.applyAction(st, upgrade('fort'), ctx(0))).state;
+    const cleared = damage(waiting, 'planet.bombarded', HOUR / 2);
+    const next = okApply(kernel.applyAction(cleared, construct('mine'), ctx(cleared.time))).state;
+    next.players.p1!.resources.metal = 50;
+    const early = okAdvance(kernel.advanceTo(next, ctx(HOUR))).state;
+    expect(early.players.p1!.resources.metal).toBe(50);
+    const due = okAdvance(kernel.advanceTo(early, ctx(cleared.time + HOUR))).state;
+    expect(due.players.p1!.resources.metal).toBe(0);
+    expect(due.scheduled).toMatchObject([{ type: 'construction.complete', payload: { building: 'mine' } }]);
+  });
+
+  it('clears repair and retry timers when a station falls, without touching another site', () => {
+    const st = stateWith({
+      players: [player('p1', { metal: 10, credits: 50 })],
+      planets: [planet('A', 'p1', [{ uid: 'lost', type: 'fort', level: 1, hp: 20 }]), planet('B', 'p1')],
+    });
+    const a = okApply(kernel.applyAction(repairFort(st, 'lost'), construct('mine'), ctx(0))).state;
+    const b = okApply(kernel.applyAction(a, construct('mine', 'B'), ctx(0))).state;
+    const state = damage(b, 'station.destroyed', 1);
+    expect(state.planets.A!.buildQueue).toBeUndefined();
+    expect(state.scheduled).toMatchObject([{ type: 'construction.queue.pump', payload: { planetId: 'B' } }]);
+  });
+});
+
 describe('construction module — planet.bombarded event damages buildings', () => {
   it('reduces building HP when planet.bombarded is emitted', () => {
     const kernel = createKernel([constructionModule]);

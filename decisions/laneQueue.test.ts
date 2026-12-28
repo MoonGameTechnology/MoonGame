@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { laneCanResume, laneReadyTimes, laneVisibleRows } from './laneQueue';
+import { laneReadyTimes, laneVisibleRows } from './laneQueue';
 
 describe('lane queue', () => {
   it('a waiting order is ready after everything ahead of it', () => {
     expect(laneReadyTimes(100, [{ at: 130 }, { duration: 20 }, { duration: 5 }])).toEqual([130, 150, 155]);
   });
 
-  it('an idle lane starts the first waiting order now', () => {
-    expect(laneReadyTimes(100, [{ duration: 20 }])).toEqual([120]);
+  it('the start of an unpaid head and its followers is unknown', () => {
+    expect(laneReadyTimes(100, [{ duration: 20 }, { duration: 30 }])).toEqual([undefined, undefined]);
   });
 
   it('an unknown duration hides every later time instead of guessing', () => {
@@ -18,10 +18,5 @@ describe('lane queue', () => {
     expect(laneVisibleRows(2, false)).toBe(2);
     expect(laneVisibleRows(6, false)).toBe(1);
     expect(laneVisibleRows(6, true)).toBe(6);
-  });
-
-  it('resume is offered only when nothing runs in the lane', () => {
-    expect(laneCanResume([{ duration: 5 }])).toBe(true);
-    expect(laneCanResume([{ at: 10 }, { duration: 5 }])).toBe(false);
   });
 });
