@@ -32,7 +32,7 @@
 # node:26-slim digest refreshed 2026-09-13 (SEC-40; the tag had moved on from the 2026-07
 # pin). This stage is NOT shipped, so the bump closes nothing in `trivy image` — it keeps
 # the builder off a stale base and the SEC-34 pin-vs-tag step quiet.
-FROM node:26-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS build
+FROM node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS build
 WORKDIR /app
 # Node ≥25 no longer ships corepack in the distribution (the 22→26 bump, PR #106,
 # silently broke this line — caught by the SEC-1 blocking trivy-image gate), so install
