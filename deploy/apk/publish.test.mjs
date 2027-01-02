@@ -211,6 +211,31 @@ it('renders a public CORS/no-cache file-only ingress with stable aliases',()=>{
   expect(()=>apkIngress('/data/../private')).toThrow();
 });
 
+it('allows only release paths before rewriting or serving files', () => {
+  const ingress = apkIngress();
+  const pattern = ingress.match(/@release path_regexp apkRelease (.+)/)?.[1];
+  expect(pattern).toBeDefined();
+  const release = new RegExp(pattern);
+  for (const lane of ['alpha', 'player']) {
+    const m = manifest(7391, lane);
+    const path = new URL(m.apkUrl).pathname.slice(distribution.basePath.length);
+    for (const allowed of [`/${lane}/latest.json`, `/${lane}/latest.apk`, path]) {
+      expect(release.test(allowed)).toBe(true);
+    }
+  }
+  for (const blocked of [
+    '/diagnostics/frame.html',
+    '/previews/index.html',
+    '/repair-6916/Averion-player-6916.apk',
+    '/player/current/latest.apk',
+    '/player/7391-deadbee/void-dominion-alpha.apk',
+    '/player/7391-deadbee/index.html',
+  ]) {
+    expect(release.test(blocked)).toBe(false);
+  }
+  expect(ingress).toMatch(/handle @release \{[\s\S]+file_server[\s\S]+handle \{\s+respond 404/);
+});
+
 it('keeps a verified legacy release unchanged but refuses any unmanifested newer build',async()=>{
  const root=await mkdtemp(join(tmpdir(),'apk-migration-'));
  try {
